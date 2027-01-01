@@ -13,6 +13,9 @@ enum NotifSkip {
   /// [typeOff] and a different answer to "why didn't I get one".
   alertsOff,
 
+  /// The user turned the alerts of this one server off.
+  serverOff,
+
   /// The printer was disconnected. Deliberate: an error on a printer we cannot
   /// reach is not news, and this is not the user having switched anything off.
   offline,
@@ -175,8 +178,8 @@ class NotifProbe {
   );
 
   /// A ringing alarm ended, as the native side reported it: [why] is `screen`,
-  /// `notification`, `timeout` or `expired` (the screen came back after a sleep
-  /// past the deadline). [nid] is the alarm's notification id, as in `posted`.
+  /// `notification`, `timeout`, `expired` (the screen came back after a sleep
+  /// past the deadline) or `removed` (with the printer's server). [nid] is the alarm's notification id, as in `posted`.
   /// The length tells a tap from a sound that died early.
   static void alarmStopped(
     int nid, {

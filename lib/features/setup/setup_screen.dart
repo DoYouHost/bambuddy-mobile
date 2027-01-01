@@ -11,6 +11,9 @@ import '../../core/settings/server_profile.dart';
 import '../../core/auth/oidc.dart';
 import '../../core/auth/two_factor.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:app_gateway/app_gateway.dart' show GatewayCredential;
+import 'package:app_server_ui/app_server_ui.dart'
+    show ServerLocalizations, ServerRow;
 import 'package:app_report_ui/app_report_ui.dart' show bugReportRoute;
 import '../../core/app_context.dart';
 import '../../providers.dart';
@@ -18,18 +21,23 @@ import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/qr_scanner_screen.dart';
 import '../common/choice_dialog.dart';
+import '../servers/server_items.dart';
 import 'api_key_qr.dart';
 import 'certificate_problem.dart';
 import 'certificate_rows.dart';
 import 'gateway_access.dart';
 import 'gateway_sign_in_screen.dart';
+import 'local_address_screen.dart';
 import 'providers.dart';
 import 'setup_error_text.dart';
 
 /// Connection setup: URL → auth mode probe → (optional) API key or login+password.
 /// API keys recommended: no expiry and scopes, unlike 24-hour JWT.
 class SetupScreen extends ConsumerStatefulWidget {
-  const SetupScreen({super.key});
+  const SetupScreen({super.key, this.adding = false});
+
+  /// A further server, next to the selected one: opened by `openAddServer`.
+  final bool adding;
 
   @override
   ConsumerState<SetupScreen> createState() => _SetupScreenState();
@@ -54,7 +62,9 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     // Someone sent back here to sign in again still has their server saved, and
     // the address is the one thing they cannot guess at — it is an IP and a
     // port on their own LAN. Typing it from memory is not part of signing in.
-    final saved = ref.read(serverProfileProvider)?.baseUrl;
+    final saved = widget.adding
+        ? null
+        : ref.read(serverProfileProvider)?.baseUrl;
     if (saved != null) _url.text = saved;
   }
 
@@ -246,8 +256,11 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     ],
   );
 
+  GatewayCredential? get _gatewayCredential =>
+      ref.read(addressTlsProvider(ref.read(setupTlsSlotProvider))).edge;
+
   /// A second tap in the frame of the first would push a second window, or the
-  /// form over it.
+  /// form over it. Held for the local address page too.
   bool _signingIn = false;
 
   bool get _occupied => _signingIn || ref.read(setupControllerProvider).busy;
@@ -283,7 +296,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       await keeping?.future;
       if (!mounted) return;
       if (outcome?.session case final session?
-          when session != ref.read(edgeAccessProvider)) {
+          when session != _gatewayCredential) {
         await controller.keepSession(session);
         if (!mounted) return;
       }
@@ -342,6 +355,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         server: _guarded(refused, probed),
         area: 'setup',
         cloudflare: refused.cloudflare,
+        slot: ref.read(setupTlsSlotProvider),
       );
       if (saved && mounted) await _probe(probed);
     } finally {
@@ -370,7 +384,9 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         backgroundColor: Colors.transparent,
         appBar: dashAppBar(
           context,
-          title: l10n.connectToServer,
+          title: widget.adding
+              ? ServerLocalizations.of(context).serverAddServer
+              : l10n.connectToServer,
           // Reachable before there is a server at all — a setup that will not
           // connect is one of the reports worth having.
           actions: [
@@ -386,87 +402,219 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         ),
         body: SingleChildScrollView(
           padding: screenListPadding(context),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(DashSpace.lg),
-            decoration: t.cardBox,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                logTag(
-                  'setup.server_url',
-                  TextField(
-                    controller: _url,
-                    enabled: !state.busy,
-                    keyboardType: TextInputType.url,
-                    autocorrect: false,
-                    style: t.bodyStrong,
-                    decoration: dashFieldDecoration(
-                      t,
-                      labelText: l10n.serverAddressLabel,
-                      hintText: l10n.serverAddressHint,
-                      helperText: l10n.serverAddressHelper,
-                      suffixIcon: IconButton(
-                        onPressed: state.busy ? null : _scanApiKey,
-                        tooltip: l10n.scanApiKeyTitle,
-                        icon: Icon(
-                          Icons.qr_code_scanner,
-                          color: t.textSecondary,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(DashSpace.lg),
+                decoration: t.cardBox,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    logTag(
+                      'setup.server_url',
+                      TextField(
+                        controller: _url,
+                        enabled: !state.busy,
+                        keyboardType: TextInputType.url,
+                        autocorrect: false,
+                        style: t.bodyStrong,
+                        decoration: dashFieldDecoration(
+                          t,
+                          labelText: l10n.serverAddressLabel,
+                          hintText: l10n.serverAddressHint,
+                          helperText: l10n.serverAddressHelper,
+                          suffixIcon: IconButton(
+                            onPressed: state.busy ? null : _scanApiKey,
+                            tooltip: l10n.scanApiKeyTitle,
+                            icon: Icon(
+                              Icons.qr_code_scanner,
+                              color: t.textSecondary,
+                            ),
+                          ).tagged('setup.scan_api_key'),
                         ),
-                      ).tagged('setup.scan_api_key'),
-                    ),
-                    onSubmitted: _probe,
-                  ),
-                ),
-                const SizedBox(height: DashSpace.md),
-                FilledButton(
-                  // Once the server or its gateway has answered, the next step
-                  // is below.
-                  style:
-                      state.baseUrl != null ||
-                          state.error is EdgeAccessException
-                      ? dashNeutralButtonStyle(t)
-                      : dashPrimaryButtonStyle(t),
-                  onPressed: state.busy ? null : () => _probe(_url.text),
-                  child: Text(l10n.testConnection),
-                ).tagged('setup.test_connection'),
-                const SizedBox(height: DashSpace.xs),
-                Center(
-                  child: logTag(
-                    'setup.demo',
-                    TextButton.icon(
-                      onPressed: state.busy ? null : _fillDemo,
-                      icon: Icon(
-                        Icons.play_circle_outline,
-                        size: DashIcon.md,
-                        color: t.textSecondary,
+                        onSubmitted: _probe,
                       ),
-                      label: Text(l10n.tryDemo),
-                      style: _quietButtonStyle(t),
                     ),
-                  ),
+                    const SizedBox(height: DashSpace.md),
+                    FilledButton(
+                      // Once the server or its gateway has answered, the next step
+                      // is below.
+                      style:
+                          state.baseUrl != null ||
+                              state.error is EdgeAccessException
+                          ? dashNeutralButtonStyle(t)
+                          : dashPrimaryButtonStyle(t),
+                      onPressed: state.busy ? null : () => _probe(_url.text),
+                      child: Text(l10n.testConnection),
+                    ).tagged('setup.test_connection'),
+                    const SizedBox(height: DashSpace.xs),
+                    Center(
+                      child: logTag(
+                        'setup.demo',
+                        TextButton.icon(
+                          onPressed: state.busy ? null : _fillDemo,
+                          icon: Icon(
+                            Icons.play_circle_outline,
+                            size: DashIcon.md,
+                            color: t.textSecondary,
+                          ),
+                          label: Text(l10n.tryDemo),
+                          style: _quietButtonStyle(t),
+                        ),
+                      ),
+                    ),
+                    CertificateRows(enabled: !state.busy),
+                    ?_localAddressRow(t, controller, state),
+                    if (state.busy)
+                      const Padding(
+                        padding: EdgeInsets.all(DashSpace.lg),
+                        child: DashLoading(),
+                      ),
+                    if (state.error case final error?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: DashSpace.lg),
+                        child: _errorView(l10n, t, error),
+                      ),
+                    if (state.savedServer case final saved?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: DashSpace.lg),
+                        child: DashBanner(
+                          id: 'setup.already_added',
+                          tone: DashBannerTone.info,
+                          title: l10n.serverAlreadyAdded,
+                          icon: Icons.dns_outlined,
+                          announce: true,
+                          actionLabel: l10n.serverOpenSaved,
+                          onTap: () => _openSaved(saved),
+                        ),
+                      ),
+                    if (state.twoFactor case final challenge?)
+                      ..._twoFactorSection(
+                        t,
+                        l10n,
+                        controller,
+                        challenge,
+                        state,
+                      )
+                    else if (state.needsAuth && !state.busy)
+                      ..._authSection(t, l10n, controller),
+                  ],
                 ),
-                CertificateRows(enabled: !state.busy),
-                if (state.busy)
-                  const Padding(
-                    padding: EdgeInsets.all(DashSpace.lg),
-                    child: DashLoading(),
-                  ),
-                if (state.error case final error?)
-                  Padding(
-                    padding: const EdgeInsets.only(top: DashSpace.lg),
-                    child: _errorView(l10n, t, error),
-                  ),
-                if (state.twoFactor case final challenge?)
-                  ..._twoFactorSection(t, l10n, controller, challenge, state)
-                else if (state.needsAuth && !state.busy)
-                  ..._authSection(t, l10n, controller),
-              ],
-            ),
+              ),
+              if (!widget.adding) ..._otherServers(t, busy: state.busy),
+            ],
           ),
         ),
       ),
     );
+  }
+
+  /// The way to the others while the selected server wants a sign-in: without it a
+  /// session that ended would hold them all.
+  List<Widget> _otherServers(DashTokens t, {required bool busy}) {
+    final others = [
+      for (final server in ref.watch(serverItemsProvider))
+        if (!server.selected) server,
+    ];
+    if (others.isEmpty) return const [];
+    return [
+      const SizedBox(height: DashSpace.xl),
+      SettingsSectionHeader(ServerLocalizations.of(context).serverServers),
+      SettingsCard(
+        rows: [
+          for (final server in others)
+            ServerRow(
+              id: 'setup.server_select',
+              title: server.name,
+              value: server.host,
+              icon: Icons.dns_outlined,
+              onTap: busy ? null : () => _openSaved(server.id),
+            ),
+        ],
+      ),
+    ];
+  }
+
+  Future<void> _openSaved(String id) async {
+    if (_occupied) return;
+    _signingIn = true;
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final stays = container.read(serverProfileProvider)?.id == id;
+      await container.read(addingServerProvider.notifier).cancel();
+      await container.read(serverProfileProvider.notifier).select(id);
+      // Another server opens its own dashboard (`routerProvider`).
+      if (stays && mounted) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
+    } finally {
+      _signingIn = false;
+    }
+  }
+
+  /// The optional step, offered and never forced: it asks for location, and
+  /// Google Play wants a feature that does to be seen where a server is added.
+  Widget? _localAddressRow(
+    DashTokens t,
+    SetupController controller,
+    SetupState state,
+  ) {
+    final server = ServerLocalizations.of(context);
+    if (DemoConfig.isDemoUrl(state.baseUrl ?? '') ||
+        !widget.adding && ref.watch(serverProfileProvider)?.localUrl != null) {
+      return null;
+    }
+    final local = controller.localAddress;
+    if (local == null) {
+      return ServerRow(
+        id: 'setup.local_address',
+        title: server.serverAddLocal,
+        value: server.serverAddLocalNote,
+        icon: Icons.add_rounded,
+        ink: t.accentInk,
+        onTap: state.busy ? null : () => _addLocalAddress(controller),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(left: DashSpace.md),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(server.serverLocalTitle, style: t.titleSm),
+                Text(local.url, style: t.labelSoft),
+              ],
+            ),
+          ),
+          IconButton(
+            onPressed: state.busy
+                ? null
+                : () => setState(() => controller.localAddress = null),
+            tooltip: server.serverRemoveLocal,
+            color: t.textSecondary,
+            icon: const Icon(Icons.close),
+          ).tagged('setup.local_address_remove'),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _addLocalAddress(SetupController controller) async {
+    if (_occupied) return;
+    _signingIn = true;
+    try {
+      final local = await Navigator.of(context).push<LocalAddress>(
+        MaterialPageRoute(builder: (_) => const LocalAddressScreen()),
+      );
+      if (local != null && mounted) {
+        setState(() => controller.localAddress = local);
+      }
+    } finally {
+      _signingIn = false;
+    }
   }
 
   /// Step two of a login the server answered with `requires_2fa`.
@@ -609,7 +757,9 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     AppLocalizations l10n,
     SetupController controller,
   ) {
-    final saved = ref.watch(edgeAccessProvider);
+    final saved = ref
+        .watch(addressTlsProvider(ref.watch(setupTlsSlotProvider)))
+        .edge;
     final url = Uri.tryParse(ref.read(setupControllerProvider).baseUrl ?? '');
     // A gateway that takes the Authorization header leaves no room for a
     // sign-in token: the API key is the only way in.

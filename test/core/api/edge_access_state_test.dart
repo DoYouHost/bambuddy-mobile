@@ -7,6 +7,7 @@ import 'package:bambuddy_mobile/core/api/client_cert.dart';
 import 'package:bambuddy_mobile/core/api/edge_access.dart';
 import 'package:bambuddy_mobile/core/api/tls_overrides.dart';
 import 'package:bambuddy_mobile/core/notifications/background_api.dart';
+import 'package:bambuddy_mobile/core/settings/server_keys.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/settings/settings_repository.dart';
 import 'package:bambuddy_mobile/providers.dart';
@@ -46,7 +47,10 @@ CustomCa _ca() => CustomCa.parse('ca.pem', _fixture('ca.pem'))!;
 /// Keeps what it was given: a removal fails.
 class _StuckStore extends EdgeAccessStore {
   @override
-  Future<void> write(GatewayCredential? access) async {
+  Future<void> write(
+    GatewayCredential? access, [
+    String name = EdgeAccessStore.key,
+  ]) async {
     if (access == null) throw StateError('keystore');
   }
 }
@@ -348,6 +352,7 @@ void main() {
       );
 
       await notifier().setEdge(_other);
+      await pumpEventQueue();
 
       expect(seen, hasLength(1));
       expect(seen.single, isNot(same(before)));
@@ -380,6 +385,7 @@ void main() {
       container.listen(tlsIdentityProvider, (_, next) => changes.add(next));
 
       await notifier().setAll(_ca(), _cert(), _token);
+      await pumpEventQueue();
 
       expect(changes, [(ca: _ca(), cert: _cert(), edge: _token)]);
       expect(await EdgeAccessStore().read(), _token);
@@ -421,7 +427,7 @@ void main() {
       expect(presentedEdgeAccess(), isNull);
       expect(await loadEdgeAccess(SettingsRepository(prefs)), isNull);
       expect(await EdgeAccessStore().read(), isNull);
-      expect(SettingsRepository(prefs).loadEdgeSessionEnded(), isNull);
+      expect(SettingsRepository(prefs).loadEdgeSessionsEnded(), isEmpty);
     });
 
     test('signs out even when it cannot be removed', () async {
@@ -445,29 +451,46 @@ void main() {
     });
   });
 
-  test(
-    'signing out keeps fixed credentials, which belong to the proxy',
-    () async {
-      final storage = NamespacedSecureStorage.install();
-      SharedPreferences.setMockInitialValues({});
-      prefs = await SharedPreferences.getInstance();
-      container = ProviderContainer(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-      );
-      addTearDown(container.dispose);
-      await notifier().setEdge(_token);
-      await container.read(credentialsStoreProvider).writeApiKey('bb_secret');
+  test('signing out forgets fixed credentials with the rest', () async {
+    final storage = NamespacedSecureStorage.install();
+    SharedPreferences.setMockInitialValues({});
+    prefs = await SharedPreferences.getInstance();
+    container = ProviderContainer(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+    );
+    addTearDown(container.dispose);
+    await notifier().setEdge(_token);
+    await container
+        .read(serverProfileProvider.notifier)
+        .save(
+          const ServerProfile(
+            baseUrl: 'http://a:8000',
+            authMode: AuthMode.apiKey,
+            id: 'srv',
+          ),
+        );
+    expect(await loadEdgeAccess(SettingsRepository(prefs)), _token);
+    await container
+        .read(credentialsStoreProvider)
+        .forServer('srv')
+        .writeApiKey('bb_secret');
 
-      await container.read(serverProfileProvider.notifier).clear();
+    await container.read(serverProfileProvider.notifier).clear();
 
-      expect(
-        await container.read(credentialsStoreProvider).readApiKey(),
-        isNull,
-      );
-      expect(await loadEdgeAccess(SettingsRepository(prefs)), _token);
-      expect(storage.namespaces.keys, containsAll(['', 'edge_access']));
-    },
-  );
+    expect(
+      await container
+          .read(credentialsStoreProvider)
+          .forServer('srv')
+          .readApiKey(),
+      isNull,
+    );
+    expect(await loadEdgeAccess(SettingsRepository(prefs)), isNull);
+    expect(
+      storage.namespaces.values.expand((entries) => entries.keys),
+      [],
+      reason: 'nothing of it is left under any name',
+    );
+  });
 
   test('a background isolate presents the stored credential', () async {
     // The foreground service, the notification buttons and the watch relay
@@ -479,11 +502,10 @@ void main() {
     await EdgeAccessStore().write(_token);
     await settings.saveHasEdgeAccess(true);
     await settings.saveCustomCa(_ca());
-    await settings.saveProfile(
-      ServerProfile(
-        baseUrl: 'https://127.0.0.1:${server.port}',
-        authMode: AuthMode.none,
-      ),
+    // As 1.0.0 stored it, and everything above with it: no id anywhere.
+    await prefs.setString(
+      'server_profile',
+      '{"baseUrl":"https://127.0.0.1:${server.port}","authMode":"none"}',
     );
     useTls(null, null);
 
@@ -498,9 +520,12 @@ void main() {
 /// ready does; a delete still goes through.
 class _FailingStore extends EdgeAccessStore {
   @override
-  Future<void> write(GatewayCredential? access) async {
+  Future<void> write(
+    GatewayCredential? access, [
+    String name = EdgeAccessStore.key,
+  ]) async {
     if (access != null) throw PlatformException(code: 'keystore');
-    await super.write(access);
+    await super.write(access, name);
   }
 }
 
@@ -508,27 +533,36 @@ class _FailingStore extends EdgeAccessStore {
 /// back, as a Keystore that stopped answering would.
 class _UndoFailsCertStore extends ClientCertStore {
   @override
-  Future<void> write(ClientCert? cert) async {
+  Future<void> write(
+    ClientCert? cert, [
+    String name = ClientCertStore.key,
+  ]) async {
     if (cert == null) throw PlatformException(code: 'undo');
-    await super.write(cert);
+    await super.write(cert, name);
   }
 }
 
 /// A certificate store that cannot store a certificate at all.
 class _NoWriteCertStore extends ClientCertStore {
   @override
-  Future<void> write(ClientCert? cert) async {
+  Future<void> write(
+    ClientCert? cert, [
+    String name = ClientCertStore.key,
+  ]) async {
     if (cert != null) throw PlatformException(code: 'keystore');
-    await super.write(cert);
+    await super.write(cert, name);
   }
 }
 
 /// A certificate store that cannot delete.
 class _NoDeleteCertStore extends ClientCertStore {
   @override
-  Future<void> write(ClientCert? cert) async {
+  Future<void> write(
+    ClientCert? cert, [
+    String name = ClientCertStore.key,
+  ]) async {
     if (cert == null) throw PlatformException(code: 'delete');
-    await super.write(cert);
+    await super.write(cert, name);
   }
 }
 
@@ -537,9 +571,9 @@ class _NoFlagSettings extends SettingsRepository {
   _NoFlagSettings(super.prefs);
 
   @override
-  Future<void> saveHasEdgeAccess(bool has) async {
+  Future<void> saveHasEdgeAccess(bool has, [TlsSlot? slot]) async {
     if (has) throw PlatformException(code: 'prefs');
-    await super.saveHasEdgeAccess(has);
+    await super.saveHasEdgeAccess(has, slot);
   }
 }
 
@@ -548,9 +582,9 @@ class _NoCaSettings extends SettingsRepository {
   _NoCaSettings(super.prefs);
 
   @override
-  Future<void> saveCustomCa(CustomCa? ca) async {
+  Future<void> saveCustomCa(CustomCa? ca, [TlsSlot? slot]) async {
     if (ca != null) throw PlatformException(code: 'prefs');
-    await super.saveCustomCa(ca);
+    await super.saveCustomCa(ca, slot);
   }
 }
 
@@ -563,8 +597,11 @@ class _GatedStore extends EdgeAccessStore {
   }
 
   @override
-  Future<void> write(GatewayCredential? access) async {
+  Future<void> write(
+    GatewayCredential? access, [
+    String name = EdgeAccessStore.key,
+  ]) async {
     if (access != null) await _gate.future;
-    await super.write(access);
+    await super.write(access, name);
   }
 }

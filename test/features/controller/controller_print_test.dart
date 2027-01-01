@@ -12,6 +12,7 @@ import 'package:bambuddy_mobile/core/models/library_file.dart';
 import 'package:bambuddy_mobile/core/models/plate_list.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
+import 'package:bambuddy_mobile/data/batch_repository.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/controller/controller_print.dart';
 import 'package:bambuddy_mobile/features/controller/scale_to_fit.dart';
@@ -199,6 +200,7 @@ void main() {
         retry: neverRetry,
         overrides: layerOverrides([
           noServerProfileOverride,
+          batchRepositoryProvider.overrideWithValue(BatchRepository(Dio())),
           ...queueFormOverrides(
             triState: triState,
             plates: plates,

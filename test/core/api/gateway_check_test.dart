@@ -285,12 +285,12 @@ void main() {
       auth = AuthService(
         bareDio: createBareDio(),
         credentials: store,
-        onSignInRequired: (reason) async => signIns.add(reason),
+        onSignInRequired: (_, reason) async => signIns.add(reason),
       );
       api = ApiClient(
         profile: ServerProfile(baseUrl: base, authMode: AuthMode.jwt),
         credentials: store,
-        refreshAuth: () => auth.silentReLogin(base),
+        refreshAuth: () => auth.silentReLogin(base, serverId: serverTag(base)),
       ).dio;
     });
 
@@ -336,7 +336,8 @@ void main() {
           authHeaders: () async => const {'Authorization': 'Bearer old'},
           queryToken: () async => 'secret',
           whoAnswered: (sent) => whoAnswered(base, sent),
-          refreshAuth: () async => await auth.silentReLogin(base) != null,
+          refreshAuth: () async =>
+              await auth.silentReLogin(base, serverId: serverTag(base)) != null,
         );
         addTearDown(client.dispose);
         client.start();

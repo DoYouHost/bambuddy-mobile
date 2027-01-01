@@ -108,7 +108,7 @@ class _MediaImageState extends ConsumerState<MediaImage>
   Widget build(BuildContext context) {
     // No profile is terminal, not transient: there is no server to ask.
     final profile = ref.watch(serverProfileProvider);
-    final baseUrl = profile?.baseUrl;
+    final baseUrl = ref.watch(serverUrlProvider);
     if (profile?.isDemo != _demoMode) {
       _demoMode = profile?.isDemo;
       _forgetPicture();

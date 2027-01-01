@@ -270,9 +270,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(pl.mappingStatusBlocked), findsNothing);
 
-    ProviderScope.containerOf(
-      tester.element(byLogId('queue_mapping.confirm')),
-    ).read(currentUserProvider.notifier).adopt(_user(_blockBasic));
+    ProviderScope.containerOf(tester.element(byLogId('queue_mapping.confirm')))
+        .read(currentUserProvider.notifier)
+        .adopt(_user(_blockBasic), serverId: null);
     await tester.pumpAndSettle();
 
     expect(find.text(pl.mappingStatusBlocked), findsOneWidget);

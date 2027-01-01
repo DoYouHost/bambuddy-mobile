@@ -59,11 +59,13 @@ class DashboardView {
 }
 
 /// The remembered view as it was when the dashboard opened.
-final dashboardViewStoreProvider = Provider.autoDispose<DashboardView>(
-  (ref) => DashboardView.fromJson(
+final dashboardViewStoreProvider = Provider.autoDispose<DashboardView>((ref) {
+  // Each server has its own: a location filtered by on one is not on another.
+  ref.watch(serverProfileProvider.select((p) => p?.id));
+  return DashboardView.fromJson(
     ref.watch(settingsRepositoryProvider).loadDashboardView(),
-  ),
-);
+  );
+});
 
 /// Writes the view back whenever one of its three parts changes. Watched by
 /// the dashboard, so it lives exactly as long as the screen that changes them.

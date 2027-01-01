@@ -240,8 +240,14 @@ void main() {
     AuthMode mode = AuthMode.jwt,
     String? label = 'L',
     ServerFlavor? flavor,
-  }) =>
-      ServerProfile(baseUrl: url, authMode: mode, label: label, flavor: flavor);
+    String? local,
+  }) => ServerProfile(
+    baseUrl: url,
+    authMode: mode,
+    label: label,
+    flavor: flavor,
+    localUrl: local,
+  );
 
   final cases = <_Case>[
     _Case('AmsTray', tray, {
@@ -513,7 +519,9 @@ void main() {
       'gcodeInjection': () => opts(gcode: true),
     }),
     _Case('ServerProfile', profile, {
+      'id': () => profile().withId('moved'),
       'baseUrl': () => profile(url: 'http://b.local'),
+      'localUrl': () => profile(local: 'http://home.local'),
       'authMode': () => profile(mode: AuthMode.apiKey),
       'label': () => profile(label: null),
       'effectiveFlavor': () => profile(flavor: ServerFlavor.printbuddy),

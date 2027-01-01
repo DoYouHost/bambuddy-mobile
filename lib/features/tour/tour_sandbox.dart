@@ -1,13 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/api/tls_overrides.dart';
 import '../../core/auth/credentials_store.dart';
 import '../../core/demo/demo_backend.dart';
 import '../../core/app_context.dart';
+import '../../core/models/current_user.dart';
 import '../../core/notifications/background_monitor.dart';
 import '../../core/notifications/background_sync.dart';
 import '../../core/notifications/notification_prefs.dart';
 import '../../core/notifications/notification_service.dart';
+import '../../core/settings/server_keys.dart';
 import '../../core/settings/server_profile.dart';
 import '../../providers.dart';
 import '../usage/usage_wiring.dart';
@@ -39,6 +42,7 @@ class TourSandbox {
       overrides: [
         tourBeaconProvider.overrideWithValue(beacon),
         serverProfileProvider.overrideWith(_DemoProfile.new),
+        tlsSlotsProvider.overrideWith(_NoTls.new),
         sharedPreferencesProvider.overrideWithValue(MemoryPreferences()),
         credentialsStoreProvider.overrideWithValue(InMemoryCredentialsStore()),
         notificationServiceProvider.overrideWithValue(_SilentNotifications()),
@@ -67,6 +71,55 @@ class _DemoProfile extends ServerProfileNotifier {
     authMode: AuthMode.none,
     label: 'Demo',
   );
+
+  // The rest of what a screen can ask: the tour has this one server.
+  @override
+  Future<void> save(ServerProfile given, {CurrentUser? user}) async {}
+
+  @override
+  Future<bool> select(String id) async => false;
+
+  @override
+  Future<void> clear() async {}
+
+  @override
+  Future<void> remove(String id) async {}
+
+  @override
+  Future<void> rename(String id, String? label) async {}
+
+  @override
+  Future<void> setAddresses({
+    String? serverId,
+    required String baseUrl,
+    String? localUrl,
+    List<String> homeNetworks = const [],
+  }) async {}
+}
+
+/// The certificates and gateway credentials in force are the process's, and their
+/// store is the phone's: the user's own server goes on with them under the tour.
+class _NoTls extends TlsSlotsNotifier {
+  @override
+  Map<TlsSlot, TlsIdentity> build() => const {};
+
+  @override
+  Future<void> load(TlsSlot slot) async {}
+
+  @override
+  Future<void> change(
+    TlsSlot slot,
+    TlsIdentity Function(TlsIdentity now) next,
+  ) async {}
+
+  @override
+  void install(ServerProfile? profile) {}
+
+  @override
+  Future<void> setUp(String? url) async {}
+
+  @override
+  Future<void> dropDraft() async {}
 }
 
 /// [SharedPreferences] held in a map, so nothing the tour sets reaches the

@@ -18,9 +18,9 @@ class _HeldWrite extends SettingsRepository {
   final release = Completer<void>();
 
   @override
-  Future<void> saveProfile(ServerProfile profile) async {
+  Future<ServerProfile> saveProfile(ServerProfile profile) async {
     if (profile.flavor == ServerFlavor.printbuddy) await release.future;
-    await super.saveProfile(profile);
+    return super.saveProfile(profile);
   }
 }
 
@@ -84,7 +84,10 @@ void main() {
     // Every install does this once, on the first launch after the upgrade.
     await setUpProfile();
 
-    await notifier().observeFlavor(ServerFlavor.bambuddy, baseUrl: url);
+    await notifier().observeFlavor(
+      ServerFlavor.bambuddy,
+      serverId: serverTag(url),
+    );
 
     expect(settings.loadProfile()!.flavor, ServerFlavor.bambuddy);
     await container.pump();
@@ -97,7 +100,10 @@ void main() {
       // No tap on "Change server": the server behind the address was replaced.
       await setUpProfile(stored: ServerFlavor.bambuddy);
 
-      await notifier().observeFlavor(ServerFlavor.printbuddy, baseUrl: url);
+      await notifier().observeFlavor(
+        ServerFlavor.printbuddy,
+        serverId: serverTag(url),
+      );
 
       expect(settings.loadProfile()!.flavor, ServerFlavor.printbuddy);
       expect(
@@ -114,8 +120,14 @@ void main() {
     () async {
       await setUpProfile();
 
-      await notifier().observeFlavor(ServerFlavor.printbuddy, baseUrl: url);
-      await notifier().observeFlavor(ServerFlavor.printbuddy, baseUrl: url);
+      await notifier().observeFlavor(
+        ServerFlavor.printbuddy,
+        serverId: serverTag(url),
+      );
+      await notifier().observeFlavor(
+        ServerFlavor.printbuddy,
+        serverId: serverTag(url),
+      );
 
       await container.pump();
       expect(built, hasLength(1), reason: 'the second report changes nothing');
@@ -125,7 +137,10 @@ void main() {
   test('back to bambuddy is a flip as well', () async {
     await setUpProfile(stored: ServerFlavor.printbuddy);
 
-    await notifier().observeFlavor(ServerFlavor.bambuddy, baseUrl: url);
+    await notifier().observeFlavor(
+      ServerFlavor.bambuddy,
+      serverId: serverTag(url),
+    );
 
     await container.pump();
     expect(built, hasLength(1));
@@ -137,7 +152,10 @@ void main() {
     await notifier().clear();
     built.clear();
 
-    await notifier().observeFlavor(ServerFlavor.printbuddy, baseUrl: url);
+    await notifier().observeFlavor(
+      ServerFlavor.printbuddy,
+      serverId: serverTag(url),
+    );
 
     expect(settings.loadProfile(), isNull);
     await container.pump();
@@ -156,7 +174,7 @@ void main() {
 
       final heard = notifier().observeFlavor(
         ServerFlavor.printbuddy,
-        baseUrl: url,
+        serverId: serverTag(url),
       );
       final loggedOut = notifier().clear();
       await pumpEventQueue();
@@ -178,7 +196,7 @@ void main() {
         );
         final heard = notifier().observeFlavor(
           ServerFlavor.printbuddy,
-          baseUrl: url,
+          serverId: serverTag(url),
         );
         await Future.wait([saved, heard]);
 

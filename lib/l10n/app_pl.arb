@@ -4980,5 +4980,17 @@
   "oidcNoAccountTitle": "Nie masz konta w bambuddy",
   "oidcNoAccountBody": "{provider} Cię zalogował, ale administrator bambuddy musi dodać Ci konto.",
   "oidcFailed": "Logowanie się nie powiodło. Spróbuj ponownie.",
-  "oidcNoExternalUrl": "Bambuddy nie zna swojego adresu. Administrator musi podać zewnętrzny adres URL w ustawieniach bambuddy."
+  "oidcNoExternalUrl": "Bambuddy nie zna swojego adresu. Administrator musi podać zewnętrzny adres URL w ustawieniach bambuddy.",
+  "serverPageTitle": "Serwer",
+  "serverPageSubtitle": "Adresy, certyfikaty, wylogowanie",
+  "addressOwnCertificate": "Własny certyfikat",
+  "addressNothingSet": "Brak",
+  "serverKeptNote": "Drukarki, wydruki i pliki zostają na serwerze.",
+  "homeWifiFeatures": "powiadomienia o wydrukach, widżety na ekranie głównym i zegarek",
+  "homeNetworkNotOnWifi": "Telefon nie jest połączony z Wi-Fi.",
+  "homeNetworkUnreadable": "Nie udało się odczytać nazwy sieci. Wpisz ją ręcznie.",
+  "serverNowOn": "Wybrany serwer: {name}",
+  "serverAlreadyAdded": "Ten serwer jest już dodany",
+  "serverOpenSaved": "Otwórz",
+  "serverAlertsDesc": "Alerty z tego serwera"
 }

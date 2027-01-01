@@ -1924,7 +1924,6 @@ void main() {
 
   group('a sheet and a dialog open with the app\'s own motion', () {
     Future<void> pumpApp(WidgetTester tester, {bool reduceMotion = false}) {
-      // Tall, so the drawer builds the tile this group taps.
       useLogicalWindow(tester, const Size(360, 3000));
       return tester.pumpWidget(
         _app(const DashboardState(), reduceMotion: reduceMotion),
@@ -1935,20 +1934,26 @@ void main() {
     double width(WidgetTester tester, Finder f) =>
         (tester.getTopRight(f) - tester.getTopLeft(f)).dx;
 
-    testWidgets('"Change server" asks in a dialog that grows in', (
-      tester,
-    ) async {
+    void ask(WidgetTester tester) => unawaited(
+      confirmDialog(
+        tester.element(find.byType(Scaffold).first),
+        id: 'test.question',
+        title: pl.gatewayRemoveTitle,
+        message: pl.edgeAccessRemoveMessage,
+        confirmLabel: pl.certificateRemoveConfirm,
+      ),
+    );
+
+    testWidgets('a question asks in a dialog that grows in', (tester) async {
       await pumpApp(tester);
-      tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
-      await settle(tester);
-      await tester.tap(byLogId('drawer.change_server'));
+      ask(tester);
       await tester.pump();
       await tester.pump();
       await tester.pump(DashMotion.dialog ~/ 2);
       final halfway = width(tester, question());
 
       await settle(tester);
-      expect(find.text(pl.changeServerQuestion), findsOneWidget);
+      expect(find.text(pl.gatewayRemoveTitle), findsOneWidget);
       expect(halfway, lessThan(width(tester, question())));
     });
 
@@ -1956,9 +1961,7 @@ void main() {
       tester,
     ) async {
       await pumpApp(tester, reduceMotion: true);
-      tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
-      await settle(tester);
-      await tester.tap(byLogId('drawer.change_server'));
+      ask(tester);
       await tester.pump();
       await tester.pump();
       final first = width(tester, question());

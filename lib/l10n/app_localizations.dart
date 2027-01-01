@@ -21799,6 +21799,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'bambuddy does not know its own address. An administrator has to set the external URL in its settings.'**
   String get oidcNoExternalUrl;
+
+  /// Title of the page with a server's addresses, and of the settings entry that opens it.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get serverPageTitle;
+
+  /// No description provided for @serverPageSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Addresses, certificates, sign-out'**
+  String get serverPageSubtitle;
+
+  /// Under a server address: a certificate was imported for it.
+  ///
+  /// In en, this message translates to:
+  /// **'Own certificate'**
+  String get addressOwnCertificate;
+
+  /// Under 'Certificates' and under 'Login gateway' of a server address when nothing is set.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get addressNothingSet;
+
+  /// No description provided for @serverKeptNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Printers, prints and files stay on the server.'**
+  String get serverKeptNote;
+
+  /// Completes the location disclosure, 'Bambuddy collects location data to enable … to use your server's home address'. The same words as in docs/90-play-store-listing.md.
+  ///
+  /// In en, this message translates to:
+  /// **'print alerts, home-screen widgets and your watch'**
+  String get homeWifiFeatures;
+
+  /// No description provided for @homeNetworkNotOnWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone is not on Wi-Fi.'**
+  String get homeNetworkNotOnWifi;
+
+  /// No description provided for @homeNetworkUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'The Wi-Fi name could not be read. Type it instead.'**
+  String get homeNetworkUnreadable;
+
+  /// Snack after the app moved to another saved server. name is the server's own name or host.
+  ///
+  /// In en, this message translates to:
+  /// **'Now on {name}'**
+  String serverNowOn(String name);
+
+  /// Banner when the address typed while adding a server is that of a saved one; its button opens that server.
+  ///
+  /// In en, this message translates to:
+  /// **'This server is already added'**
+  String get serverAlreadyAdded;
+
+  /// Button of the serverAlreadyAdded banner: selects that saved server.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get serverOpenSaved;
+
+  /// Under the "Notifications" switch on a server's page: whether this phone announces what happens on that server.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts from this server'**
+  String get serverAlertsDesc;
 }
 
 class _AppLocalizationsDelegate

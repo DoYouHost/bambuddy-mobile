@@ -1013,8 +1013,10 @@ String _jwt() {
 
 class _FailingStore extends EdgeAccessStore {
   @override
-  Future<void> write(GatewayCredential? access) async =>
-      throw StateError('keystore');
+  Future<void> write(
+    GatewayCredential? access, [
+    String name = EdgeAccessStore.key,
+  ]) async => throw StateError('keystore');
 }
 
 /// Holds a write until [gate].
@@ -1022,9 +1024,12 @@ class _SlowStore extends EdgeAccessStore {
   final gate = Completer<void>();
 
   @override
-  Future<void> write(GatewayCredential? access) async {
+  Future<void> write(
+    GatewayCredential? access, [
+    String name = EdgeAccessStore.key,
+  ]) async {
     await gate.future;
-    await super.write(access);
+    await super.write(access, name);
   }
 }
 

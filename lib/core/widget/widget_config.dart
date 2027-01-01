@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart' show ThemeMode;
 
 import '../models/json_utils.dart';
 import '../models/value_equality.dart';
+import '../settings/server_profile.dart' show serverIdFromStored;
 
 /// What one placed widget was set to. Read by `WidgetConfig` in Kotlin too, so
 /// the keys and the values are wire values.
@@ -18,13 +19,14 @@ class WidgetConfig with ValueEquality {
 
   /// The server [printerId] was picked on. Another server numbers its printers
   /// from one again, so there the pick would name a stranger.
+  /// By its id.
   final String? server;
 
   final ThemeMode theme;
 
   factory WidgetConfig.fromJson(Map<String, dynamic> json) => WidgetConfig(
     printerId: toIntOrNull(json['printer']),
-    server: json['server'] is String ? json['server'] as String : null,
+    server: serverIdFromStored(json['server']),
     theme: enumByName(ThemeMode.values, json['theme']) ?? ThemeMode.system,
   );
 

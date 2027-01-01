@@ -50,6 +50,7 @@ class _BrokenAuth implements AuthService {
 
   @override
   Future<LoginResult> login({
+    required String serverId,
     required String baseUrl,
     required String username,
     required String password,
@@ -208,6 +209,28 @@ void main() {
       authorizes(2, _server);
       final next = await controller().passedGateway(_server);
       expect(next?.host, 'id.example.com');
+    });
+
+    test('renewing a saved server behind a gateway of another address adds no '
+        'other', () async {
+      await container
+          .read(settingsRepositoryProvider)
+          .saveProfile(
+            const ServerProfile(
+              baseUrl: 'http://printers.lan:8000',
+              authMode: AuthMode.jwt,
+            ),
+          );
+      container.invalidate(serverProfileProvider);
+      final slot = container.read(setupTlsSlotProvider);
+      offers([authentik]);
+      authorizes(2, _server);
+
+      expect(await controller().passedGateway(_server), isNotNull);
+
+      expect(container.read(addingServerProvider), isFalse);
+      expect(container.read(setupTlsSlotProvider), slot);
+      expect(slot.serverId, isNotNull);
     });
 
     test('several: the one marked for autologin, else the person', () async {

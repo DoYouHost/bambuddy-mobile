@@ -14,7 +14,7 @@ void main() {
   group('the payload', () {
     test('round-trips the items and the server', () {
       final parsed = parseMaintenancePayload(
-        maintenancePayload([10, 12], serverUrl: _other),
+        maintenancePayload([10, 12], serverId: serverTag(_other)),
       );
       expect(parsed.itemIds, [10, 12]);
       expect(parsed.server, serverTag(_other));
@@ -64,7 +64,7 @@ void main() {
       );
       await settings.saveNotifiedMaintenanceDueIds({
         10,
-      }, serverUrl: DemoConfig.baseUrl);
+      }, serverId: serverTag(DemoConfig.baseUrl));
     });
 
     NotificationResponse tap(String payload) => NotificationResponse(
@@ -77,7 +77,7 @@ void main() {
 
     test('resets the item on the server that posted the alert', () async {
       await handleMaintenanceAction(
-        tap(maintenancePayload([10], serverUrl: DemoConfig.baseUrl)),
+        tap(maintenancePayload([10], serverId: serverTag(DemoConfig.baseUrl))),
       );
 
       expect(settings.maintenanceDirty(), isTrue);
@@ -88,7 +88,7 @@ void main() {
     // somebody else's counter.
     test('posted by another server resets nothing here', () async {
       await handleMaintenanceAction(
-        tap(maintenancePayload([10], serverUrl: _other)),
+        tap(maintenancePayload([10], serverId: serverTag(_other))),
       );
 
       expect(settings.maintenanceDirty(), isFalse);
@@ -129,7 +129,7 @@ void main() {
         await settings.saveNotifiedMaintenanceDueIds({
           10,
           12,
-        }, serverUrl: _other);
+        }, serverId: serverTag(_other));
         request.response.headers.contentType = ContentType.json;
         request.response.write('{}');
         await request.response.close();
@@ -145,7 +145,7 @@ void main() {
               NotificationResponseType.selectedNotificationAction,
           id: 1,
           actionId: maintenancePerformActionId,
-          payload: maintenancePayload([10], serverUrl: url),
+          payload: maintenancePayload([10], serverId: serverTag(url)),
         ),
       );
 

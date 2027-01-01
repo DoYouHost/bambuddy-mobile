@@ -5,8 +5,8 @@ import 'package:bambuddy_mobile/core/api/edge_access.dart';
 import 'package:bambuddy_mobile/core/api/tls_overrides.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/settings/settings_repository.dart';
-import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
-import 'package:bambuddy_mobile/features/settings/edge_access_tile.dart';
+import 'package:bambuddy_mobile/core/api/gateway_check.dart';
+import 'package:bambuddy_mobile/features/setup/address_draft.dart';
 import 'package:bambuddy_mobile/features/setup/gateway_access.dart';
 import 'package:bambuddy_mobile/features/setup/gateway_sign_in_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
@@ -26,13 +26,16 @@ final _token = ServiceToken(
   clientSecret: 's3cret',
 );
 
-/// The settings sheet, and the form above it: neither has a public type.
-final _sheet = byLogId('app_settings.gateway_remove');
-final _form = byLogId('app_settings.gateway_save');
+/// The sheet of an address that is edited, and the form above it: neither has a
+/// public type.
+final _sheet = byLogId('server.gateway_remove');
+final _form = byLogId('server.gateway_save');
 
 void main() {
+  final server = Uri.parse('https://printers.example.com');
   late SharedPreferences prefs;
   late ProviderContainer container;
+  late AddressDraft draft;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -41,14 +44,21 @@ void main() {
     addTearDown(() => useTls(null, null));
   });
 
-  /// Stored as the app would have stored it, so removing has something to remove.
+  /// A button for the draft's sheet, one for the form that stores at once.
   Future<void> pump(
     WidgetTester tester, {
     GatewayCredential? saved,
     double scale = 1.0,
     List<Override> extra = const [],
     Override? profile,
+    AddressAnswer answer = AddressAnswer.server,
+    AuthMode? authMode,
   }) async {
+    draft = AddressDraft((
+      ca: null,
+      cert: null,
+      edge: saved,
+    ), authMode: authMode);
     if (saved != null) {
       await EdgeAccessStore().write(saved);
       await SettingsRepository(prefs).saveHasEdgeAccess(true);
@@ -58,8 +68,25 @@ void main() {
       Consumer(
         builder: (context, ref, _) {
           container = ProviderScope.containerOf(context);
-          return const Scaffold(
-            body: SingleChildScrollView(child: EdgeAccessTile()),
+          return Scaffold(
+            body: Column(
+              children: [
+                TextButton(
+                  onPressed: () => showGatewaySheet(
+                    context,
+                    area: 'server',
+                    server: server,
+                    draft: draft,
+                  ),
+                  child: const Text('SHEET'),
+                ),
+                TextButton(
+                  onPressed: () =>
+                      openGatewayForm(context, server: server, area: 'server'),
+                  child: const Text('FORM'),
+                ),
+              ],
+            ),
           );
         },
       ),
@@ -70,13 +97,16 @@ void main() {
         gatewayIdentifyProvider.overrideWithValue(
           (_, _) async => GatewayVerdict.server,
         ),
+        addressProbeProvider.overrideWithValue(
+          (url, _) async => (answer: answer, url: url),
+        ),
         ...extra,
       ],
       builder: textScaled(scale),
     );
   }
 
-  final tile = byLogId('app_settings.edge_access');
+  final tile = find.text('SHEET');
 
   /// What a tap calls, called here with no frame between two of them: the
   /// buttons have not been rebuilt disabled yet, as when two taps arrive in one
@@ -96,63 +126,20 @@ void main() {
 
   Future<void> openForm(WidgetTester tester) async {
     await openSheet(tester);
-    await tester.tap(byLogId('app_settings.gateway_fixed'));
+    await tester.tap(byLogId('server.gateway_fixed'));
     await tester.pumpAndSettle();
   }
 
-  Future<void> confirmRemoval(WidgetTester tester) async {
-    await tester.tap(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.text(pl.certificateRemoveConfirm),
-      ),
-    );
-    await tester.pump();
-  }
-
-  Future<void> remove(WidgetTester tester) async {
-    await tester.tap(_sheet);
+  Future<void> openStoredForm(WidgetTester tester) async {
+    await tester.tap(find.text('FORM'));
     await tester.pumpAndSettle();
-    await confirmRemoval(tester);
   }
 
   Future<void> fillAndSave(WidgetTester tester) async {
-    await tester.enterText(byLogId('app_settings.gateway_first'), 'new.access');
-    await tester.enterText(
-      byLogId('app_settings.gateway_second'),
-      'new-secret',
-    );
+    await tester.enterText(byLogId('server.gateway_first'), 'new.access');
+    await tester.enterText(byLogId('server.gateway_second'), 'new-secret');
     await tester.pump();
   }
-
-  testWidgets('is not there while nothing is saved', (tester) async {
-    await pump(tester);
-    expect(tile, findsNothing);
-  });
-
-  testWidgets('says what is saved, and for which host', (tester) async {
-    await pump(tester, saved: _token);
-    expect(find.text(pl.gatewayTitle), findsOneWidget);
-    expect(
-      find.text(pl.gatewayFixedFor('printers.example.com')),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('a browser session is said to be a sign-in', (tester) async {
-    await pump(
-      tester,
-      saved: BrowserSession(
-        host: 'printers.example.com',
-        cookie: 'c',
-        expiresAt: DateTime.utc(2100),
-      ),
-    );
-    expect(
-      find.text(pl.gatewaySignedInBy('printers.example.com')),
-      findsOneWidget,
-    );
-  });
 
   testWidgets('fixed credentials can give way to a sign-in', (tester) async {
     await pump(
@@ -165,10 +152,10 @@ void main() {
       ),
     );
     await openSheet(tester);
-    expect(byLogId('app_settings.gateway_sign_in'), findsOneWidget);
+    expect(byLogId('server.gateway_sign_in'), findsOneWidget);
     expect(find.text(pl.gatewaySignIn), findsOneWidget);
     expect(find.text(pl.gatewaySignInAgain), findsNothing);
-    expect(byLogId('app_settings.gateway_fixed'), findsOneWidget);
+    expect(byLogId('server.gateway_fixed'), findsOneWidget);
     expect(_sheet, findsOneWidget);
   });
 
@@ -179,7 +166,7 @@ void main() {
     expect(find.widgetWithText(TextField, 'abc.access'), findsOneWidget);
   });
 
-  testWidgets('a replacement is stored, presented and closes both sheets', (
+  testWidgets('a replacement goes to the draft and closes both sheets', (
     tester,
   ) async {
     await pump(tester, saved: _token);
@@ -188,10 +175,61 @@ void main() {
     await tester.tap(_form);
     await tester.pumpAndSettle();
 
+    expect((draft.value.edge! as ServiceToken).clientId, 'new.access');
+    expect(draft.edgeGiven, isTrue);
+    expect(container.read(edgeAccessProvider), _token, reason: 'not saved');
+    expect(_form, findsNothing);
+    expect(_sheet, findsNothing);
+  });
+
+  testWidgets('without a draft it is stored and presented at once', (
+    tester,
+  ) async {
+    await pump(tester, saved: _token);
+    await openStoredForm(tester);
+    await fillAndSave(tester);
+    await tester.tap(_form);
+    await tester.pumpAndSettle();
+
     final saved = await loadEdgeAccess(SettingsRepository(prefs));
     expect((saved! as ServiceToken).clientId, 'new.access');
     expect(presentedEdgeAccess(), saved);
-    expect(_form, findsNothing);
+  });
+
+  testWidgets('with nothing saved there is nothing to remove', (tester) async {
+    await pump(tester);
+    await openSheet(tester);
+    expect(byLogId('server.gateway_sign_in'), findsOneWidget);
+    expect(byLogId('server.gateway_fixed'), findsOneWidget);
+    expect(_sheet, findsNothing);
+  });
+
+  testWidgets('a credential the address refuses is not taken', (tester) async {
+    await pump(tester, saved: _token, answer: AddressAnswer.gateway);
+    await openForm(tester);
+    await fillAndSave(tester);
+    await tester.tap(_form);
+    await tester.pumpAndSettle();
+    expect(find.text(gatewayPl.gatewayFormRefused), findsOneWidget);
+    expect(draft.value.edge, _token);
+  });
+
+  testWidgets('removing asks first, and backing out leaves it', (tester) async {
+    await pump(tester, saved: _token);
+    await openSheet(tester);
+    await tester.tap(_sheet);
+    await tester.pumpAndSettle();
+    expect(find.text(pl.gatewayRemoveTitle), findsOneWidget);
+    await tester.tap(byLogId('server.gateway_remove_confirm.cancel'));
+    await tester.pumpAndSettle();
+    expect(draft.value.edge, _token);
+
+    await tester.tap(_sheet);
+    await tester.pumpAndSettle();
+    await tester.tap(byLogId('server.gateway_remove_confirm.confirm'));
+    await tester.pumpAndSettle();
+    expect(draft.value.edge, isNull);
+    expect(container.read(edgeAccessProvider), _token, reason: 'not saved');
     expect(_sheet, findsNothing);
   });
 
@@ -201,104 +239,26 @@ void main() {
     await pump(
       tester,
       saved: _token,
+      authMode: AuthMode.jwt,
+      // The one in use is another, with an API key.
       profile: serverProfileOverride(
         const ServerProfile(
-          baseUrl: 'https://printers.example.com',
-          authMode: AuthMode.jwt,
+          baseUrl: 'https://elsewhere.example.com',
+          authMode: AuthMode.apiKey,
         ),
       ),
     );
     await openForm(tester);
-    await tester.tap(byLogId('app_settings.gateway_kind'));
+    await tester.tap(byLogId('server.gateway_kind'));
     await tester.pumpAndSettle();
-    await tester.tap(byLogId('app_settings.gateway_kind.authentik').last);
+    await tester.tap(byLogId('server.gateway_kind.authentik').last);
     await tester.pumpAndSettle();
     await fillAndSave(tester);
 
     expect(find.text(gatewayPl.gatewayFormPasswordSignIn), findsOneWidget);
     await tester.tap(_form, warnIfMissed: false);
     await tester.pumpAndSettle();
-    expect(container.read(edgeAccessProvider), _token);
-  });
-
-  testWidgets('removing asks first, then clears everything', (tester) async {
-    await pump(tester, saved: _token);
-    await openSheet(tester);
-
-    await tester.tap(_sheet);
-    await tester.pumpAndSettle();
-    expect(find.text(pl.gatewayRemoveTitle), findsOneWidget);
-    expect(container.read(edgeAccessProvider), isNotNull, reason: 'not yet');
-
-    // Backing out leaves it.
-    await tester.tap(
-      find.text(
-        MaterialLocalizations.of(
-          tester.element(find.byType(AlertDialog)),
-        ).cancelButtonLabel,
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(container.read(edgeAccessProvider), isNotNull);
-
-    await remove(tester);
-    await tester.pumpAndSettle();
-
-    expect(container.read(edgeAccessProvider), isNull);
-    expect(await loadEdgeAccess(SettingsRepository(prefs)), isNull);
-    expect(presentedEdgeAccess(), isNull);
-    expect(tile, findsNothing);
-  });
-
-  testWidgets('removing a sign-in waits until its cookies are gone', (
-    tester,
-  ) async {
-    final jar = _GatedJar();
-    await pump(
-      tester,
-      saved: BrowserSession.fromHeader(
-        host: 'printers.example.com',
-        header: 's=1',
-      ),
-      extra: [edgeCookieJarProvider.overrideWithValue(jar)],
-    );
-    await openSheet(tester);
-    await remove(tester);
-    await tester.pump(const Duration(seconds: 1));
-    expect(container.read(edgeAccessProvider), isNull);
-    expect(_sheet, findsOneWidget, reason: 'a new sign-in would lose its own');
-
-    jar.gate.complete();
-    await tester.pumpAndSettle();
-    expect(_sheet, findsNothing);
-  });
-
-  testWidgets('a session saved during the removal keeps its cookies', (
-    tester,
-  ) async {
-    BrowserSession session(String cookie) => BrowserSession.fromHeader(
-      host: 'printers.example.com',
-      header: cookie,
-    )!;
-    final jar = _GatedJar();
-    final store = _GatedStore(removals: true);
-    await pump(
-      tester,
-      saved: session('s=1'),
-      extra: [
-        edgeCookieJarProvider.overrideWithValue(jar),
-        edgeAccessStoreProvider.overrideWithValue(store),
-      ],
-    );
-    await openSheet(tester);
-    await remove(tester);
-    unawaited(
-      container.read(tlsIdentityProvider.notifier).setEdge(session('s=2')),
-    );
-    store.open();
-    await tester.pumpAndSettle();
-    expect(container.read(edgeAccessProvider), session('s=2'));
-    expect(jar.asked, 0);
+    expect(draft.value.edge, _token);
   });
 
   testWidgets('a form for another host shows nothing of the saved one', (
@@ -309,7 +269,7 @@ void main() {
       openGatewayForm(
         tester.element(tile),
         server: Uri.parse('https://other.example.com'),
-        area: 'app_settings',
+        area: 'server',
         cloudflare: true,
       ),
     );
@@ -324,7 +284,7 @@ void main() {
       saved: _token,
       extra: [edgeAccessStoreProvider.overrideWithValue(store)],
     );
-    await openForm(tester);
+    await openStoredForm(tester);
     await fillAndSave(tester);
 
     // Both taps arrive before the buttons are rebuilt disabled.
@@ -343,8 +303,8 @@ void main() {
     await pump(tester, saved: _token);
     await openSheet(tester);
 
-    final fixed = pressed(tester, 'app_settings.gateway_fixed');
-    final removal = pressed(tester, 'app_settings.gateway_remove');
+    final fixed = pressed(tester, 'server.gateway_fixed');
+    final removal = pressed(tester, 'server.gateway_remove');
     fixed();
     removal();
     await tester.pumpAndSettle();
@@ -362,70 +322,13 @@ void main() {
     await pump(tester, saved: _token);
     await openSheet(tester);
 
-    final removal = pressed(tester, 'app_settings.gateway_remove');
+    final removal = pressed(tester, 'server.gateway_remove');
     removal();
     removal();
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsOneWidget);
   });
-
-  testWidgets(
-    'the scrim and the back gesture do not close it while it removes',
-    (tester) async {
-      final store = _GatedStore(removals: true);
-      await pump(
-        tester,
-        saved: _token,
-        extra: [edgeAccessStoreProvider.overrideWithValue(store)],
-      );
-      await openSheet(tester);
-      await remove(tester);
-      await tester.pumpAndSettle();
-
-      await tester.tapAt(const Offset(20, 20));
-      await tester.pumpAndSettle();
-      expect(_sheet, findsOneWidget);
-      // ignore: deprecated_member_use
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(_sheet, findsOneWidget);
-
-      store.open();
-      await tester.pumpAndSettle();
-
-      expect(_sheet, findsNothing);
-      expect(container.read(edgeAccessProvider), isNull);
-    },
-  );
-
-  testWidgets(
-    'a drag can close it, and the removal still lands without a second pop',
-    (tester) async {
-      // A bottom sheet's drag pops its route itself, past any PopScope.
-      final store = _GatedStore(removals: true);
-      await pump(
-        tester,
-        saved: _token,
-        extra: [edgeAccessStoreProvider.overrideWithValue(store)],
-      );
-      await openSheet(tester);
-      await remove(tester);
-      await tester.pumpAndSettle();
-
-      await tester.fling(_sheet, const Offset(0, 600), 2000);
-      // The write finishes while the sheet is still on its way out: it is
-      // mounted, and no longer the route on top.
-      await tester.pump();
-      store.open();
-      await tester.pumpAndSettle();
-
-      expect(_sheet, findsNothing);
-      expect(find.byType(EdgeAccessTile), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      expect(await store.read(), isNull);
-    },
-  );
 
   testWidgets('a double tap on a Save that fails reports it once', (
     tester,
@@ -443,9 +346,9 @@ void main() {
     // for the write.
     final reported = <Object>[];
     await runZonedGuarded(() async {
-      await openForm(tester);
+      await openStoredForm(tester);
       await fillAndSave(tester);
-      final save = pressed(tester, 'app_settings.gateway_save');
+      final save = pressed(tester, 'server.gateway_save');
       save();
       save();
       await tester.pumpAndSettle();
@@ -454,18 +357,6 @@ void main() {
     expect(store.attempts, 1);
     expect(reported, [isA<PlatformException>()], reason: 'once, not twice');
     expect(_form, findsOneWidget, reason: 'released');
-  });
-
-  testWidgets('a double tap on the row opens one sheet', (tester) async {
-    await pump(tester, saved: _token);
-    final open = tester
-        .widget<SettingsEntryTile>(find.byType(SettingsEntryTile))
-        .onTap;
-    open();
-    open();
-    await tester.pumpAndSettle();
-
-    expect(_sheet, findsOneWidget);
   });
 
   testWidgets(
@@ -481,7 +372,7 @@ void main() {
       final answer = openGatewayForm(
         tester.element(tile),
         server: Uri.parse('https://printers.example.com'),
-        area: 'app_settings',
+        area: 'server',
       );
       await tester.pumpAndSettle();
       await fillAndSave(tester);
@@ -508,7 +399,7 @@ void main() {
       await openSheet(tester);
       expect(tester.takeException(), isNull);
       await tester.ensureVisible(_sheet);
-      expect(byLogId('app_settings.gateway_sign_in'), findsOneWidget);
+      expect(byLogId('server.gateway_sign_in'), findsOneWidget);
     });
   }
 }
@@ -518,8 +409,11 @@ class _FailingStore extends EdgeAccessStore {
   var attempts = 0;
 
   @override
-  Future<void> write(GatewayCredential? access) async {
-    if (access == null) return super.write(access);
+  Future<void> write(
+    GatewayCredential? access, [
+    String name = EdgeAccessStore.key,
+  ]) async {
+    if (access == null) return super.write(access, name);
     attempts++;
     throw PlatformException(code: 'keystore');
   }
@@ -527,10 +421,6 @@ class _FailingStore extends EdgeAccessStore {
 
 /// Secure storage whose write of a credential waits for [open] and counts them.
 class _GatedStore extends EdgeAccessStore {
-  _GatedStore({this.removals = false});
-
-  /// Whether a removal waits too.
-  final bool removals;
   final _gate = Completer<void>();
   var writes = 0;
 
@@ -539,27 +429,12 @@ class _GatedStore extends EdgeAccessStore {
   }
 
   @override
-  Future<void> write(GatewayCredential? access) async {
+  Future<void> write(
+    GatewayCredential? access, [
+    String name = EdgeAccessStore.key,
+  ]) async {
     if (access != null) writes++;
-    if (access != null || removals) await _gate.future;
-    await super.write(access);
-  }
-}
-
-/// A cookie store whose clearing waits for [gate].
-class _GatedJar implements GatewayCookieJar {
-  final gate = Completer<void>();
-  var asked = 0;
-
-  @override
-  Future<String?> header(Uri url) async => null;
-
-  @override
-  Future<void> flush() async {}
-
-  @override
-  Future<void> clear() {
-    asked++;
-    return gate.future;
+    if (access != null) await _gate.future;
+    await super.write(access, name);
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/core/widget/widget_config.dart';
 import 'package:bambuddy_mobile/core/widget/widget_snapshot.dart';
@@ -79,6 +80,25 @@ void main() {
       expect(read('lib/core/widget/widget_store.dart'), contains("'$key'"));
     }
     expect(data, contains(r'"widget_config_$widgetId"'));
+  });
+
+  // Run against the Dart one by hand when it was written; this notices an edit
+  // of one side.
+  test('a server saved by its address has one id on both sides', () {
+    const url = 'http://192.168.1.10:8000';
+    expect(
+      WidgetConfig.fromJson(const {'printer': 1, 'server': url}).server,
+      '2bd4611c',
+    );
+    expect(serverTag(url), '2bd4611c');
+    expect(data, contains('if (!stored.contains("://")) return stored'));
+    expect(data, contains('0x811c9dc5.toInt()'));
+    expect(data, contains('(hash xor unit.code) * 0x01000193'));
+    expect(
+      RegExp(r'text\("server"\)').allMatches(data).length,
+      'serverIdFromStored(json.text'.allMatches(data).length +
+          'let(::serverIdFromStored)'.allMatches(data).length,
+    );
   });
 
   test('the class names of placed widgets stay', () {

@@ -31,7 +31,7 @@ Future<TimelapseSource?> timelapseSource(
   int version = 0,
   bool freshToken = false,
 }) async {
-  final baseUrl = ref.read(serverProfileProvider)?.baseUrl;
+  final baseUrl = ref.read(serverUrlProvider);
   if (baseUrl == null) return null;
   final auth = await ref
       .read(mediaAuthServiceProvider)

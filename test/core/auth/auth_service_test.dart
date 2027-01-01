@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/api/api_client.dart';
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/capabilities/server_flavor.dart';
@@ -47,6 +48,17 @@ class _CountingAdapter implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
+}
+
+/// Holds every token write until [gate] opens.
+class _SlowJwtStore extends InMemoryCredentialsStore {
+  final gate = Completer<void>();
+
+  @override
+  Future<void> writeJwt(String token) async {
+    await gate.future;
+    await super.writeJwt(token);
+  }
 }
 
 /// Every silent renewal is a keystore write when this counts one.
@@ -524,6 +536,7 @@ void main() {
       onLogin((s) => s.reply(200, readFixture('login_response_ok.json')));
 
       final result = await service.login(
+        serverId: serverTag(baseUrl),
         baseUrl: baseUrl,
         username: 'tester',
         password: 'sekret',
@@ -547,6 +560,7 @@ void main() {
         onLogin((s) => s.reply(200, readFixture('login_response_ok.json')));
 
         await service.login(
+          serverId: serverTag(baseUrl),
           baseUrl: baseUrl,
           username: 'tester',
           password: 'sekret',
@@ -560,6 +574,7 @@ void main() {
       onLogin((s) => s.reply(200, readFixture('login_response_ok.json')));
 
       await service.login(
+        serverId: serverTag(baseUrl),
         baseUrl: baseUrl,
         username: 'tester',
         password: 'sekret',
@@ -582,6 +597,7 @@ void main() {
 
       await expectLater(
         service.login(
+          serverId: serverTag(baseUrl),
           baseUrl: baseUrl,
           username: 'tester',
           password: 'zle',
@@ -599,7 +615,12 @@ void main() {
         password: 'zle',
       );
       await expectLater(
-        service.login(baseUrl: baseUrl, username: 'tester', password: 'zle'),
+        service.login(
+          serverId: serverTag(baseUrl),
+          baseUrl: baseUrl,
+          username: 'tester',
+          password: 'zle',
+        ),
         throwsA(
           isA<AuthException>().having(
             (e) => e.code,
@@ -620,7 +641,12 @@ void main() {
         }),
       );
       await expectLater(
-        service.login(baseUrl: baseUrl, username: 'tester', password: 'sekret'),
+        service.login(
+          serverId: serverTag(baseUrl),
+          baseUrl: baseUrl,
+          username: 'tester',
+          password: 'sekret',
+        ),
         throwsA(
           isA<ApiException>().having(
             (e) => e.code,
@@ -642,6 +668,7 @@ void main() {
         );
         await expectLater(
           service.login(
+            serverId: serverTag(baseUrl),
             baseUrl: baseUrl,
             username: 'tester',
             password: 'sekret',
@@ -658,7 +685,12 @@ void main() {
     test('500 → badResponse with the status', () async {
       onLogin((s) => s.reply(500, {'detail': 'Internal Server Error'}));
       await expectLater(
-        service.login(baseUrl: baseUrl, username: 'tester', password: 'sekret'),
+        service.login(
+          serverId: serverTag(baseUrl),
+          baseUrl: baseUrl,
+          username: 'tester',
+          password: 'sekret',
+        ),
         throwsA(
           isA<ApiException>().having((e) => e.statusCode, 'statusCode', 500),
         ),
@@ -671,6 +703,7 @@ void main() {
         onLogin((s) => s.reply(200, readFixture('login_response_2fa.json')));
 
         final result = await service.login(
+          serverId: serverTag(baseUrl),
           baseUrl: baseUrl,
           username: 'tester',
           password: 'sekret',
@@ -689,6 +722,7 @@ void main() {
       onLogin((s) => s.reply(200, readFixture('login_response_2fa.json')));
 
       await service.login(
+        serverId: serverTag(baseUrl),
         baseUrl: baseUrl,
         username: 'tester',
         password: 'sekret',
@@ -726,6 +760,7 @@ void main() {
       );
 
       final result = await localService.login(
+        serverId: serverTag(baseUrl),
         baseUrl: baseUrl,
         username: 'tester',
         password: 'sekret',
@@ -743,6 +778,7 @@ void main() {
         onLogin((s) => s.reply(200, readFixture('login_response_2fa.json')));
 
         final result = await service.login(
+          serverId: serverTag(baseUrl),
           baseUrl: baseUrl,
           username: 'tester',
           password: 'sekret',
@@ -760,7 +796,12 @@ void main() {
       // and must not treat this as a login either.
       onLogin((s) => s.reply(200, {'requires_2fa': true}));
       await expectLater(
-        service.login(baseUrl: baseUrl, username: 'tester', password: 'sekret'),
+        service.login(
+          serverId: serverTag(baseUrl),
+          baseUrl: baseUrl,
+          username: 'tester',
+          password: 'sekret',
+        ),
         throwsA(
           isA<ApiException>().having(
             (e) => e.code,
@@ -786,6 +827,7 @@ void main() {
         );
 
         final result = await service.login(
+          serverId: serverTag(baseUrl),
           baseUrl: baseUrl,
           username: 'tester',
           password: 'sekret',
@@ -810,6 +852,7 @@ void main() {
       );
 
       final result = await service.login(
+        serverId: serverTag(baseUrl),
         baseUrl: baseUrl,
         username: 'tester',
         password: 'sekret',
@@ -846,6 +889,7 @@ void main() {
         );
         await expectLater(
           localService.login(
+            serverId: serverTag(baseUrl),
             baseUrl: baseUrl,
             username: 'tester',
             password: 'sekret',
@@ -866,6 +910,7 @@ void main() {
     test('a token with no token_type is still accepted', () async {
       onLogin((s) => s.reply(200, {'access_token': 'eyJ.bare.token'}));
       final result = await service.login(
+        serverId: serverTag(baseUrl),
         baseUrl: baseUrl,
         username: 'tester',
         password: 'sekret',
@@ -893,6 +938,7 @@ void main() {
       );
 
       final result = await service.login(
+        serverId: serverTag(baseUrl),
         baseUrl: baseUrl,
         username: 'tester',
         password: 'sekret',
@@ -909,6 +955,7 @@ void main() {
       onLogin((s) => s.reply(200, {'access_token': 'eyJ.no.user'}));
 
       final result = await service.login(
+        serverId: serverTag(baseUrl),
         baseUrl: baseUrl,
         username: 'tester',
         password: 'sekret',
@@ -928,7 +975,11 @@ void main() {
         headers: {'X-API-Key': 'bb_dobry'},
       );
 
-      await service.verifyAndStoreApiKey(baseUrl: baseUrl, apiKey: 'bb_dobry');
+      await service.verifyAndStoreApiKey(
+        serverId: serverTag(baseUrl),
+        baseUrl: baseUrl,
+        apiKey: 'bb_dobry',
+      );
       expect(store.apiKey, 'bb_dobry');
     });
 
@@ -942,7 +993,11 @@ void main() {
         headers: {'X-API-Key': 'bb_dobry'},
       );
 
-      await service.verifyAndStoreApiKey(baseUrl: baseUrl, apiKey: 'bb_dobry');
+      await service.verifyAndStoreApiKey(
+        serverId: serverTag(baseUrl),
+        baseUrl: baseUrl,
+        apiKey: 'bb_dobry',
+      );
       expect(await store.readRememberedLogin(), isNull);
     });
 
@@ -954,7 +1009,11 @@ void main() {
       );
 
       await expectLater(
-        service.verifyAndStoreApiKey(baseUrl: baseUrl, apiKey: 'bb_slaby'),
+        service.verifyAndStoreApiKey(
+          serverId: serverTag(baseUrl),
+          baseUrl: baseUrl,
+          apiKey: 'bb_slaby',
+        ),
         throwsA(
           isA<AuthException>().having(
             (e) => e.code,
@@ -979,7 +1038,11 @@ void main() {
       );
 
       await expectLater(
-        service.verifyAndStoreApiKey(baseUrl: baseUrl, apiKey: 'bb_slaby'),
+        service.verifyAndStoreApiKey(
+          serverId: serverTag(baseUrl),
+          baseUrl: baseUrl,
+          apiKey: 'bb_slaby',
+        ),
         throwsA(
           isA<AuthException>()
               .having((e) => e.code, 'code', AppErrorCode.forbidden)
@@ -999,7 +1062,11 @@ void main() {
           headers: {'X-API-Key': 'bb_dobry'},
         );
         await expectLater(
-          service.verifyAndStoreApiKey(baseUrl: baseUrl, apiKey: 'bb_dobry'),
+          service.verifyAndStoreApiKey(
+            serverId: serverTag(baseUrl),
+            baseUrl: baseUrl,
+            apiKey: 'bb_dobry',
+          ),
           throwsA(
             isA<ApiException>().having(
               (e) => e.code,
@@ -1025,7 +1092,11 @@ void main() {
         headers: {'X-API-Key': 'bb_dobry'},
       );
       await expectLater(
-        service.verifyAndStoreApiKey(baseUrl: baseUrl, apiKey: 'bb_dobry'),
+        service.verifyAndStoreApiKey(
+          serverId: serverTag(baseUrl),
+          baseUrl: baseUrl,
+          apiKey: 'bb_dobry',
+        ),
         throwsA(isA<NetworkException>()),
       );
       expect(store.apiKey, isNull);
@@ -1043,7 +1114,12 @@ void main() {
         data: {'username': 'ann', 'password': 'pw'},
       );
       await expectLater(
-        service.login(baseUrl: baseUrl, username: 'ann', password: 'pw'),
+        service.login(
+          serverId: serverTag(baseUrl),
+          baseUrl: baseUrl,
+          username: 'ann',
+          password: 'pw',
+        ),
         throwsA(
           isA<ApiException>().having(
             (e) => e.code,
@@ -1084,7 +1160,7 @@ void main() {
         data: {'username': 'ann', 'password': 'pw'},
       );
       await expectLater(
-        service.silentReLogin(baseUrl),
+        service.silentReLogin(baseUrl, serverId: serverTag(baseUrl)),
         throwsA(isA<EdgeAccessException>()),
       );
       expect(await store.readRememberedLogin(), isNotNull);
@@ -1248,14 +1324,21 @@ void main() {
       await store.writeRememberedLogin('old', 'old-password');
       onExchange((s) => s.reply(200, session));
 
-      final result = await service.exchangeOidcCode(baseUrl, 'code-1');
+      final result = await service.exchangeOidcCode(
+        baseUrl,
+        'code-1',
+        serverId: serverTag(baseUrl),
+      );
 
       expect((result as LoginCompleted).user?.username, 'sso');
       expect(store.jwt, 'jwt-oidc');
       expect(await store.readRememberedLogin(), isNull);
       // Nothing to renew itself with once it expires, so the 401 stands and
       // the app asks for a sign-in; no password is replayed.
-      expect(await service.silentReLogin(baseUrl), isNull);
+      expect(
+        await service.silentReLogin(baseUrl, serverId: serverTag(baseUrl)),
+        isNull,
+      );
       expect(store.jwt, 'jwt-oidc');
     });
 
@@ -1267,7 +1350,11 @@ void main() {
       );
 
       await expectLater(
-        service.exchangeOidcCode(baseUrl, 'code-1'),
+        service.exchangeOidcCode(
+          baseUrl,
+          'code-1',
+          serverId: serverTag(baseUrl),
+        ),
         apiError(AppErrorCode.unauthorized),
       );
       expect(store.jwt, isNull);
@@ -1284,7 +1371,11 @@ void main() {
       ]) {
         onExchange((s) => s.reply(200, body));
         await expectLater(
-          service.exchangeOidcCode(baseUrl, 'code-1'),
+          service.exchangeOidcCode(
+            baseUrl,
+            'code-1',
+            serverId: serverTag(baseUrl),
+          ),
           apiError(AppErrorCode.malformedResponse),
           reason: '$body',
         );
@@ -1318,11 +1409,16 @@ void main() {
         credentials: store,
       );
 
-      final first = await local.exchangeOidcCode(baseUrl, 'code-1');
+      final first = await local.exchangeOidcCode(
+        baseUrl,
+        'code-1',
+        serverId: serverTag(baseUrl),
+      );
 
       final challenge = (first as LoginNeedsTwoFactor).challenge;
       expect(store.jwt, isNull);
       await local.verifyTwoFactor(
+        serverId: serverTag(baseUrl),
         baseUrl: baseUrl,
         challenge: challenge,
         method: TwoFactorMethod.totp,
@@ -1365,10 +1461,10 @@ void main() {
       addTearDown(recorder.discard);
       await recorder.start();
 
-      await local.exchangeOidcCode(baseUrl, code);
+      await local.exchangeOidcCode(baseUrl, code, serverId: serverTag(baseUrl));
       for (status in [401, 422]) {
         await expectLater(
-          local.exchangeOidcCode(baseUrl, code),
+          local.exchangeOidcCode(baseUrl, code, serverId: serverTag(baseUrl)),
           throwsA(isA<AppApiException>()),
         );
       }
@@ -1387,7 +1483,10 @@ void main() {
       final localDio = Dio()..httpClientAdapter = counting;
       final localService = AuthService(bareDio: localDio, credentials: store);
 
-      expect(await localService.silentReLogin(baseUrl), isNull);
+      expect(
+        await localService.silentReLogin(baseUrl, serverId: serverTag(baseUrl)),
+        isNull,
+      );
       expect(counting.calls, isEmpty);
     });
 
@@ -1403,7 +1502,10 @@ void main() {
           data: {'username': 'tester', 'password': 'sekret'},
         );
 
-        final token = await service.silentReLogin(baseUrl);
+        final token = await service.silentReLogin(
+          baseUrl,
+          serverId: serverTag(baseUrl),
+        );
         expect(token, isNotNull);
         expect(store.jwt, token);
         // A renewal is not a new sign-in: the pair has to survive it, or the
@@ -1426,7 +1528,7 @@ void main() {
       await AuthService(
         bareDio: localDio,
         credentials: writes,
-      ).silentReLogin(baseUrl);
+      ).silentReLogin(baseUrl, serverId: serverTag(baseUrl));
 
       expect(writes.jwt, isNotNull);
       expect(writes.loginWrites, 0);
@@ -1458,7 +1560,10 @@ void main() {
 
         await runZonedGuarded(() async {
           try {
-            await localService.silentReLogin(baseUrl);
+            await localService.silentReLogin(
+              baseUrl,
+              serverId: serverTag(baseUrl),
+            );
           } on StateError {
             caught++;
           }
@@ -1484,12 +1589,15 @@ void main() {
       final localService = AuthService(bareDio: localDio, credentials: failing);
 
       await expectLater(
-        localService.silentReLogin(baseUrl),
+        localService.silentReLogin(baseUrl, serverId: serverTag(baseUrl)),
         throwsA(isA<StateError>()),
       );
       failing.failWrites = false;
 
-      expect(await localService.silentReLogin(baseUrl), isNotNull);
+      expect(
+        await localService.silentReLogin(baseUrl, serverId: serverTag(baseUrl)),
+        isNotNull,
+      );
     });
 
     // The attempt's own future is what the caller holds, so a caller that does
@@ -1509,7 +1617,9 @@ void main() {
       final uncaught = <Object>[];
 
       await runZonedGuarded(() async {
-        unawaited(localService.silentReLogin(baseUrl));
+        unawaited(
+          localService.silentReLogin(baseUrl, serverId: serverTag(baseUrl)),
+        );
         await Future<void>.delayed(const Duration(milliseconds: 50));
       }, (error, _) => uncaught.add(error));
 
@@ -1536,7 +1646,10 @@ void main() {
           data: {'username': 'tester', 'password': 'niewazne'},
         );
         expect(
-          await localService.silentReLogin(baseUrl),
+          await localService.silentReLogin(
+            baseUrl,
+            serverId: serverTag(baseUrl),
+          ),
           isNull,
           reason: 'status $status',
         );
@@ -1559,7 +1672,10 @@ void main() {
         ),
         data: {'username': 'tester', 'password': 'sekret'},
       );
-      expect(await service.silentReLogin(baseUrl), isNull);
+      expect(
+        await service.silentReLogin(baseUrl, serverId: serverTag(baseUrl)),
+        isNull,
+      );
     });
 
     test('concurrent callers share one POST /auth/login', () async {
@@ -1579,9 +1695,9 @@ void main() {
       final localService = AuthService(bareDio: localDio, credentials: store);
 
       final calls = [
-        localService.silentReLogin(baseUrl),
-        localService.silentReLogin(baseUrl),
-        localService.silentReLogin(baseUrl),
+        localService.silentReLogin(baseUrl, serverId: serverTag(baseUrl)),
+        localService.silentReLogin(baseUrl, serverId: serverTag(baseUrl)),
+        localService.silentReLogin(baseUrl, serverId: serverTag(baseUrl)),
       ];
       // Let all three reach the in-flight check before the response lands.
       await Future<void>.delayed(Duration.zero);
@@ -1591,6 +1707,236 @@ void main() {
       expect(counting.countOf('/api/v1/auth/login'), 1);
       expect(tokens.toSet(), hasLength(1));
       expect(tokens.first, isNotNull);
+    });
+
+    test('two servers never share one attempt', () async {
+      store
+        ..username = 'tester'
+        ..password = 'sekret';
+      final gate = Completer<void>();
+      final asked = <String>[];
+      final localDio = Dio()
+        ..httpClientAdapter = _CountingAdapter((options, _) async {
+          asked.add(options.uri.host);
+          await gate.future;
+          return jsonReply(readFixture('login_response_ok.json'), 200);
+        });
+      final localService = AuthService(bareDio: localDio, credentials: store);
+
+      final calls = [
+        localService.silentReLogin(
+          'http://a:8000',
+          serverId: serverTag('http://a:8000'),
+        ),
+        localService.silentReLogin(
+          'http://b:8000',
+          serverId: serverTag('http://b:8000'),
+        ),
+      ];
+      await pumpEventQueue();
+      gate.complete();
+      await Future.wait(calls);
+
+      expect(asked, ['a', 'b']);
+    });
+
+    group('the app leaves the server while it is being asked', () {
+      late String current;
+      late Completer<void> gate;
+      late int asked;
+      var answer = (body: <String, dynamic>{}, status: 200);
+      SignInReason? warned;
+
+      AuthService build() => AuthService(
+        bareDio: Dio()
+          ..httpClientAdapter = _CountingAdapter((_, _) async {
+            asked++;
+            await gate.future;
+            return jsonReply(answer.body, answer.status);
+          }),
+        credentials: store,
+        onSignInRequired: (_, reason) async => warned = reason,
+        isSaved: (id) async => id == serverTag(current),
+      );
+
+      setUp(() {
+        current = 'http://a:8000';
+        gate = Completer<void>();
+        asked = 0;
+        warned = null;
+        store
+          ..username = 'ana'
+          ..password = 'secret-a';
+      });
+
+      /// What signing in to B leaves in the store.
+      void moveToB() {
+        current = 'http://b:8000';
+        store
+          ..jwt = 'jwt-b'
+          ..username = 'bob'
+          ..password = 'secret-b';
+      }
+
+      test('a token that comes late is not stored over the new one', () async {
+        answer = (body: readFixture('login_response_ok.json'), status: 200);
+        final late = build().silentReLogin(
+          'http://a:8000',
+          serverId: serverTag('http://a:8000'),
+        );
+        await pumpEventQueue();
+        moveToB();
+        gate.complete();
+
+        expect(await late, isNull);
+        expect(store.jwt, 'jwt-b');
+      });
+
+      test('a late refusal leaves the new login and warns nobody', () async {
+        answer = (
+          body: {'detail': 'Incorrect username or password'},
+          status: 401,
+        );
+        final late = build().silentReLogin(
+          'http://a:8000',
+          serverId: serverTag('http://a:8000'),
+        );
+        await pumpEventQueue();
+        moveToB();
+        gate.complete();
+
+        expect(await late, isNull);
+        expect(store.password, 'secret-b');
+        expect(warned, isNull);
+      });
+
+      test(
+        'the same server under another account keeps its own login',
+        () async {
+          answer = (body: readFixture('login_response_ok.json'), status: 200);
+          final late = build().silentReLogin(
+            'http://a:8000',
+            serverId: serverTag('http://a:8000'),
+          );
+          await pumpEventQueue();
+          store
+            ..jwt = 'jwt-bob'
+            ..username = 'bob'
+            ..password = 'secret-bob';
+          gate.complete();
+
+          expect(await late, isNull);
+          expect(store.jwt, 'jwt-bob');
+        },
+      );
+
+      test('a new sign-in does not join the old attempt', () async {
+        final old = Completer<void>();
+        final service = AuthService(
+          bareDio: Dio()
+            ..httpClientAdapter = _CountingAdapter((_, call) async {
+              if (call == 1) await old.future;
+              return jsonReply({
+                ...readFixture('login_response_ok.json'),
+                'access_token': 'jwt-$call',
+              }, 200);
+            }),
+          credentials: store,
+        );
+        final late = service.silentReLogin(
+          'http://a:8000',
+          serverId: serverTag('http://a:8000'),
+        );
+        await pumpEventQueue();
+        await service.login(
+          serverId: serverTag('http://a:8000'),
+          baseUrl: 'http://a:8000',
+          username: 'bob',
+          password: 'secret-bob',
+          remember: true,
+        );
+
+        expect(
+          await service.silentReLogin(
+            'http://a:8000',
+            serverId: serverTag('http://a:8000'),
+          ),
+          'jwt-3',
+        );
+        old.complete();
+        expect(await late, isNull);
+        expect(store.jwt, 'jwt-3');
+      });
+
+      // The token is written first and the login after it, so for a moment the
+      // store still holds the pair the old attempt was sent with.
+      test('nor is it overwritten while it is being stored', () async {
+        final slow = _SlowJwtStore()
+          ..username = 'ana'
+          ..password = 'secret-a';
+        final replies = [Completer<String>(), Completer<String>()];
+        var call = 0;
+        final service = AuthService(
+          bareDio: Dio()
+            ..httpClientAdapter = _CountingAdapter(
+              (_, _) async => jsonReply({
+                ...readFixture('login_response_ok.json'),
+                'access_token': await replies[call++].future,
+              }, 200),
+            ),
+          credentials: slow,
+          isSaved: (_) async => true,
+        );
+        final late = service.silentReLogin(
+          'http://a:8000',
+          serverId: serverTag('http://a:8000'),
+        );
+        await pumpEventQueue();
+        final signIn = service.login(
+          serverId: serverTag('http://a:8000'),
+          baseUrl: 'http://a:8000',
+          username: 'bob',
+          password: 'secret-bob',
+          remember: true,
+        );
+        await pumpEventQueue();
+        replies[1].complete('jwt-bob');
+        await pumpEventQueue();
+        replies[0].complete('jwt-ana');
+        await pumpEventQueue();
+        slow.gate.complete();
+        await signIn;
+
+        expect(await late, isNull);
+        expect(slow.jwt, 'jwt-bob');
+      });
+
+      test('a sign-out meanwhile stays a sign-out', () async {
+        answer = (body: readFixture('login_response_ok.json'), status: 200);
+        final late = build().silentReLogin(
+          'http://a:8000',
+          serverId: serverTag('http://a:8000'),
+        );
+        await pumpEventQueue();
+        await store.clearAll();
+        gate.complete();
+
+        expect(await late, isNull);
+        expect(store.jwt, isNull);
+      });
+
+      test('a late 401 never posts the new password to the old one', () async {
+        moveToB();
+
+        expect(
+          await build().silentReLogin(
+            'http://a:8000',
+            serverId: serverTag('http://a:8000'),
+          ),
+          isNull,
+        );
+        expect(asked, 0);
+      });
     });
 
     test('a later expiry logs in again — the sharing is per attempt', () async {
@@ -1604,8 +1950,8 @@ void main() {
       final localDio = Dio()..httpClientAdapter = counting;
       final localService = AuthService(bareDio: localDio, credentials: store);
 
-      await localService.silentReLogin(baseUrl);
-      await localService.silentReLogin(baseUrl);
+      await localService.silentReLogin(baseUrl, serverId: serverTag(baseUrl));
+      await localService.silentReLogin(baseUrl, serverId: serverTag(baseUrl));
 
       expect(counting.countOf('/api/v1/auth/login'), 2);
     });
@@ -1624,8 +1970,20 @@ void main() {
         final localDio = Dio()..httpClientAdapter = counting;
         final localService = AuthService(bareDio: localDio, credentials: store);
 
-        expect(await localService.silentReLogin(baseUrl), isNull);
-        expect(await localService.silentReLogin(baseUrl), isNotNull);
+        expect(
+          await localService.silentReLogin(
+            baseUrl,
+            serverId: serverTag(baseUrl),
+          ),
+          isNull,
+        );
+        expect(
+          await localService.silentReLogin(
+            baseUrl,
+            serverId: serverTag(baseUrl),
+          ),
+          isNotNull,
+        );
         expect(counting.countOf('/api/v1/auth/login'), 2);
       },
     );
@@ -1651,7 +2009,7 @@ void main() {
       final localService = AuthService(
         bareDio: Dio()..httpClientAdapter = counting,
         credentials: localStore,
-        onSignInRequired: (reason) async => rejections.add(reason),
+        onSignInRequired: (_, reason) async => rejections.add(reason),
       );
       return (
         service: localService,
@@ -1668,7 +2026,10 @@ void main() {
       // requests per polling tick — empties that budget in under a minute.
       final r = rejecting();
 
-      expect(await r.service.silentReLogin(baseUrl), isNull);
+      expect(
+        await r.service.silentReLogin(baseUrl, serverId: serverTag(baseUrl)),
+        isNull,
+      );
       expect(r.adapter.countOf('/api/v1/auth/login'), 1);
       expect(
         await r.store.readRememberedLogin(),
@@ -1677,7 +2038,10 @@ void main() {
       );
 
       for (var i = 0; i < 5; i++) {
-        expect(await r.service.silentReLogin(baseUrl), isNull);
+        expect(
+          await r.service.silentReLogin(baseUrl, serverId: serverTag(baseUrl)),
+          isNull,
+        );
       }
       expect(
         r.adapter.countOf('/api/v1/auth/login'),
@@ -1691,8 +2055,8 @@ void main() {
       () async {
         final r = rejecting();
 
-        await r.service.silentReLogin(baseUrl);
-        await r.service.silentReLogin(baseUrl);
+        await r.service.silentReLogin(baseUrl, serverId: serverTag(baseUrl));
+        await r.service.silentReLogin(baseUrl, serverId: serverTag(baseUrl));
 
         expect(r.rejections, [SignInReason.credentialsRejected]);
       },
@@ -1705,7 +2069,7 @@ void main() {
       final r = rejecting();
       r.store.jwt = 'wygasly';
 
-      await r.service.silentReLogin(baseUrl);
+      await r.service.silentReLogin(baseUrl, serverId: serverTag(baseUrl));
 
       expect(r.store.jwt, 'wygasly');
     });
@@ -1718,7 +2082,7 @@ void main() {
         final r = rejecting(status: status);
 
         expect(
-          await r.service.silentReLogin(baseUrl),
+          await r.service.silentReLogin(baseUrl, serverId: serverTag(baseUrl)),
           isNull,
           reason: 'status $status',
         );
@@ -1729,7 +2093,7 @@ void main() {
         );
         expect(r.rejections, isEmpty, reason: 'status $status');
 
-        await r.service.silentReLogin(baseUrl);
+        await r.service.silentReLogin(baseUrl, serverId: serverTag(baseUrl));
         expect(
           r.adapter.countOf('/api/v1/auth/login'),
           2,
@@ -1748,7 +2112,7 @@ void main() {
       final localService = AuthService(
         bareDio: localDio,
         credentials: localStore,
-        onSignInRequired: (reason) async => rejections.add(reason),
+        onSignInRequired: (_, reason) async => rejections.add(reason),
       );
       localAdapter.onPost(
         '$baseUrl/api/v1/auth/login',
@@ -1762,7 +2126,10 @@ void main() {
         data: {'username': 'tester', 'password': 'sekret'},
       );
 
-      expect(await localService.silentReLogin(baseUrl), isNull);
+      expect(
+        await localService.silentReLogin(baseUrl, serverId: serverTag(baseUrl)),
+        isNull,
+      );
       expect(await localStore.readRememberedLogin(), isNotNull);
       expect(rejections, isEmpty);
     });
@@ -1782,7 +2149,7 @@ void main() {
         final localService = AuthService(
           bareDio: localDio,
           credentials: localStore,
-          onSignInRequired: (reason) async => rejections.add(reason),
+          onSignInRequired: (_, reason) async => rejections.add(reason),
         );
         localAdapter.onPost(
           '$baseUrl/api/v1/auth/login',
@@ -1792,6 +2159,7 @@ void main() {
 
         await expectLater(
           localService.login(
+            serverId: serverTag(baseUrl),
             baseUrl: baseUrl,
             username: 'kto-inny',
             password: 'zle',
@@ -1854,6 +2222,7 @@ void main() {
       );
 
       final completed = await r.service.verifyTwoFactor(
+        serverId: serverTag(baseUrl),
         baseUrl: baseUrl,
         challenge: challenge,
         method: TwoFactorMethod.totp,
@@ -1874,6 +2243,7 @@ void main() {
         ..password = 'old-server';
 
       await r.service.verifyTwoFactor(
+        serverId: serverTag(baseUrl),
         baseUrl: baseUrl,
         challenge: challenge,
         method: TwoFactorMethod.totp,
@@ -1893,6 +2263,7 @@ void main() {
       );
 
       await r.service.verifyTwoFactor(
+        serverId: serverTag(baseUrl),
         baseUrl: baseUrl,
         challenge: challenge,
         method: TwoFactorMethod.totp,
@@ -1914,6 +2285,7 @@ void main() {
       );
 
       await r.service.verifyTwoFactor(
+        serverId: serverTag(baseUrl),
         baseUrl: baseUrl,
         challenge: const TwoFactorChallenge(
           preAuthToken: 'pre-auth-xyz',
@@ -1934,6 +2306,7 @@ void main() {
       );
 
       await r.service.verifyTwoFactor(
+        serverId: serverTag(baseUrl),
         baseUrl: baseUrl,
         challenge: challenge,
         method: TwoFactorMethod.backup,
@@ -1962,6 +2335,7 @@ void main() {
         final r = recording((o) async => jsonReply({'detail': detail}, 401));
         await expectLater(
           r.service.verifyTwoFactor(
+            serverId: serverTag(baseUrl),
             baseUrl: baseUrl,
             challenge: challenge,
             method: TwoFactorMethod.totp,
@@ -1980,6 +2354,7 @@ void main() {
       final r = recording((o) async => jsonReply(<String, dynamic>{}, 401));
       await expectLater(
         r.service.verifyTwoFactor(
+          serverId: serverTag(baseUrl),
           baseUrl: baseUrl,
           challenge: challenge,
           method: TwoFactorMethod.totp,
@@ -2001,6 +2376,7 @@ void main() {
       final r = recording((o) async => jsonReply({'detail': 'Too many'}, 429));
       await expectLater(
         r.service.verifyTwoFactor(
+          serverId: serverTag(baseUrl),
           baseUrl: baseUrl,
           challenge: challenge,
           method: TwoFactorMethod.totp,
@@ -2023,6 +2399,7 @@ void main() {
       );
       await expectLater(
         r.service.verifyTwoFactor(
+          serverId: serverTag(baseUrl),
           baseUrl: baseUrl,
           challenge: challenge,
           method: TwoFactorMethod.totp,
@@ -2044,6 +2421,7 @@ void main() {
       );
       await expectLater(
         r.service.verifyTwoFactor(
+          serverId: serverTag(baseUrl),
           baseUrl: baseUrl,
           challenge: challenge,
           method: TwoFactorMethod.totp,
@@ -2163,7 +2541,7 @@ void main() {
         service: AuthService(
           bareDio: Dio()..httpClientAdapter = counting,
           credentials: localStore,
-          onSignInRequired: (reason) async => reasons.add(reason),
+          onSignInRequired: (_, reason) async => reasons.add(reason),
         ),
         store: localStore,
         calls: counting,
@@ -2178,9 +2556,15 @@ void main() {
       // attempt that cannot finish.
       final r = withTwoFactorServer();
 
-      expect(await r.service.silentReLogin(baseUrl), isNull);
+      expect(
+        await r.service.silentReLogin(baseUrl, serverId: serverTag(baseUrl)),
+        isNull,
+      );
       for (var i = 0; i < 3; i++) {
-        expect(await r.service.silentReLogin(baseUrl), isNull);
+        expect(
+          await r.service.silentReLogin(baseUrl, serverId: serverTag(baseUrl)),
+          isNull,
+        );
       }
 
       expect(r.calls.countOf('/api/v1/auth/login'), 1);
@@ -2192,7 +2576,7 @@ void main() {
       // this must not do.
       final r = withTwoFactorServer();
 
-      await r.service.silentReLogin(baseUrl);
+      await r.service.silentReLogin(baseUrl, serverId: serverTag(baseUrl));
 
       expect(r.reasons, [SignInReason.twoFactorRequired]);
     });
@@ -2200,7 +2584,7 @@ void main() {
     test('the expired JWT is left where it is', () async {
       final r = withTwoFactorServer();
 
-      await r.service.silentReLogin(baseUrl);
+      await r.service.silentReLogin(baseUrl, serverId: serverTag(baseUrl));
 
       expect(r.store.jwt, 'wygasly');
     });

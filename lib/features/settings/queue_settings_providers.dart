@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/kept_for_server.dart';
 import '../../core/api/action_outcome.dart';
 import '../../core/models/queue_settings.dart';
 import '../../providers.dart';
@@ -8,7 +9,7 @@ import '../../providers.dart';
 /// write: the body is partial, and saving the whole block would rewrite rows
 /// the user never touched.
 final queueSettingsProvider =
-    AsyncNotifierProvider<QueueSettingsController, QueueSettings>(
+    AsyncNotifierProvider.autoDispose<QueueSettingsController, QueueSettings>(
       QueueSettingsController.new,
     );
 
@@ -23,6 +24,7 @@ class QueueSettingsController extends AsyncNotifier<QueueSettings> {
 
   @override
   Future<QueueSettings> build() async {
+    ref.keepForServer();
     final settings = QueueSettings.fromSettings(
       await ref.watch(serverSettingsProvider.future),
     );

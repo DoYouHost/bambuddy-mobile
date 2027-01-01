@@ -8,8 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
-import 'core/api/client_cert.dart';
-import 'core/api/edge_access.dart';
+import 'core/api/server_identity_store.dart';
 import 'core/api/tls_overrides.dart';
 import 'core/demo/demo_backend.dart';
 import 'core/theme/appearance_providers.dart';
@@ -35,10 +34,11 @@ Future<void> main() async {
   // in the APK reaches the licence page no other way.
   registerDashFontLicenses();
   final prefs = await SharedPreferences.getInstance();
+  await SettingsRepository(prefs).settleServerIds();
   await SettingsRepository(prefs).settleTourForExistingInstall();
-  final clientCert = await loadClientCert(SettingsRepository(prefs));
-  final edgeAccess = await loadEdgeAccess(SettingsRepository(prefs));
-  useTls(SettingsRepository(prefs).loadCustomCa(), clientCert, edgeAccess);
+  await finishSignOut(SettingsRepository(prefs));
+  final access = await openServerAccess(SettingsRepository(prefs));
+  providersKeepIdentity = true;
   // The demo's printer count, before anything can ask the demo for a status.
   // Read here rather than from the provider that owns the setting: nothing
   // watches that provider until the settings screen is opened, so on a cold
@@ -102,8 +102,10 @@ Future<void> main() async {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         initialSystemSchemesProvider.overrideWithValue(systemSchemes),
-        initialClientCertProvider.overrideWithValue(clientCert),
-        initialEdgeAccessProvider.overrideWithValue(edgeAccess),
+        initialClientCertProvider.overrideWithValue(access.identity.cert),
+        initialEdgeAccessProvider.overrideWithValue(access.identity.edge),
+        initialLocalTlsProvider.overrideWithValue(access.local),
+        initialHomeNetworksProvider.overrideWithValue(access.homeNetworks),
         notificationServiceProvider.overrideWithValue(notifications),
         usageReporterProvider.overrideWithValue(usage),
         reportBindingsOverride,

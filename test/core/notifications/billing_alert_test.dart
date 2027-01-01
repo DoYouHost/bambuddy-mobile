@@ -27,6 +27,7 @@ void main() {
       frames.stream,
       notifications: notifications,
       prefs: prefs,
+      serverId: 'srv',
       l10n: () => en,
     );
     addTearDown(sub.cancel);
@@ -44,7 +45,7 @@ void main() {
     expect(alert['printerId'], 2);
     expect(alert['title'], en.notifBillingKillTitle);
     expect(alert['body'], en.notifBillingKillBody('P1S', 'Benchy.3mf'));
-    expect(alert['payload'], 'printer:2');
+    expect(alert['payload'], 'printer:2:srv');
   });
 
   test('a failed charge says so, and that the reservation was kept', () async {

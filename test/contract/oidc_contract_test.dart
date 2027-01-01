@@ -1,3 +1,4 @@
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/api/api_client.dart';
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/auth/auth_service.dart';
@@ -77,7 +78,11 @@ void main() {
 
     test('a code the server never issued is unauthorized', () async {
       await expectLater(
-        auth.exchangeOidcCode(contractBaseUrl, 'never-issued'),
+        auth.exchangeOidcCode(
+          contractBaseUrl,
+          'never-issued',
+          serverId: serverTag(contractBaseUrl),
+        ),
         throwsA(
           isA<AuthException>().having(
             (e) => e.code,

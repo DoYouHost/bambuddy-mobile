@@ -123,6 +123,7 @@ const _kHmsAction = 'hmsAction';
 const _kJobId = 'jobId';
 const _kPlugId = 'plugId';
 const _kArgs = 'args';
+const _kServer = 'server';
 const _kOk = 'ok';
 const _kState = 'state';
 const _kData = 'data';
@@ -185,6 +186,7 @@ class WearRpcRequest {
     this.jobId,
     this.plugId,
     this.args,
+    this.server,
   });
 
   /// New request with a fresh correlation id.
@@ -196,6 +198,7 @@ class WearRpcRequest {
     this.jobId,
     this.plugId,
     this.args,
+    this.server,
   }) : id = _newRpcId(),
        version = wearRpcVersion;
 
@@ -229,6 +232,10 @@ class WearRpcRequest {
   /// The queue actions' `op` and arguments.
   final Map<String, dynamic>? args;
 
+  /// `ServerProfile.id` of the server the watch is on, null for a watch with none of
+  /// its own. The phone refuses a request for another server than its own.
+  final String? server;
+
   /// Whether a phone woken *by this request* may execute it there and then.
   ///
   /// A sender older than [wearRpcWakeAwareVersion] gave up long before a cold
@@ -253,6 +260,7 @@ class WearRpcRequest {
     if (jobId != null) _kJobId: jobId,
     if (plugId != null) _kPlugId: plugId,
     if (args != null) _kArgs: deepSanitize(args),
+    if (server != null) _kServer: server,
   };
 
   /// Returns null for foreign/malformed maps and for responses — the shared
@@ -282,6 +290,7 @@ class WearRpcRequest {
       jobId: toStringOrNull(map[_kJobId]),
       plugId: plugId is int ? plugId : null,
       args: args is Map ? deepSanitize(args) as Map<String, dynamic> : null,
+      server: toStringOrNull(map[_kServer]),
     );
   }
 }
@@ -304,7 +313,8 @@ class WearRpcResponse {
   /// failures and for command actions that return nothing.
   final Map<String, dynamic>? data;
 
-  /// Short machine-readable reason (e.g. `phone-unconfigured`, `empty-queue`).
+  /// Short machine-readable reason (e.g. `phone-unconfigured`,
+  /// `other-server`, `empty-queue`).
   final String? error;
 
   /// What the *server* said, when the failure came from it — the sentence naming

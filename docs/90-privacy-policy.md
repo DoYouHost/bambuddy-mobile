@@ -1,6 +1,6 @@
 # Bambuddy mobile — Privacy Policy
 
-_Last updated: 31 December 2026_
+_Last updated: 1 January 2027_
 
 Bambuddy mobile is an unofficial, open-source Android companion app for a **self-hosted
 bambuddy server** that manages Bambu Lab 3D printers. It is **not affiliated with,
@@ -35,8 +35,9 @@ whole path is described under [Sending a report](#sending-a-report).
 
 ## Who the app talks to
 
-- **Your bambuddy server** — the self-hosted address you enter during setup. While you
-  use the app, this is the only server it talks to, apart from the update check, the
+- **Your bambuddy server** — the self-hosted address you enter during setup, and, if you add
+  one, a local address of the same server that is used only on the home Wi-Fi networks you
+  list. While you use the app, this is the only server it talks to, apart from the update check, the
   DoYouHost news and, if you have agreed to them, the usage statistics below. There is no
   cloud backend and no advertising SDK, and the only statistics are the ones you opt in to. If a login gateway stands
   in front of your server and you sign in through the app, or if you sign in through your
@@ -95,6 +96,9 @@ whole path is described under [Sending a report](#sending-a-report).
   are cleared when you sign out, when you remove the gateway sign-in or replace it with fixed
   credentials, and before you sign in at a different server.
 - **App settings and notification preferences**, stored in local app storage.
+- **The names of the home Wi-Fi networks you add**, in local app storage, left out of
+  Android's backup and device transfer. See
+  [Location and home Wi-Fi networks](#location-and-home-wi-fi-networks-optional).
 - **Your answer about usage statistics**, and, once you have agreed, the days whose lists
   have not been sent yet (described below). The statistics library keeps a list it is about
   to send in the same local storage until the server has it.
@@ -109,6 +113,26 @@ whole path is described under [Sending a report](#sending-a-report).
   to do with it.
 
 This data is removed when you uninstall the app or clear its storage.
+
+## Location and home Wi-Fi networks (optional)
+
+Bambuddy mobile collects location data to enable print alerts, home-screen widgets and your
+watch to use your server's home address even when the app is closed or not in use.
+
+This applies only if you add a home network. Android reveals the name of the Wi-Fi network
+you are connected to only to an app with precise location permission, and in the background
+only with "Allow all the time". The app uses the permission for that name and nothing else:
+it never asks Android for your position and never reads coordinates. It compares the name
+with the list you made, to decide which address of your server to use.
+
+The names of your home networks are stored on your phone, are left out of Android's backup
+and device transfer, are not sent to your server, your watch, the developer or anyone else,
+and never appear in diagnostic logs, reports or usage statistics.
+
+You can refuse either permission, or remove it later in Android settings. Without precise
+location the app uses only your server's default address; without "Allow all the time" the
+home address is used only while the app is open. Removing a network in the app deletes its
+name.
 
 ## Signing in to Bambu Lab cloud (optional)
 
@@ -202,7 +226,7 @@ Such a log describes what the app did: screens you opened, controls you pressed,
 to your server and the status codes that came back, live-view connection events, what the
 background service decided about notifications, where the app was installed from and what
 Google Play answered about updates, and crashes. It never contains your API
-key, your password, or **any text you type into the app**. Your server address is reduced
+key, your password, the name of any Wi-Fi network, or **any text you type into the app**. Your server address is reduced
 to its shape — whether it is http or https, a name or an IP, and the port — file, model
 and spool names are left out, and a control you press is recorded under an internal name
 rather than the label shown on screen.
@@ -293,6 +317,10 @@ can to do that:
 - **Internet / network state** — to reach the bambuddy server you configure, the DoYouHost
   news server, the usage statistics server if you have agreed to it, and the report relay
   if you choose to send a report.
+- **Precise location, and location in the background** (phone only, optional) — used only to
+  read the name of the connected Wi-Fi network, so that the home address of your server can
+  be used. No coordinates are read and nothing is sent anywhere. Asked only when you add a
+  home network.
 - **Wi-Fi multicast** — used **only** when you search for a label printer in Settings →
   Label printer: the app asks the local network, by mDNS, which label print servers are
   there. Nothing leaves your network. If you choose one, the spool labels you print are

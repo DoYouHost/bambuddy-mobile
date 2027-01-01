@@ -17,17 +17,20 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late SettingsRepository settings;
-  late FinishAlertMemory finished;
+  late FinishAlertMemory Function(String url) finishedOn;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     settings = SettingsRepository(prefs);
-    finished = FinishAlertMemory(prefs);
+    finishedOn = (url) => FinishAlertMemory(prefs, serverId: serverTag(url));
     await settings.saveProfile(_profile(_serverA));
-    await settings.saveNotifiedMaintenanceDueIds({10, 12}, serverUrl: _serverA);
+    await settings.saveNotifiedMaintenanceDueIds({
+      10,
+      12,
+    }, serverId: serverTag(_serverA));
     await settings.saveMaintenanceLogPrinter(3);
-    await finished.remember(
+    await finishedOn(_serverA).remember(
       PostedAlert(
         event: NotifEvent.printFinished,
         printerId: 1,
@@ -43,24 +46,36 @@ void main() {
     await settings.saveProfile(_profile(_serverB));
 
     expect(settings.loadNotifiedMaintenanceDueIds(), isEmpty);
-    expect(await finished.entries(), isEmpty);
+    expect(await finishedOn(_serverB).entries(), isEmpty);
     expect(settings.loadMaintenanceLogPrinter(), isNull);
   });
 
-  test("the watch's cached fleet does not survive a server change", () async {
-    await settings.saveWearFleetCache('{}');
-
+  test('coming back without a sign-out finds it all', () async {
     await settings.saveProfile(_profile(_serverB));
+    await settings.saveMaintenanceLogPrinter(1);
 
-    expect(settings.loadWearFleetCache(), isNull);
+    await settings.saveProfile(_profile(_serverA));
+
+    expect(settings.loadNotifiedMaintenanceDueIds(), {10, 12});
+    expect(await finishedOn(_serverA).entries(), hasLength(1));
+    expect(settings.loadMaintenanceLogPrinter(), 3);
+  });
+
+  test("the watch's cached fleet does not survive a sign-out", () async {
+    final id = settings.loadProfile()!.id;
+    await settings.saveWearFleetCache('{}', serverId: id);
+
+    await settings.removeServer(settings.loadProfile()!.id);
+
+    expect(settings.loadWearFleetCache(id), isNull);
   });
 
   test('signing out forgets it too', () async {
-    await settings.clearProfile();
+    await settings.removeServer(settings.loadProfile()!.id);
     await settings.saveProfile(_profile(_serverA));
 
     expect(settings.loadNotifiedMaintenanceDueIds(), isEmpty);
-    expect(await finished.entries(), isEmpty);
+    expect(await finishedOn(_serverA).entries(), isEmpty);
   });
 
   // A session that lapsed is signed back into without a sign-out; announcing
@@ -71,7 +86,7 @@ void main() {
     );
 
     expect(settings.loadNotifiedMaintenanceDueIds(), {10, 12});
-    expect(await finished.entries(), hasLength(1));
+    expect(await finishedOn(_serverA).entries(), hasLength(1));
     expect(settings.loadMaintenanceLogPrinter(), 3);
   });
 
@@ -79,14 +94,72 @@ void main() {
     'the dismissed count of duplicate archives stays on its server',
     () async {
       await settings.saveMergeDismissedAt(4);
-      await settings.clearProfile();
+      await settings.saveProfile(_profile(_serverB));
+      expect(settings.loadMergeDismissedAt(), isNull);
+
       await settings.saveProfile(_profile(_serverA));
       expect(settings.loadMergeDismissedAt(), 4);
 
-      await settings.saveProfile(_profile(_serverB));
+      await settings.removeServer(settings.loadProfile()!.id);
+      await settings.saveProfile(_profile(_serverA));
       expect(settings.loadMergeDismissedAt(), isNull);
     },
   );
+
+  group("the alarm's exclusions", () {
+    final prefs = NotificationPrefs.defaults.copyWith(
+      alarm: const AlarmPrefs(
+        enabled: true,
+        ringMinutes: 5,
+        excludedPrinters: {2},
+        excludedLocations: {'Garage'},
+      ),
+    );
+    setUp(() => settings.saveNotificationPrefs(prefs));
+
+    test('are not carried to another server', () async {
+      await settings.saveProfile(_profile(_serverB));
+
+      final alarm = settings.loadNotificationPrefs().alarm;
+      expect(alarm.excludedPrinters, isEmpty);
+      expect(alarm.excludedLocations, isEmpty);
+      // The alarm itself is the user's choice, not the server's.
+      expect(alarm.enabled, isTrue);
+      expect(alarm.ringMinutes, 5);
+    });
+
+    test('go with the server when it is signed out of', () async {
+      await settings.removeServer(settings.loadProfile()!.id);
+      await settings.saveProfile(_profile(_serverA));
+
+      final alarm = settings.loadNotificationPrefs().alarm;
+      expect(alarm.excludedPrinters, isEmpty);
+      expect(alarm.excludedLocations, isEmpty);
+      expect(alarm.enabled, isTrue);
+    });
+
+    // A screen still holding the old set would write it back with its next
+    // switch.
+    test('are read again by settings already built', () async {
+      final container = ProviderContainer(
+        overrides: [settingsRepositoryProvider.overrideWithValue(settings)],
+      );
+      addTearDown(container.dispose);
+      container.listen(notificationPrefsProvider, (_, _) {});
+      expect(container.read(notificationPrefsProvider).alarm.excludedPrinters, {
+        2,
+      });
+
+      await container
+          .read(serverProfileProvider.notifier)
+          .save(_profile(_serverB));
+
+      expect(
+        container.read(notificationPrefsProvider).alarm.excludedPrinters,
+        isEmpty,
+      );
+    });
+  });
 
   group("the wall's hidden printers", () {
     setUp(() => settings.saveWallHiddenPrinters({2}));
@@ -98,17 +171,17 @@ void main() {
     });
 
     test('are not carried there through a sign-out either', () async {
-      await settings.clearProfile();
+      await settings.removeServer(settings.loadProfile()!.id);
       await settings.saveProfile(_profile(_serverB));
 
       expect(settings.loadWallHiddenPrinters(), isEmpty);
     });
 
-    test('stay through a sign-out from the same server', () async {
-      await settings.clearProfile();
+    test('go with the server when it is signed out of', () async {
+      await settings.removeServer(settings.loadProfile()!.id);
       await settings.saveProfile(_profile(_serverA));
 
-      expect(settings.loadWallHiddenPrinters(), {2});
+      expect(settings.loadWallHiddenPrinters(), isEmpty);
     });
 
     // Signed out before the address was noted: nothing says the server moved.

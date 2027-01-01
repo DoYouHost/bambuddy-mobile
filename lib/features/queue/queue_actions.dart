@@ -9,6 +9,7 @@ import '../../core/models/printer.dart';
 import '../../core/models/printer_status.dart';
 import '../../core/models/queue_item.dart';
 import '../../core/printers/gcode_compat.dart';
+import '../../core/same_server.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
@@ -115,6 +116,7 @@ Future<void> _sendQueuedPrint(
   required double? dialogScale,
 }) async {
   final (:providers, :messenger) = handles;
+  final sameServer = providers.sameServer();
   // A job with alternatives picks its printer at dispatch, and the server
   // refuses to put one on it (`print_queue.py::update_queue_item`, 400), so it
   // is released as it stands — what the web's Start does for every job.
@@ -151,7 +153,9 @@ Future<void> _sendQueuedPrint(
   // Plate-clear gate: when the scheduler requires it and this printer still has
   // a finished job on the plate, confirm + acknowledge (clear-plate) before
   // sending — otherwise the scheduler would hold the print anyway.
-  if (await _awaitingPlateClear(providers, printerId)) {
+  final plateWaits = await _awaitingPlateClear(providers, printerId);
+  if (!sameServer()) return;
+  if (plateWaits) {
     if (!context.mounted) return;
     final confirmed = await confirmDialog(
       context,
@@ -160,11 +164,12 @@ Future<void> _sendQueuedPrint(
       message: l10n.plateClearBody,
       confirmLabel: l10n.plateClearConfirm,
     );
-    if (!confirmed) return;
+    if (!confirmed || !sameServer()) return;
     try {
       await providers
           .read(printerCommandsRepositoryProvider)
           .clearPlate(printerId);
+      if (!sameServer()) return;
       // The cached status has to hear about it here as much as on the card. The
       // server pushes no frame for a printer with no MQTT client, so on the
       // printer this gate exists for the next start inside the poll window would

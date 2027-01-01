@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:app_server_ui/app_server_ui.dart'
+    show ServerItem, ServerListSection;
 import 'package:app_usage/app_usage.dart' show UsageConsent;
 import 'package:app_usage_ui/app_usage_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,13 +18,14 @@ import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../dashboard/card_collapse_providers.dart';
+import '../servers/add_server.dart';
+import '../servers/server_items.dart';
 import '../tour/tour_beacon.dart';
 import '../wall/wall_providers.dart';
 import '../label_printer/label_printer_screen.dart';
-import 'certificates_card.dart';
-import 'edge_access_tile.dart';
 import 'ams_view_picker.dart';
 import 'printer_card_layout_picker.dart';
+import 'server_screen.dart';
 import 'demo_printers_provider.dart';
 import 'watch_settings.dart';
 
@@ -106,9 +109,30 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
     );
   }
 
+  void _openServer(String id) {
+    // The second of two taps.
+    if (ModalRoute.of(context)?.isCurrent == false) return;
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => ServerScreen(serverId: id)));
+  }
+
   List<Widget> _phone(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // Not in the tour: signing out there would end the tour's demo.
+    final servers = ref.watch(tourBeaconProvider) == null
+        ? ref.watch(serverItemsProvider)
+        : const <ServerItem>[];
     return [
+      if (servers.length > 1) ...[
+        ServerListSection(
+          area: 'app_settings',
+          servers: servers,
+          onOpen: _openServer,
+          onAdd: () => openAddServer(context),
+        ),
+        const SizedBox(height: DashSpace.xl),
+      ],
       SettingsSectionHeader(l10n.appearanceTitle),
       const _AppearanceCard(),
       const SizedBox(height: DashSpace.xl),
@@ -169,10 +193,16 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
           ],
         ),
       ],
-      const SizedBox(height: DashSpace.xl),
-      SettingsSectionHeader(l10n.certificatesTitle),
-      const CertificatesCard(),
-      const EdgeAccessTile(),
+      if (servers case [final server]) ...[
+        const SizedBox(height: DashSpace.xl),
+        SettingsEntryTile(
+          icon: Icons.dns_outlined,
+          title: l10n.serverPageTitle,
+          subtitle: l10n.serverPageSubtitle,
+          onTap: () => _openServer(server.id),
+          id: 'app_settings.server',
+        ),
+      ],
       const SizedBox(height: DashSpace.xl),
       SettingsSectionHeader(l10n.notifSettingsTitle),
       SettingsEntryTile(

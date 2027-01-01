@@ -5669,5 +5669,17 @@
   "oidcNoAccountTitle": "Du hast kein bambuddy-Konto",
   "oidcNoAccountBody": "{provider} hat dich angemeldet, aber ein bambuddy-Administrator muss dein Konto anlegen.",
   "oidcFailed": "Die Anmeldung hat nicht geklappt. Versuche es erneut.",
-  "oidcNoExternalUrl": "bambuddy kennt seine eigene Adresse nicht. Ein Administrator muss die externe URL in den Einstellungen festlegen."
+  "oidcNoExternalUrl": "bambuddy kennt seine eigene Adresse nicht. Ein Administrator muss die externe URL in den Einstellungen festlegen.",
+  "serverPageTitle": "Server",
+  "serverPageSubtitle": "Adressen, Zertifikate, Abmeldung",
+  "addressOwnCertificate": "Eigenes Zertifikat",
+  "addressNothingSet": "Keine",
+  "serverKeptNote": "Drucker, Drucke und Dateien bleiben auf dem Server.",
+  "homeWifiFeatures": "Druckbenachrichtigungen, Startbildschirm-Widgets und deine Uhr",
+  "homeNetworkNotOnWifi": "Das Telefon ist nicht mit einem WLAN verbunden.",
+  "homeNetworkUnreadable": "Der WLAN-Name konnte nicht gelesen werden. Gib ihn ein.",
+  "serverNowOn": "Jetzt auf {name}",
+  "serverAlreadyAdded": "Dieser Server ist bereits hinzugefügt",
+  "serverOpenSaved": "Öffnen",
+  "serverAlertsDesc": "Meldungen von diesem Server"
 }

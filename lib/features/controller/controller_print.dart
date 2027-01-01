@@ -23,6 +23,7 @@ import '../../core/printers/printer_traits.dart';
 import '../../core/models/queue_item.dart';
 import '../../core/printers/gcode_compat.dart';
 import '../../core/settings/print_options.dart';
+import '../../core/same_server.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../data/queue_repository.dart';
 import '../../l10n/app_localizations.dart';
@@ -953,12 +954,13 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final providers = ProviderScope.containerOf(context, listen: false);
+    final sameServer = providers.sameServer();
     final held = ref.read(awaitingReviewProvider);
     setState(() => _saving = true);
     try {
       final mapping = await _matchMapping();
       // Left meanwhile: nothing to read the form from.
-      if (!mounted) return;
+      if (!mounted || !sameServer()) return;
       final outcome = await ref
           .read(queueProvider.notifier)
           .runOnRepository(

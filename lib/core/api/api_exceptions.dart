@@ -381,11 +381,12 @@ const _nginxClientCertPages = [
 bool _clientCertRefused(DioException e) {
   final error = '${e.error}';
   if (_clientCertAlerts.any(error.contains)) return true;
-  final body = e.response?.data;
-  return e.response?.statusCode == 400 &&
-      body is String &&
-      _nginxClientCertPages.any(body.contains);
+  return isClientCertPage(e.response?.statusCode, e.response?.data);
 }
+
+/// Whether an answer is nginx's own page about a client certificate.
+bool isClientCertPage(int? status, Object? body) =>
+    status == 400 && body is String && _nginxClientCertPages.any(body.contains);
 
 /// Maps [DioException] to a typed application exception.
 AppApiException mapDioException(DioException e) {

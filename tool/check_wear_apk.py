@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Assert what the watch APK does and does not contain.
 
-Two things the Dart test suite cannot see, because both are decided by Gradle
+Three things the Dart test suite cannot see, because both are decided by Gradle
 and the Android manifest merger rather than by any code a widget test runs:
 
 1. **Phone-only assets are pruned.** `pubspec.yaml` declares assets once for
@@ -16,6 +16,9 @@ and the Android manifest merger rather than by any code a widget test runs:
    every cold start — before Flutter is asked to start. They are removed in
    `android/app/src/wear/AndroidManifest.xml`, and a merger change or a plugin
    upgrade that reintroduces one is invisible until somebody dumps the manifest.
+
+3. **No location permission.** The phone's source set declares them, and a plugin
+   brings the Wi-Fi state; neither may reach the watch.
 
 Each pruned asset is checked both ways where the APK can answer: gone from the
 build, and never named by the wear Dart snapshot. The second half is what makes
@@ -96,6 +99,15 @@ FORBIDDEN_COMPONENTS = [
     "page.codeberg.morganmlgman.bambuddy_mobile.wear.WearRelayListenerService",
     "page.codeberg.morganmlgman.bambuddy_mobile.AlarmActivity",
     "page.codeberg.morganmlgman.bambuddy_mobile.AlarmStopReceiver",
+]
+
+# Permissions the watch must not hold: the name of the home Wi-Fi is read on the
+# phone only (docs/10-play-compliance.md, "Location permissions").
+FORBIDDEN_PERMISSIONS = [
+    "android.permission.ACCESS_COARSE_LOCATION",
+    "android.permission.ACCESS_FINE_LOCATION",
+    "android.permission.ACCESS_BACKGROUND_LOCATION",
+    "android.permission.ACCESS_WIFI_STATE",
 ]
 
 # What still has to be there, so "stripped everything" is not a pass.
@@ -266,11 +278,21 @@ def check_wear(apk: Path) -> list[str]:
             "manifest — check android/app/src/wear/AndroidManifest.xml:\n  "
             + "\n  ".join(present)
         )
+    granted = [p for p in FORBIDDEN_PERMISSIONS if f'"{p}"' in manifest]
+    if granted:
+        raise Failure(
+            "the watch APK asks for a permission that is the phone's alone — "
+            "check the source sets and android/app/src/wear/AndroidManifest.xml:\n  "
+            + "\n  ".join(granted)
+        )
     absent = [c for c in REQUIRED_COMPONENTS if f'"{c}"' not in manifest]
     if absent:
         raise Failure(f"the watch manifest lost something it needs: {absent}")
 
-    notes.append(f"manifest: {len(FORBIDDEN_COMPONENTS)} components confirmed absent")
+    notes.append(
+        f"manifest: {len(FORBIDDEN_COMPONENTS)} components and "
+        f"{len(FORBIDDEN_PERMISSIONS)} permissions confirmed absent"
+    )
     return notes
 
 
@@ -290,6 +312,10 @@ def check_mobile(apk: Path) -> list[str]:
     gone = [f for f in PRUNED_FONT_FAMILIES if f not in families]
     if gone:
         raise Failure(f"the phone APK lost font families it needs: {gone}")
+    manifest = declared_components(apk)
+    ungranted = [p for p in FORBIDDEN_PERMISSIONS if f'"{p}"' not in manifest]
+    if ungranted:
+        raise Failure(f"the phone APK lost permissions it needs: {ungranted}")
     return [f"phone control: all {len(PRUNED_ASSET_PREFIXES)} prune targets present"]
 
 

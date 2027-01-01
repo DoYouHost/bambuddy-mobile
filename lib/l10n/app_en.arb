@@ -10318,5 +10318,46 @@
   "oidcNoExternalUrl": "bambuddy does not know its own address. An administrator has to set the external URL in its settings.",
   "@oidcNoExternalUrl": {
     "description": "The server would send the person back to localhost, because its external address is not set."
+  },
+  "serverPageTitle": "Server",
+  "@serverPageTitle": {
+    "description": "Title of the page with a server's addresses, and of the settings entry that opens it."
+  },
+  "serverPageSubtitle": "Addresses, certificates, sign-out",
+  "addressOwnCertificate": "Own certificate",
+  "@addressOwnCertificate": {
+    "description": "Under a server address: a certificate was imported for it."
+  },
+  "addressNothingSet": "None",
+  "@addressNothingSet": {
+    "description": "Under 'Certificates' and under 'Login gateway' of a server address when nothing is set."
+  },
+  "serverKeptNote": "Printers, prints and files stay on the server.",
+  "homeWifiFeatures": "print alerts, home-screen widgets and your watch",
+  "@homeWifiFeatures": {
+    "description": "Completes the location disclosure, 'Bambuddy collects location data to enable … to use your server's home address'. The same words as in docs/90-play-store-listing.md."
+  },
+  "homeNetworkNotOnWifi": "This phone is not on Wi-Fi.",
+  "homeNetworkUnreadable": "The Wi-Fi name could not be read. Type it instead.",
+  "serverNowOn": "Now on {name}",
+  "@serverNowOn": {
+    "description": "Snack after the app moved to another saved server. name is the server's own name or host.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serverAlreadyAdded": "This server is already added",
+  "@serverAlreadyAdded": {
+    "description": "Banner when the address typed while adding a server is that of a saved one; its button opens that server."
+  },
+  "serverOpenSaved": "Open",
+  "@serverOpenSaved": {
+    "description": "Button of the serverAlreadyAdded banner: selects that saved server."
+  },
+  "serverAlertsDesc": "Alerts from this server",
+  "@serverAlertsDesc": {
+    "description": "Under the \"Notifications\" switch on a server's page: whether this phone announces what happens on that server."
   }
 }

@@ -4,6 +4,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../settings/server_keys.dart';
 import '../settings/settings_repository.dart';
 import 'notification_prefs.dart';
 import 'notification_service.dart';
@@ -130,16 +131,25 @@ class PostedAlert {
 class FinishAlertMemory {
   const FinishAlertMemory(
     this._prefs, {
+    required this.serverId,
     this.window = const Duration(minutes: 20),
   });
 
   final SharedPreferences _prefs;
 
+  /// Whose prints: an entry is found by a printer id, which means nothing on
+  /// another server.
+  final String serverId;
+
   /// How long an entry stays useful. Beyond it the notification is stale enough
   /// that a photo arriving now belongs to a different print.
   final Duration window;
 
-  static const _key = SettingsRepository.finishAlertKey;
+  /// The ids kept here are the ones before `ServerAlerts` moves them to this slot.
+  int get alertSlot => SettingsRepository(_prefs).alertSlot(serverId);
+
+  String get _key =>
+      ServerKeys.of(_prefs, serverId)(SettingsRepository.finishAlertKey);
 
   /// The events a finish photo can be attached to. A failed print is the one
   /// where the photo is worth the most — it shows what went wrong.

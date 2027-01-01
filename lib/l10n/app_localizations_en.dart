@@ -13347,4 +13347,44 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get oidcNoExternalUrl =>
       'bambuddy does not know its own address. An administrator has to set the external URL in its settings.';
+
+  @override
+  String get serverPageTitle => 'Server';
+
+  @override
+  String get serverPageSubtitle => 'Addresses, certificates, sign-out';
+
+  @override
+  String get addressOwnCertificate => 'Own certificate';
+
+  @override
+  String get addressNothingSet => 'None';
+
+  @override
+  String get serverKeptNote => 'Printers, prints and files stay on the server.';
+
+  @override
+  String get homeWifiFeatures =>
+      'print alerts, home-screen widgets and your watch';
+
+  @override
+  String get homeNetworkNotOnWifi => 'This phone is not on Wi-Fi.';
+
+  @override
+  String get homeNetworkUnreadable =>
+      'The Wi-Fi name could not be read. Type it instead.';
+
+  @override
+  String serverNowOn(String name) {
+    return 'Now on $name';
+  }
+
+  @override
+  String get serverAlreadyAdded => 'This server is already added';
+
+  @override
+  String get serverOpenSaved => 'Open';
+
+  @override
+  String get serverAlertsDesc => 'Alerts from this server';
 }

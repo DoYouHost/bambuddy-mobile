@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
-import '../auth/credentials_store.dart';
 import '../settings/settings_repository.dart';
 import 'session_facts.dart';
 import 'report_config.dart';
@@ -86,8 +85,8 @@ Future<BackgroundRecording?> startActionRecording({
       stream: LogStream.action,
       resolveDirectory: resolveDirectory,
       loadSecrets: () => sessionSecrets(
-        profile: settings.loadProfile(),
-        credentials: SecureCredentialsStore(),
+        servers: settings.loadServers(),
+        credentials: settings.credentials,
       ),
       attachErrors: false,
     );

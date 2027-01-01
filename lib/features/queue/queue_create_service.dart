@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/action_failure.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/models/plate_list.dart';
+import '../../data/batch_repository.dart';
 import '../../data/queue_repository.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
@@ -49,8 +50,12 @@ Future<QueueCreateOutcome> createQueueJobs({
   required bool confirmOutcomeSticky,
   required QueueCreateOptions Function() buildOptions,
 }) async {
+  // Taken before the first await, like [repo]: one server for all of it.
+  // One copy makes no order.
+  final batches = copies < 2 ? null : providers.read(batchRepositoryProvider);
   final order = await _createOrder(
     providers,
+    batches,
     archiveId: archiveId,
     libraryFileId: libraryFileId,
     sourceName: sourceName,
@@ -98,7 +103,7 @@ Future<QueueCreateOutcome> createQueueJobs({
     // ungrouping would then unlink live runs while the user queues again.
     if (order.id != null && _isRefusal(e)) {
       try {
-        await providers.read(batchRepositoryProvider).ungroup(order.id!);
+        await batches!.ungroup(order.id!);
       } on AppApiException {
         // The create's own error is the one the user has to see.
       }
@@ -123,14 +128,15 @@ typedef _Plate = ({int? id, String? name});
 ///
 /// Only a refusal falls back; see [_isRefusal] for what is not one.
 Future<({int? id, _Plate plate, bool refused})> _createOrder(
-  ProviderContainer providers, {
+  ProviderContainer providers,
+  BatchRepository? batches, {
   required int? archiveId,
   required int? libraryFileId,
   required String sourceName,
   required int copies,
   required int? plateId,
 }) async {
-  if (copies < 2) {
+  if (batches == null) {
     return (id: null, plate: (id: plateId, name: null), refused: false);
   }
   final supported = await settledGate(
@@ -147,18 +153,14 @@ Future<({int? id, _Plate plate, bool refused})> _createOrder(
     plateId: plateId,
   );
   try {
-    final order = await providers
-        .read(batchRepositoryProvider)
-        .create(
-          name: '${_baseName(sourceName)} ×$copies',
-          archiveId: archiveId,
-          libraryFileId: archiveId == null ? libraryFileId : null,
-          // The runs are matched to the target by plate, so the target
-          // names the plate the item will carry — null for a whole file.
-          plates: [
-            (plateId: plate.id, plateName: plate.name, quantity: copies),
-          ],
-        );
+    final order = await batches.create(
+      name: '${_baseName(sourceName)} ×$copies',
+      archiveId: archiveId,
+      libraryFileId: archiveId == null ? libraryFileId : null,
+      // The runs are matched to the target by plate, so the target
+      // names the plate the item will carry — null for a whole file.
+      plates: [(plateId: plate.id, plateName: plate.name, quantity: copies)],
+    );
     return (id: order.id, plate: plate, refused: false);
   } on AppApiException catch (e) {
     // No answer, or a 5xx: the order may exist, and a grouping queued

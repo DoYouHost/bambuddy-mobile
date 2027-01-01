@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:app_gateway/app_gateway.dart';
+import 'package:app_server/app_server.dart';
 import 'package:app_util/app_util.dart';
 
 import 'package:dio/dio.dart';
@@ -10,7 +11,9 @@ import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:watch_connectivity/watch_connectivity.dart';
 
+import 'core/kept_for_server.dart';
 import 'core/ams/filament_scope.dart';
+import 'core/app_context.dart' show DemoConfig;
 import 'core/demo/demo_nfc.dart';
 import 'core/nfc/nfc_reader.dart';
 import 'core/api/api_client.dart';
@@ -29,6 +32,7 @@ import 'core/api/tls_overrides.dart';
 import 'core/api/media_auth.dart';
 import 'core/api/cached_token_service.dart';
 import 'core/api/observed_capability.dart';
+import 'core/api/server_identity_store.dart';
 import 'core/api/server_version.dart';
 import 'core/api/server_version_service.dart';
 import 'core/auth/auth_service.dart';
@@ -38,12 +42,17 @@ import 'package:app_diagnostics/app_diagnostics.dart';
 import 'core/diagnostics/diagnostics_wiring.dart';
 import 'core/diagnostics/report_config.dart';
 import 'core/diagnostics/session_facts.dart';
+import 'core/network/server_address.dart';
 import 'core/notifications/background_monitor.dart';
+import 'core/notifications/background_sync.dart';
 import 'core/notifications/notification_prefs.dart';
 import 'core/notifications/notification_service.dart';
+import 'core/notifications/server_alerts.dart' show takeAlertsDown;
 import 'core/serial_queue.dart';
 import 'core/settings/gcode_snippets.dart';
 import 'core/printers/bed_jog.dart';
+import 'core/settings/home_networks.dart';
+import 'core/settings/server_keys.dart';
 import 'core/settings/server_profile.dart';
 import 'core/settings/server_settings.dart';
 import 'core/settings/settings_repository.dart';
@@ -122,9 +131,12 @@ final notificationServiceProvider = Provider<NotificationService>(
   (ref) => throw UnimplementedError('Override in ProviderScope'),
 );
 
-final credentialsStoreProvider = Provider<CredentialsStore>(
-  (ref) => SecureCredentialsStore(),
-);
+final credentialsStoreProvider = Provider<CredentialsVault>((ref) {
+  final container = ref.container;
+  return SecureCredentialsVault(
+    () => container.read(sharedPreferencesProvider),
+  );
+});
 
 /// Wear OS Data Layer bridge. Cheap to construct on any platform; on the phone
 /// with no paired watch its calls simply no-op.
@@ -150,6 +162,7 @@ final wearRelayHandlerProvider = Provider<WearRelayHandler>((ref) {
   final handler = WearRelayHandler(
     watch: ref.watch(watchConnectivityProvider),
     authMode: () => ref.read(serverProfileProvider)?.authMode,
+    serverId: () => ref.read(serverProfileProvider)?.id,
     dio: () => ref.read(serverProfileProvider) == null
         ? null
         : ref.read(apiClientProvider).dio,
@@ -181,6 +194,34 @@ class BgMonitoringNotifier extends Notifier<bool> {
   }
 }
 
+/// Whether the alerts of a saved server are switched off. The background service then
+/// does not watch it, and with every server off it does not run.
+final alertsMutedProvider =
+    NotifierProvider.family<AlertsMutedNotifier, bool, String>(
+      AlertsMutedNotifier.new,
+    );
+
+class AlertsMutedNotifier extends Notifier<bool> {
+  AlertsMutedNotifier(this.serverId);
+
+  final String serverId;
+
+  @override
+  bool build() {
+    // Forgotten with the server, which may be added again.
+    ref.watch(serversProvider);
+    return ref.watch(settingsRepositoryProvider).loadAlertsMuted(serverId);
+  }
+
+  Future<void> set(bool muted) async {
+    final settings = ref.read(settingsRepositoryProvider);
+    final container = ref.container;
+    await settings.saveAlertsMuted(serverId, muted);
+    // Heard here too, and by `BackgroundHandover`, which tells the service.
+    container.invalidate(serversProvider);
+  }
+}
+
 /// Notification preferences (which events, which thresholds). Persisted via
 /// [SettingsRepository]; background isolate reads same prefs independently on
 /// startup.
@@ -191,10 +232,14 @@ final notificationPrefsProvider =
 
 class NotificationPrefsNotifier extends Notifier<NotificationPrefs> {
   @override
-  NotificationPrefs build() =>
-      ref.watch(settingsRepositoryProvider).loadNotificationPrefs();
+  NotificationPrefs build() {
+    // Read again on another server: the alarm's exclusions are each server's own.
+    ref.watch(serverProfileProvider.select((p) => p?.id));
+    return ref.watch(settingsRepositoryProvider).loadNotificationPrefs();
+  }
 
   Future<void> _save(NotificationPrefs prefs) async {
+    final ref = this.ref;
     await ref.read(settingsRepositoryProvider).saveNotificationPrefs(prefs);
     if (!ref.mounted) return;
     state = prefs;
@@ -238,6 +283,7 @@ final sessionFactsProvider = Provider<Future<SessionFacts> Function()>(
   (ref) =>
       () => loadSessionFacts(
         profile: ref.read(serverProfileProvider),
+        otherServers: ref.read(serversProvider),
         credentials: ref.read(credentialsStoreProvider),
         // Read through the provider only when a profile exists: without one
         // [apiClientProvider] throws by design, and a recording started from
@@ -293,18 +339,6 @@ final reportSenderProvider = Provider<ReportSender>((ref) {
   return sender;
 });
 
-/// What this app shows a server's TLS on top of the system: the CA it trusts
-/// (#62) and the certificate it presents (#65), and with them the gateway
-/// Access credential it presents to the server's host (#72). One state for all
-/// three because one `HttpOverrides` carries them: a change to several at once
-/// — "Remove all", a watch adopting its config — is one rebuild of every
-/// client, not one per field.
-typedef TlsIdentity = ({
-  CustomCa? ca,
-  ClientCert? cert,
-  GatewayCredential? edge,
-});
-
 /// The client certificate `main` read from secure storage and already presents;
 /// null in tests and on an install without one.
 final initialClientCertProvider = Provider<ClientCert?>((_) => null);
@@ -313,9 +347,22 @@ final initialClientCertProvider = Provider<ClientCert?>((_) => null);
 /// [initialClientCertProvider].
 final initialEdgeAccessProvider = Provider<GatewayCredential?>((_) => null);
 
+/// The identity `main` read for the local address, as [initialClientCertProvider].
+final initialLocalTlsProvider = Provider<TlsIdentity>((_) => noTlsIdentity);
+
+/// The identity of the selected server's default address, or the draft while
+/// there is no server. One state for its three parts: a change to several at once
+/// — "Remove all", a watch adopting its config — is one rebuild of every client.
 final tlsIdentityProvider = NotifierProvider<TlsIdentityNotifier, TlsIdentity>(
   TlsIdentityNotifier.new,
 );
+
+/// The identity of any address: `profile.defaultSlot`, `profile.localSlot`. Empty
+/// until a slot that is not in use has been read; a change waits for that.
+final addressTlsProvider =
+    NotifierProvider.family<TlsIdentityNotifier, TlsIdentity, TlsSlot>(
+      TlsIdentityNotifier.new,
+    );
 
 /// The CA alone, for what reads it; written through [tlsIdentityProvider].
 final customCaProvider = Provider<CustomCa?>(
@@ -332,9 +379,9 @@ final edgeAccessProvider = Provider<GatewayCredential?>(
   (ref) => ref.watch(tlsIdentityProvider).edge,
 );
 
-/// The host whose browser session ended, while that is not yet answered (#72);
-/// null otherwise. Held in preferences because the isolate that finds out is
-/// often not this one, and read again where the app comes back to the front.
+/// The host of the selected server whose browser session ended, while that is not
+/// yet answered (#72); null otherwise. Held in preferences because the isolate that
+/// finds out is often not this one, and read again where the app comes back to the front.
 final edgeSessionEndedProvider =
     NotifierProvider<EdgeSessionEndedNotifier, String?>(
       EdgeSessionEndedNotifier.new,
@@ -343,7 +390,11 @@ final edgeSessionEndedProvider =
 class EdgeSessionEndedNotifier extends Notifier<String?> {
   @override
   String? build() {
-    final ended = edgeSessionEndings.listen((host) => state = host);
+    ref.watch(serverProfileProvider.select((p) => p?.id));
+    final ended = edgeSessionEndings.listen((host) {
+      // Every saved server may have a gateway of its own.
+      if (ref.read(serverProfileProvider)?.isOn(host) ?? false) state = host;
+    });
     final recovered = edgeSessionRecoveries.listen((host) {
       if (state == host) state = null;
     });
@@ -351,27 +402,55 @@ class EdgeSessionEndedNotifier extends Notifier<String?> {
       ended.cancel();
       recovered.cancel();
     });
-    return ref.read(settingsRepositoryProvider).loadEdgeSessionEnded();
+    return _ofSelected(ref.read(settingsRepositoryProvider));
+  }
+
+  String? _ofSelected(SettingsRepository settings) {
+    final selected = ref.read(serverProfileProvider);
+    return settings
+        .loadEdgeSessionsEnded()
+        .where((host) => selected?.isOn(host) ?? false)
+        .firstOrNull;
   }
 
   /// What another isolate wrote since.
   Future<void> refresh() async {
+    final ref = this.ref;
+    if (!ref.mounted) return;
     final settings = await ref.read(settingsRepositoryProvider).reloaded();
-    if (ref.mounted) state = settings.loadEdgeSessionEnded();
+    if (ref.mounted) state = _ofSelected(settings);
   }
 
-  void clear() => state = null;
+  void clear() {
+    if (ref.mounted) state = null;
+  }
 }
 
 class TlsIdentityNotifier extends Notifier<TlsIdentity> {
-  @override
-  TlsIdentity build() => (
-    ca: ref.read(settingsRepositoryProvider).loadCustomCa(),
-    cert: ref.read(initialClientCertProvider),
-    edge: ref.read(initialEdgeAccessProvider),
-  );
+  TlsIdentityNotifier([this._slot]);
 
-  final _writes = SerialQueue();
+  /// Null follows the selected server.
+  final TlsSlot? _slot;
+
+  @override
+  TlsIdentity build() {
+    final slot =
+        _slot ??
+        (
+          serverId: ref.watch(serverProfileProvider.select((p) => p?.id)),
+          local: false,
+        );
+    final known = ref.watch(tlsSlotsProvider.select((slots) => slots[slot]));
+    if (known == null) ref.read(tlsSlotsProvider.notifier).load(slot).ignore();
+    return known ?? noTlsIdentity;
+  }
+
+  Future<void> _change(TlsIdentity Function(TlsIdentity now) next) => ref
+      .read(tlsSlotsProvider.notifier)
+      .change(
+        _slot ?? (serverId: ref.read(serverProfileProvider)?.id, local: false),
+        next,
+      );
 
   Future<void> setCa(CustomCa? ca) =>
       _change((now) => (ca: ca, cert: now.cert, edge: now.edge));
@@ -381,12 +460,25 @@ class TlsIdentityNotifier extends Notifier<TlsIdentity> {
 
   /// Also forgets that a session ended: any change of the credential is the
   /// answer to that, and an unchanged one (the same session saved again) is
-  /// skipped by [_change], so the mark is cleared here and not there.
+  /// skipped by [_change], so the mark is cleared here and not there. A change for
+  /// another address than the selected server's default one leaves a mark that names
+  /// another host, and every change leaves the other servers' marks.
   Future<void> setEdge(GatewayCredential? edge) async {
+    final replaced = state;
+    // Before the change, which rebuilds this notifier.
+    final settings = ref.read(settingsRepositoryProvider);
+    final ended = ref.read(edgeSessionEndedProvider.notifier);
+    final selected = ref.read(serverProfileProvider);
     await _change((now) => (ca: now.ca, cert: now.cert, edge: edge));
-    if (!ref.mounted) return;
-    await ref.read(settingsRepositoryProvider).saveEdgeSessionEnded(null);
-    if (ref.mounted) ref.read(edgeSessionEndedProvider.notifier).clear();
+    final ours = _slot == null || _slot == selected?.defaultSlot;
+    for (final host in settings.loadEdgeSessionsEnded()) {
+      if (host == replaced.edge?.host ||
+          host == edge?.host ||
+          ours && (selected?.isOn(host) ?? false)) {
+        await settings.clearEdgeSessionEnded(host);
+      }
+    }
+    await ended.refresh();
   }
 
   /// The certificates together, for "Remove all"; the gateway credential
@@ -400,6 +492,53 @@ class TlsIdentityNotifier extends Notifier<TlsIdentity> {
     ClientCert? cert,
     GatewayCredential? edge,
   ) => _change((_) => (ca: ca, cert: cert, edge: edge));
+}
+
+/// The identities read so far, by address. The one place they are written, and
+/// where this isolate's transport is told which are in force.
+final tlsSlotsProvider =
+    NotifierProvider<TlsSlotsNotifier, Map<TlsSlot, TlsIdentity>>(
+      TlsSlotsNotifier.new,
+    );
+
+class TlsSlotsNotifier extends Notifier<Map<TlsSlot, TlsIdentity>> {
+  @override
+  Map<TlsSlot, TlsIdentity> build() {
+    ref.onDispose(() => presentAlso(this, const {}));
+    final profile = ref.read(serverProfileProvider);
+    final slot = _slotOf(profile);
+    return {
+      slot: (
+        ca: ref.read(settingsRepositoryProvider).loadCustomCa(slot),
+        cert: ref.read(initialClientCertProvider),
+        edge: ref.read(initialEdgeAccessProvider),
+      ),
+      if (profile?.localUrl != null)
+        profile!.localSlot: ref.read(initialLocalTlsProvider),
+    };
+  }
+
+  static TlsSlot _slotOf(ServerProfile? profile) =>
+      profile?.defaultSlot ?? draftTlsSlot;
+
+  /// The address being signed in to, while it may not be a saved server's.
+  Uri? _setUp;
+
+  final _writes = SerialQueue();
+
+  Future<TlsIdentity> _read(TlsSlot slot) => loadTlsIdentity(
+    ref.read(settingsRepositoryProvider),
+    slot,
+    certs: ref.read(clientCertStoreProvider),
+    edges: ref.read(edgeAccessStoreProvider),
+  );
+
+  /// Reads [slot] if nobody has.
+  Future<void> load(TlsSlot slot) => _writes.run(() async {
+    if (!ref.mounted || state.containsKey(slot)) return;
+    final read = await _read(slot);
+    if (ref.mounted) state = {...state, slot: read};
+  });
 
   /// Queued, so two calls cannot finish out of order, and [next] is computed
   /// from the state as it is when its turn comes. Unchanged is skipped: the
@@ -414,17 +553,21 @@ class TlsIdentityNotifier extends Notifier<TlsIdentity> {
   /// first and sets its flag after, so a failure leaves no key behind a flag
   /// that says there is none. When one throws, what went through is undone in
   /// reverse, each best effort, and the original error is what the caller sees.
-  Future<void> _change(
+  Future<void> change(
+    TlsSlot slot,
     TlsIdentity Function(TlsIdentity now) next,
   ) => _writes.run(() async {
     // A call queued behind one that outlived the container.
     if (!ref.mounted) return;
-    final now = state;
-    final target = next(now);
-    if (target == now) return;
     final settings = ref.read(settingsRepositoryProvider);
     final certStore = ref.read(clientCertStoreProvider);
     final edgeStore = ref.read(edgeAccessStoreProvider);
+    final now = state[slot] ?? await _read(slot);
+    final target = next(now);
+    if (target == now || !ref.mounted) return;
+    final names = settings.tlsNames(slot);
+    final certName = names(ClientCertStore.key);
+    final edgeName = names(EdgeAccessStore.key);
     // Pushed after each operation that succeeded, never before: a write that
     // was refused changed nothing, and taking it "back" would delete a secret
     // that is still on disk (a Keystore that failed to read at start leaves the
@@ -437,32 +580,32 @@ class TlsIdentityNotifier extends Notifier<TlsIdentity> {
         (
           writes: target.cert != null,
           apply: () async {
-            await certStore.write(target.cert);
+            await certStore.write(target.cert, certName);
             undos.add(() async {
-              await certStore.write(now.cert);
-              await settings.saveHasClientCert(now.cert != null);
+              await certStore.write(now.cert, certName);
+              await settings.saveHasClientCert(now.cert != null, slot);
             });
-            await settings.saveHasClientCert(target.cert != null);
+            await settings.saveHasClientCert(target.cert != null, slot);
           },
         ),
       if (target.edge != now.edge)
         (
           writes: target.edge != null,
           apply: () async {
-            await edgeStore.write(target.edge);
+            await edgeStore.write(target.edge, edgeName);
             undos.add(() async {
-              await edgeStore.write(now.edge);
-              await settings.saveHasEdgeAccess(now.edge != null);
+              await edgeStore.write(now.edge, edgeName);
+              await settings.saveHasEdgeAccess(now.edge != null, slot);
             });
-            await settings.saveHasEdgeAccess(target.edge != null);
+            await settings.saveHasEdgeAccess(target.edge != null, slot);
           },
         ),
       if (target.ca != now.ca)
         (
           writes: target.ca != null,
           apply: () async {
-            await settings.saveCustomCa(target.ca);
-            undos.add(() => settings.saveCustomCa(now.ca));
+            await settings.saveCustomCa(target.ca, slot);
+            undos.add(() => settings.saveCustomCa(now.ca, slot));
           },
         ),
     ];
@@ -483,16 +626,152 @@ class TlsIdentityNotifier extends Notifier<TlsIdentity> {
       }
       rethrow;
     }
-    useTls(target.ca, target.cert, target.edge);
     if (!ref.mounted) return;
-    // Dio keeps the `HttpClient` it made on its first request, so a retry
-    // after importing would still be refused. The API client follows
-    // through `authServiceProvider`. Invalidated rather than watched:
-    // watching would make every Dio depend on preferences. Before the
-    // state changes, so a listener that reads a client gets the new one.
-    ref.invalidate(bareDioProvider);
-    state = target;
+    _put({...state, slot: target}, changed: slot);
   });
+
+  /// [slot] for an address that is now [url]: a gateway credential is one host's,
+  /// and goes with it. The certificates stay, as the address's sheet shows them.
+  Future<void> keepFor(TlsSlot slot, String url) async {
+    await load(slot);
+    await change(
+      slot,
+      (now) => now.edge == null || now.edge!.host == Uri.parse(url).host
+          ? now
+          : (ca: now.ca, cert: now.cert, edge: null),
+    );
+  }
+
+  /// Before the state changes, so a listener that reads a client gets the new one.
+  void _put(Map<TlsSlot, TlsIdentity> slots, {required TlsSlot changed}) {
+    final profile = ref.read(serverProfileProvider);
+    _install(slots, profile);
+    final inForce =
+        changed == _slotOf(profile) ||
+        profile?.localUrl != null && changed == profile!.localSlot;
+    // Starts every client afresh, latches and socket included: what it was
+    // refused with has changed. The API client follows through
+    // `authServiceProvider`. Invalidated rather than watched: watching would
+    // make every Dio depend on preferences.
+    if (inForce) ref.invalidate(bareDioProvider);
+    state = slots;
+  }
+
+  /// Puts in force what [profile] is reached with. Called right before it
+  /// becomes the selected server, so no request to it leaves without.
+  void install(ServerProfile? profile) => _install(state, profile);
+
+  void _install(Map<TlsSlot, TlsIdentity> slots, ServerProfile? profile) {
+    useServerIdentity(
+      slots[_slotOf(profile)] ?? noTlsIdentity,
+      profile: profile,
+      local: slots[profile?.localSlot] ?? noTlsIdentity,
+    );
+    presentAlso(this, {
+      // First, as a saved server's own wins at its address.
+      if (_setUp case final url? when profile != null)
+        for (final url in _doorsOf(url))
+          url: slots[draftTlsSlot] ?? noTlsIdentity,
+      for (final server in ref.read(settingsRepositoryProvider).loadServers())
+        if (server.id != profile?.id)
+          ...addressIdentities(
+            server,
+            slots[server.defaultSlot],
+            server.localUrl == null ? null : slots[server.localSlot],
+          ),
+    });
+  }
+
+  /// Where [url] may lead on its own host: a typed `http://` address redirects to
+  /// its `https://` one, and a login gateway is asked there.
+  static Iterable<Uri> _doorsOf(Uri url) => {
+    url,
+    url.replace(scheme: 'https'),
+    Uri(scheme: 'https', host: url.host),
+  };
+
+  /// Reads what [server]'s addresses are reached with, before it is selected.
+  Future<void> loadServer(ServerProfile server) async {
+    await load(server.defaultSlot);
+    if (server.localUrl != null) await load(server.localSlot);
+  }
+
+  /// From here requests to [url], a server being signed in to, go with the draft's
+  /// identity while the selected server keeps its own; null ends that. At an
+  /// address of a saved server that server's own is used.
+  Future<void> setUp(String? url) async {
+    final parsed = url == null ? null : Uri.tryParse(url);
+    _setUp = parsed == null || parsed.host.isEmpty ? null : parsed;
+    if (url != null) {
+      await load(draftTlsSlot);
+      if (!ref.mounted) return;
+      final saved = ref.read(settingsRepositoryProvider).serverOn(url);
+      if (saved != null) await loadServer(saved.server);
+      if (!ref.mounted) return;
+    }
+    _install(state, ref.read(serverProfileProvider));
+  }
+
+  /// Gives a further server, about to be saved as [serverId], the identity [url]
+  /// was just reached with: the draft's, or a copy of that of a saved server at the
+  /// same origin, as [setUp] says. Written before the profile moves, like the
+  /// secrets of the sign-in; [dropDraft] comes after.
+  Future<void> takeOver(String serverId, {required String url}) async {
+    final settings = ref.read(settingsRepositoryProvider);
+    final TlsSlot target = (serverId: serverId, local: false);
+    final source = settings.serverOn(url)?.slot ?? draftTlsSlot;
+    await load(source);
+    if (!ref.mounted) return;
+    final reached = state[source] ?? noTlsIdentity;
+    if (source == draftTlsSlot &&
+        settings.tlsNames(source)(ClientCertStore.key) ==
+            settings.tlsNames(target)(ClientCertStore.key)) {
+      // The same entries on disk: only the name this state knows them by differs.
+      state = {...state, target: reached};
+    } else {
+      await change(target, (_) => reached);
+    }
+    // What an earlier local address left.
+    if (ref.mounted) {
+      await change((serverId: serverId, local: true), (_) => noTlsIdentity);
+    }
+  }
+
+  /// Forgets what was imported for a server not signed in to.
+  Future<void> dropDraft() => _writes.run(() async {
+    if (!ref.mounted) return;
+    try {
+      await forgetIdentity(
+        ref.read(settingsRepositoryProvider),
+        draftTlsSlot,
+        certs: ref.read(clientCertStoreProvider),
+        edges: ref.read(edgeAccessStoreProvider),
+      );
+    } finally {
+      if (ref.mounted) {
+        final profile = ref.read(serverProfileProvider);
+        state = {...state, draftTlsSlot: noTlsIdentity};
+        _install(state, profile);
+        if (profile == null) ref.invalidate(bareDioProvider);
+      }
+    }
+  });
+
+  /// Runs [removal], `forgetServerAccess`, between two changes, and forgets
+  /// [serverId] here whatever came of it.
+  Future<void> forget(String serverId, Future<void> Function() removal) =>
+      _writes.run(() async {
+        try {
+          await removal();
+        } finally {
+          if (ref.mounted) {
+            state = {
+              for (final MapEntry(key: slot, :value) in state.entries)
+                if (slot.serverId != serverId) slot: value,
+            };
+          }
+        }
+      });
 }
 
 /// One stored part of a [TlsIdentity] change. `apply` registers its own undo
@@ -513,21 +792,42 @@ final edgeCookieJarProvider = Provider<GatewayCookieJar>(
   (_) => const WebViewEdgeCookieJar(),
 );
 
-final bareDioProvider = Provider<Dio>((ref) => createBareDio());
+/// Whether the server answers is heard from requests to its own addresses: a server
+/// being added, or one the app has left, says nothing about it.
+final bareDioProvider = Provider<Dio>(
+  (ref) => createBareDio(
+    counts: (request) {
+      if (!ref.mounted) return false;
+      final profile = ref.read(serverProfileProvider);
+      final asked = TransportTable.originOf(request.uri);
+      return profile == null ||
+          [
+            profile.baseUrl,
+            ?profile.localUrl,
+          ].any((url) => TransportTable.originOf(Uri.parse(url)) == asked);
+    },
+  ),
+);
 
-final authServiceProvider = Provider<AuthService>(
-  (ref) => AuthService(
+final authServiceProvider = Provider<AuthService>((ref) {
+  // Through the container, not `ref`: a changed certificate rebuilds this
+  // provider under a re-login still waiting for its answer. And the stored
+  // profile, not the provider's: a sign-out and the watch's switch move the
+  // store first.
+  final container = ref.container;
+  SettingsRepository settings() => container.read(settingsRepositoryProvider);
+  return AuthService(
     bareDio: ref.watch(bareDioProvider),
     credentials: ref.watch(credentialsStoreProvider),
     // Nothing on screen otherwise says why the app went quiet: the rejection
     // happens in an interceptor or a background timer, and every request after
     // it just fails as unauthorized. The dashboard turns this flag into one
     // warning on the next app open.
-    onSignInRequired: (reason) => ref
-        .read(settingsRepositoryProvider)
-        .saveSignInRequired(true, reason: reason),
-  ),
-);
+    onSignInRequired: (serverId, reason) =>
+        settings().saveSignInRequired(true, reason: reason, serverId: serverId),
+    isSaved: (serverId) async => settings().loadServer(serverId) != null,
+  );
+});
 
 /// Silent re-login just before the token expires, so REST and the WS handshake do
 /// not hit a 401 we only retry reactively; `null` for the other two auth modes.
@@ -535,12 +835,13 @@ final authServiceProvider = Provider<AuthService>(
 final tokenRefresherProvider = Provider<ProactiveTokenRefresher?>((ref) {
   final profile = ref.watch(serverProfileProvider);
   if (profile == null || profile.authMode != AuthMode.jwt) return null;
-  final creds = ref.watch(credentialsStoreProvider);
+  final creds = ref.watch(credentialsStoreProvider).forServer(profile.id);
   final auth = ref.watch(authServiceProvider);
   final refresher = jwtTokenRefresher(
     credentials: creds,
     auth: auth,
-    baseUrl: profile.baseUrl,
+    profile: profile,
+    selector: ref.watch(addressSelectorProvider)!,
   );
   ref.onDispose(refresher.stop);
   return refresher;
@@ -598,87 +899,483 @@ class ServerProfileNotifier extends Notifier<ServerProfile?> {
   /// profile just saved.
   final _writes = SerialQueue();
 
-  Future<void> save(ServerProfile given) => _writes.run(() async {
-    // A connect that could not observe the flavor (a gated version route) does
-    // not forget what an earlier one saw for the same address: a known flavor is
-    // replaced only by another observed one.
-    final known = state;
-    final profile =
-        given.flavor == null &&
-            known?.baseUrl == given.baseUrl &&
-            known?.flavor != null
-        ? given.withFlavor(known!.flavor)
-        : given;
+  /// A sign-in: [given] becomes the selected server, added to the saved ones or the
+  /// one of them it is. [user] is who signed in, when the answer said so.
+  Future<void> save(
+    ServerProfile given, {
+    CurrentUser? user,
+  }) => _writes.run(() async {
     final settings = ref.read(settingsRepositoryProvider);
-    await settings.saveProfile(profile);
+    final vault = ref.read(credentialsStoreProvider);
+    final id = given.assignedId ?? settings.serverIdFor(given.baseUrl);
+    final known = settings.loadServer(id);
+    // A sign-out cut short since the start; the rest waits for the next one.
+    for (final left in settings.loadSignOutPending()) {
+      if (left != id) await vault.forServer(left).clearAll();
+    }
+    final tls = ref.read(tlsSlotsProvider.notifier);
+    final isDemo = DemoConfig.isDemoUrl(given.baseUrl);
+    // The demo is reached with nothing.
+    if (known == null && !isDemo) {
+      // A server without a sign-in has no mark yet; until it is saved the next start
+      // takes away what it is given here.
+      await settings.saveSignInPending(id, true);
+      await tls.takeOver(id, url: given.baseUrl);
+    }
+    final profile = await settings.saveProfile(
+      given
+          .withId(id)
+          // A connect that could not observe the flavor (a gated version route)
+          // does not forget what an earlier one saw on the same server: a known
+          // flavor is replaced only by another observed one.
+          .withFlavor(given.flavor ?? known?.flavor)
+          .withLabel(given.label ?? known?.label)
+          // A sign-in says nothing about the local address: that is
+          // [setAddresses]'s.
+          .withAddresses(baseUrl: given.baseUrl, localUrl: known?.localUrl),
+    );
+    // The demo alone leaves the draft for a real server.
+    if (settings.hasRealServer) {
+      try {
+        await tls.dropDraft();
+      } on Object {
+        // Signed in all the same; the next start removes it.
+      }
+    }
+    await vault.forServer(id).keepOnly(profile.authMode);
     // Signing in is what the warning asks for, so getting here answers it.
     await settings.saveSignInRequired(false);
     await settings.markTourDue();
+    await _moveTo(profile, user: user);
+  });
+
+  /// Selects a saved server. False when it is not saved any more.
+  ///
+  /// What is out to the server left finishes there: its client keeps its own
+  /// address, secrets and certificates, and every later one is another client.
+  Future<bool> select(String id) => _writes.run(() async {
+    if (!ref.mounted) return false;
+    if (state?.id == id) return true;
+    final settings = ref.read(settingsRepositoryProvider);
+    final next = settings.loadServer(id);
+    if (next == null) return false;
+    await _endAdding();
+    // Not after the profile moved: what the app writes meanwhile is the old one's.
+    await ref.read(tlsSlotsProvider.notifier).loadServer(next);
+    await settings.saveProfile(next);
+    await _moveTo(next);
+    return true;
+  });
+
+  /// Everything the app reaches [next] with, then the state. Storage has moved.
+  Future<void> _moveTo(ServerProfile? next, {CurrentUser? user}) async {
+    if (!ref.mounted) return;
+    final tls = ref.read(tlsSlotsProvider.notifier);
+    final another = state?.id != next?.id;
+    var networks = const <String>[];
+    if (next == null) {
+      await tls.load(draftTlsSlot);
+    } else {
+      await tls.loadServer(next);
+      if (another && next.localUrl != null) {
+        networks = await ref.read(homeNetworksStoreProvider).read(next.id);
+      }
+    }
     if (!ref.mounted) return;
     // What the last server answered says nothing about this one. Here and not in
     // a provider's build: forgetting notifies the widgets that listen, and a
     // build is the one place they may not be told. The same server under
     // another login keeps what was learnt.
-    if (state?.baseUrl != profile.baseUrl) ServerReachability.instance.forget();
-    state = profile;
+    if (another || state?.baseUrl != next?.baseUrl) {
+      ServerReachability.instance.forget();
+    }
+    if (another) {
+      ref.read(homeNetworksProvider.notifier).adopt(networks);
+      tls._setUp = null;
+    }
+    tls.install(next);
+    // Through the container, here and below: they are built on this very state.
+    final container = ref.container;
+    if (user != null) {
+      container
+          .read(currentUserProvider.notifier)
+          .adopt(user, serverId: next?.id);
+    } else if (another && container.exists(currentUserProvider)) {
+      container.read(currentUserProvider.notifier).forget();
+    }
+    state = next;
+    if (ref.exists(addingServerProvider)) {
+      ref.read(addingServerProvider.notifier)._ended();
+    }
+    container.invalidate(serversProvider);
+  }
+
+  /// Queued here, so that it cannot take a draft [save] is in the middle of handing
+  /// over.
+  Future<void> _dropDraft() =>
+      _writes.run(ref.read(tlsSlotsProvider.notifier).dropDraft);
+
+  /// Gives up a server being added, as another one is about to be selected.
+  Future<void> _endAdding() async {
+    if (!ref.mounted || !ref.exists(addingServerProvider)) return;
+    await ref.read(addingServerProvider.notifier)._end().catchError((_) {});
+  }
+
+  /// Around a sign-in at [url]: the id its secrets are stored under. They are
+  /// stored before the server is saved, so until then the next start takes them
+  /// away. [endSignIn] follows, whatever came of it.
+  Future<String> beginSignIn(String url) => _writes.run(() async {
+    final settings = ref.read(settingsRepositoryProvider);
+    final id = settings.serverIdFor(url);
+    if (settings.loadServer(id) == null) {
+      await settings.saveSignInPending(id, true);
+    }
+    return id;
   });
+
+  /// Takes away what a sign-in stored that ended without a saved server.
+  Future<void> endSignIn(String id) async {
+    // The next start does it.
+    if (!ref.mounted) return;
+    final settings = ref.read(settingsRepositoryProvider);
+    final vault = ref.read(credentialsStoreProvider);
+    return _writes.run(() async {
+      if (!settings.loadSignInPending().contains(id)) return;
+      if (settings.loadServer(id) == null) {
+        await vault.forServer(id).clearAll();
+        // [save] failed half-way: the next start takes the certificates as well.
+        if (settings.hasOwnTls(id)) return;
+      }
+      await settings.saveSignInPending(id, false);
+    });
+  }
+
+  /// What the server's page edits: the addresses of a saved server, the selected one
+  /// without a [serverId], and the Wi-Fi networks its local one is used on. Without
+  /// a [localUrl] that address goes with its networks, certificates and gateway
+  /// credential.
+  ///
+  /// The local address alone moves no client: [addressSelectorProvider] is told,
+  /// and the service.
+  Future<void> setAddresses({
+    String? serverId,
+    required String baseUrl,
+    String? localUrl,
+    List<String> homeNetworks = const [],
+  }) => _writes.run(() async {
+    final settings = ref.read(settingsRepositoryProvider);
+    final current = _saved(serverId ?? state?.id);
+    if (current == null || current.isDemo) return;
+    final tls = ref.read(tlsSlotsProvider.notifier);
+    final networks = localUrl == null ? const <String>[] : homeNetworks;
+    final next = current.withAddresses(baseUrl: baseUrl, localUrl: localUrl);
+    // First: a keystore that refuses leaves everything as it was, to try again.
+    if (localUrl == null) {
+      await tls.change(next.localSlot, (_) => noTlsIdentity);
+    } else {
+      await tls.keepFor(next.localSlot, localUrl);
+    }
+    await tls.keepFor(next.defaultSlot, baseUrl);
+    // Before the address that is used on them, as an address without any is not.
+    await ref.read(homeNetworksStoreProvider).write(next.id, networks);
+    await _write(settings, next);
+    if (!ref.mounted) return;
+    if (next.id != state?.id) {
+      tls.install(state);
+      ref.container.invalidate(serversProvider);
+      unawaited(_tellService());
+      return;
+    }
+    ref.read(homeNetworksProvider.notifier).adopt(networks);
+    if (current.baseUrl != baseUrl) ServerReachability.instance.forget();
+    tls.install(next);
+    state = next;
+    // Through the container: the selector is built on this very state.
+    ref.container
+        .read(addressSelectorProvider)
+        ?.update(addressesOf(next, networks))
+        .ignore();
+    unawaited(_tellService());
+  });
+
+  Future<void> _tellService() async =>
+      ref.read(backgroundMonitorProvider).sync(BackgroundSync.servers);
+
+  /// Names a saved server; null or blank goes back to its host.
+  Future<void> rename(String id, String? label) => _writes.run(() async {
+    final current = _saved(id);
+    if (current == null) return;
+    await _adopt(current.withLabel(label));
+  });
+
+  /// The selected server as the app has it, another one as it is stored.
+  ServerProfile? _saved(String? id) => id != null && id == state?.id
+      ? state
+      : ref.read(settingsRepositoryProvider).loadServer(id);
+
+  Future<void> _write(SettingsRepository settings, ServerProfile next) async =>
+      next.id == state?.id
+      ? await settings.saveProfile(next)
+      : await settings.updateServer(next);
+
+  /// A change of [next] that moves nothing.
+  Future<void> _adopt(ServerProfile next) async {
+    await _write(ref.read(settingsRepositoryProvider), next);
+    if (!ref.mounted) return;
+    if (next.id == state?.id) state = next;
+    ref.container.invalidate(serversProvider);
+  }
 
   /// Records the flavor the server identified itself as (`ServerVersionService`
   /// hears it on every read), because a server replaced behind the same URL must
   /// not keep the old profile. Not [save]: that one is "signed in".
   ///
   /// A flavor that really changes rebuilds [apiClientProvider], and with it every
-  /// repository and its latches, exactly as "Change server" does. A `null` that
+  /// repository and its latches, exactly as a switch of server does. A `null` that
   /// becomes `bambuddy` (every install from before this field, on its first
   /// launch) is the same profile as far as [ServerProfile]'s equality goes, so it
   /// is written and nothing is told.
   ///
-  /// The profile is read when this report's turn comes, not when it was heard:
-  /// by then the user may have logged out or moved to another server, and a
-  /// report about the server they left ([baseUrl], where it was heard) must
-  /// change nothing.
-  Future<void> observeFlavor(ServerFlavor flavor, {required String baseUrl}) =>
+  /// The profile is read when this report's turn comes, not when it was heard: by
+  /// then the user may have moved on or removed it. It is about [serverId], where it
+  /// was heard, and changes that one alone.
+  Future<void> observeFlavor(ServerFlavor flavor, {required String serverId}) =>
       _writes.run(() async {
-        final current = state;
-        if (current == null || current.baseUrl != baseUrl) return;
-        if (current.isDemo || current.flavor == flavor) return;
-        final next = current.withFlavor(flavor);
-        await ref.read(settingsRepositoryProvider).saveProfile(next);
-        if (ref.mounted) state = next;
+        if (!ref.mounted) return;
+        final current = _saved(serverId);
+        if (current == null || current.isDemo || current.flavor == flavor) {
+          return;
+        }
+        await _adopt(current.withFlavor(flavor));
       });
 
-  /// "Logout / change server": clear profile and all secrets, the login gateway's
-  /// session included: where bambuddy has no login of its own, that session is
-  /// the sign-in. Fixed gateway credentials stay, as the certificates do.
-  Future<void> clear() {
-    // Both stores are read first: logging out clears the secrets even if this
+  /// "Sign out and remove" for the selected server, as [remove]. Without one, what
+  /// the setup was given goes.
+  Future<void> clear() => _remove(null);
+
+  /// "Sign out and remove": the server goes with everything stored to reach it, at
+  /// both its addresses: the secrets of the sign-in, the certificates, the login
+  /// gateway's credentials and the home networks, and with what the app remembered
+  /// about it. The next saved server is then selected, or none. One that is cut
+  /// short is finished at the next start ([finishSignOut]).
+  Future<void> remove(String id) => _remove(id);
+
+  Future<void> _remove(String? given) {
+    // Every store is read first: logging out clears the secrets even if this
     // provider is gone by the time its turn comes.
     final settings = ref.read(settingsRepositoryProvider);
     final credentials = ref.read(credentialsStoreProvider);
     final cookies = ref.read(edgeCookieJarProvider);
+    final tls = ref.read(tlsSlotsProvider.notifier);
+    final certs = ref.read(clientCertStoreProvider);
+    final edges = ref.read(edgeAccessStoreProvider);
+    final networks = ref.read(homeNetworksStoreProvider);
+    final monitor = ref.read(backgroundMonitorProvider);
     return _writes.run(() async {
-      await settings.clearProfile();
-      await credentials.clearAll();
-      // The sign-in window keeps its cookies, so that signing in again needs no
-      // typing; after a logout it must not be that easy. Before the state, which
-      // opens the setup screen: a sign-in started there would lose its own.
-      await cookies.clear();
-      if (!ref.mounted) return;
+      final selected = settings.loadProfile();
+      final id = given ?? selected?.id ?? (ref.mounted ? state?.id : null);
+      if (id == null) {
+        await dropSignInCookies(settings, cookies);
+        await tls.dropDraft();
+        await dropEdgeSessionEnded(settings);
+        if (!ref.mounted) return;
+        // Through the container: it is built on this very state.
+        ref.container.invalidate(edgeSessionEndedProvider);
+        return;
+      }
+      if (settings.loadServer(id) == null &&
+          !(ref.mounted && id == state?.id)) {
+        return;
+      }
+      // The draft's names may change with the servers that are saved.
+      await _endAdding();
+      await settings.removeServer(id);
+      // A service still on it ends that watch first: it would ask with secrets that
+      // are going, and raise an alert behind the ones taken down here.
+      await monitor.sync(BackgroundSync.servers);
+      await takeAlertsDown(settings.alertSlot(id));
+      await credentials.forServer(id).clearAll();
+      // Before the state, which may open the setup screen: a sign-in started there
+      // would lose its own.
+      await dropSignInCookies(settings, cookies);
       try {
-        if (ref.read(edgeAccessProvider) is BrowserSession) {
-          await ref.read(tlsIdentityProvider.notifier).setEdge(null);
-        }
+        await tls.forget(
+          id,
+          () => forgetServerAccess(
+            settings,
+            id,
+            certs: certs,
+            edges: edges,
+            networks: networks,
+          ),
+        );
+        await settings.saveSignOutPending(id, false);
       } finally {
         // Everything else is gone by now, so a keystore that refuses must not
         // leave the app on a server it can no longer sign in to.
+        await dropEdgeSessionEnded(settings);
         if (ref.mounted) {
-          ServerReachability.instance.forget();
-          state = null;
+          ref.container.invalidate(edgeSessionEndedProvider);
+          if (id == state?.id) {
+            await _moveTo(settings.loadProfile());
+          } else {
+            tls.install(state);
+            ref.container.invalidate(serversProvider);
+          }
         }
       }
     });
   }
 }
+
+/// Every saved server, the selected one first, the others in the order they were
+/// added. [ServerProfileNotifier] changes them.
+final serversProvider = Provider<List<ServerProfile>>((ref) {
+  // What is on disk has moved by the time this has.
+  ref.watch(serverProfileProvider);
+  return ref.watch(settingsRepositoryProvider).loadServers();
+});
+
+/// Whether a further server is being added, next to the selected one. Its setup
+/// reads and writes [setupTlsSlotProvider]'s identity, never the selected server's.
+final addingServerProvider = NotifierProvider<AddingServer, bool>(
+  AddingServer.new,
+);
+
+class AddingServer extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  /// Before the setup opens. Signing in ends it.
+  Future<void> begin() async {
+    if (state || ref.read(serverProfileProvider) == null) return;
+    state = true;
+    // What an earlier one left that was not cancelled; next to the demo alone it is
+    // what the first setup was given.
+    final keep = !ref.read(settingsRepositoryProvider).hasRealServer;
+    final tls = ref.read(tlsSlotsProvider.notifier);
+    // Queued either way, behind the drop of a setup left a moment ago.
+    await ref
+        .read(serverProfileProvider.notifier)
+        ._writes
+        .run(() async => keep ? null : await tls.dropDraft());
+  }
+
+  /// Leaves the selected server as it was, and nothing of the other. Also what
+  /// leaving the setup does.
+  Future<void> cancel() async {
+    final adding = state;
+    state = false;
+    // All begun before the first wait: a setup opened meanwhile starts its own after
+    // it, and must not lose that to this one.
+    await Future.wait([
+      ref.read(tlsSlotsProvider.notifier).setUp(null),
+      if (adding) ref.read(serverProfileProvider.notifier)._dropDraft(),
+    ]);
+  }
+
+  void _ended() => state = false;
+
+  Future<void> _end() async {
+    if (!state) return;
+    state = false;
+    final tls = ref.read(tlsSlotsProvider.notifier);
+    await tls.setUp(null);
+    await tls.dropDraft();
+  }
+}
+
+/// Whose certificates and gateway credential a setup screen shows and changes: the
+/// draft's for a server being added and for the first one, the selected server's
+/// where its own sign-in is renewed.
+final setupTlsSlotProvider = Provider<TlsSlot>((ref) {
+  final selected = ref.watch(serverProfileProvider.select((p) => p?.id));
+  return ref.watch(addingServerProvider) || selected == null
+      ? draftTlsSlot
+      : (serverId: selected, local: false);
+});
+
+/// What the clients of a server are built from. Its local address is not in it:
+/// a client moves between the two.
+final clientKeyProvider = Provider(
+  (ref) => ref.watch(
+    serverProfileProvider.select(
+      (p) => p == null
+          ? null
+          : (p.id, p.baseUrl, p.authMode, p.effectiveFlavor.id),
+    ),
+  ),
+);
+
+/// Where the home networks are kept; a fake in tests.
+final homeNetworksStoreProvider = Provider<HomeNetworks>(
+  (_) => const PrefsHomeNetworks(),
+);
+
+/// The ones `main` read for the selected server.
+final initialHomeNetworksProvider = Provider<List<String>>((_) => const []);
+
+/// The Wi-Fi networks the selected server's local address is used on. Written
+/// through [ServerProfileNotifier.setAddresses].
+final homeNetworksProvider =
+    NotifierProvider<HomeNetworksNotifier, List<String>>(
+      HomeNetworksNotifier.new,
+    );
+
+class HomeNetworksNotifier extends Notifier<List<String>> {
+  @override
+  List<String> build() => ref.read(initialHomeNetworksProvider);
+
+  void adopt(List<String> ssids) => state = List.unmodifiable(ssids);
+}
+
+/// The phone's network; a fake in tests.
+final networkSourceProvider = Provider<NetworkSource>(
+  (_) => const PhoneNetwork(),
+);
+
+/// Chooses which of the selected server's addresses requests go to. The same one
+/// for as long as the default address stays; null without a server.
+final addressSelectorProvider = Provider<AddressSelector?>((ref) {
+  ref.watch(serverProfileProvider.select((p) => (p?.id, p?.baseUrl)));
+  final profile = ref.read(serverProfileProvider);
+  if (profile == null) return null;
+  final selector = startAddressSelector(
+    profile,
+    ref.read(homeNetworksProvider),
+    network: ref.watch(networkSourceProvider),
+    onChange: (address) => address.isConditional
+        // It was chosen because it answered, which also has the screens that
+        // failed on the other address ask again.
+        ? ServerReachability.instance.sawAnswer()
+        : ServerReachability.instance.forget(),
+  );
+  ref.onDispose(selector.dispose);
+  return selector;
+});
+
+/// The base URL in use now, for a URL something else than the API client fetches:
+/// an image, a stream, a page. Null without a server.
+final serverUrlProvider = Provider<String?>((ref) {
+  final selector = ref.watch(addressSelectorProvider);
+  if (selector == null) return null;
+  final sub = selector.changes.listen((_) => ref.invalidateSelf());
+  ref.onDispose(sub.cancel);
+  return selector.current.url;
+});
+
+/// The address in use, as what its certificates and credential are kept under.
+final tlsSlotInUseProvider = Provider<TlsSlot>((ref) {
+  final profile = ref.watch(serverProfileProvider);
+  final url = ref.watch(serverUrlProvider);
+  if (profile == null || url == null) return (serverId: null, local: false);
+  final selector = ref.read(addressSelectorProvider);
+  final shared =
+      TransportTable.originOf(Uri.parse(url)) ==
+      TransportTable.originOf(Uri.parse(profile.baseUrl));
+  // On one origin the default address's are in force (`useServerIdentity`).
+  return selector!.onLocal && !shared ? profile.localSlot : profile.defaultSlot;
+});
 
 /// Most recently built client, for the transient frame between "change server"
 /// clearing the profile and the router redirecting to /setup. Never used for a
@@ -692,11 +1389,7 @@ final apiClientProvider = Provider<ApiClient>((ref) {
   // client, every repository and the socket for a label change or for a stored
   // `null` becoming `bambuddy` — and the flavor, which is in the key, is what
   // makes a server swapped behind the same URL drop its latches.
-  ref.watch(
-    serverProfileProvider.select(
-      (p) => p == null ? null : (p.baseUrl, p.authMode, p.effectiveFlavor.id),
-    ),
-  );
+  ref.watch(clientKeyProvider);
   final profile = ref.read(serverProfileProvider);
   if (profile == null) {
     final cached = _lastApiClient;
@@ -713,11 +1406,19 @@ final apiClientProvider = Provider<ApiClient>((ref) {
     throw StateError('apiClientProvider used without a server profile');
   }
   final auth = ref.watch(authServiceProvider);
+  final selector = ref.watch(addressSelectorProvider)!;
   return _lastApiClient = ApiClient(
     profile: profile,
     credentials: ref.watch(credentialsStoreProvider),
+    selector: selector,
+    // It may still be answered after the app has moved to another server.
+    inUse: () =>
+        ref.mounted && ref.read(serverProfileProvider)?.id == profile.id,
     refreshAuth: profile.authMode == AuthMode.jwt
-        ? () => auth.silentReLogin(profile.baseUrl)
+        ? () async => auth.silentReLogin(
+            await selector.settledUrl(),
+            serverId: profile.id,
+          )
         : null,
   );
 });
@@ -741,7 +1442,7 @@ class CurrentUserNotifier extends AsyncNotifier<CurrentUser?> {
   /// is what rebuilds this notifier, and the login that just saved it already
   /// holds the answer — without this hand-off the rebuild would ask the server
   /// for what we were handed a moment ago.
-  CurrentUser? _handedOver;
+  ({CurrentUser user, String? serverId})? _handedOver;
 
   @override
   Future<CurrentUser?> build() async {
@@ -749,7 +1450,7 @@ class CurrentUserNotifier extends AsyncNotifier<CurrentUser?> {
     final handed = _handedOver;
     _handedOver = null;
     if (profile == null) return null;
-    if (handed != null) return handed;
+    if (handed != null && handed.serverId == profile.id) return handed.user;
     // A no-auth server answers 401 here (`auth.py::get_current_user_info`) —
     // there is no identity behind an anonymous session, and nothing it could be
     // restricted from. The demo backend does serve `/auth/me`, so it stays
@@ -765,10 +1466,14 @@ class CurrentUserNotifier extends AsyncNotifier<CurrentUser?> {
   }
 
   /// Takes the `user` object a fresh login already carries.
-  void adopt(CurrentUser user) {
-    _handedOver = user;
+  void adopt(CurrentUser user, {required String? serverId}) {
+    _handedOver = (user: user, serverId: serverId);
     state = AsyncData(user);
   }
+
+  /// Before another server is selected: Riverpod shows the last answer until the
+  /// next one is in, and that is another server's user with other permissions.
+  void forget() => state = const AsyncData(null);
 
   /// Reads the signed-in user's filament rules again (#3522): a print form acts
   /// on them, and one set or lifted since the app started would mislead it. A
@@ -1066,7 +1771,7 @@ final Provider<ServerVersionService>
 serverVersionServiceProvider = Provider<ServerVersionService>((ref) {
   var alive = true;
   ref.onDispose(() => alive = false);
-  final heardAt = ref.read(serverProfileProvider)?.baseUrl;
+  final heardAt = ref.read(serverProfileProvider)?.id;
   return ServerVersionService(
     ref.watch(apiClientProvider).dio,
     // A read in flight can outlive the client that asked for it.
@@ -1075,7 +1780,7 @@ serverVersionServiceProvider = Provider<ServerVersionService>((ref) {
         unawaited(
           ref
               .read(serverProfileProvider.notifier)
-              .observeFlavor(flavor, baseUrl: heardAt),
+              .observeFlavor(flavor, serverId: heardAt),
         );
       }
     },
@@ -1088,7 +1793,7 @@ serverVersionServiceProvider = Provider<ServerVersionService>((ref) {
       // must not need the settings store to be built at all.
       return ref
           .read(serverManifestRepositoryProvider)
-          .load(baseUrl: heardAt, flavor: identity.flavor, identity: identity);
+          .load(serverId: heardAt, flavor: identity.flavor, identity: identity);
     },
   );
 });
@@ -1101,7 +1806,9 @@ final serverManifestRepositoryProvider = Provider<ServerManifestRepository>((
 ) {
   final repository = ServerManifestRepository(
     ref.watch(apiClientProvider).dio,
-    ref.watch(settingsRepositoryProvider).manifestStore,
+    ref
+        .watch(settingsRepositoryProvider)
+        .manifestStore(ref.read(serverProfileProvider)?.id),
   );
   ref.onDispose(repository.dispose);
   return repository;
@@ -1113,10 +1820,13 @@ final serverManifestRepositoryProvider = Provider<ServerManifestRepository>((
 /// read. The gates watch this, so a synchronous screen rebuilds when it lands —
 /// the manifest is a provider, not a latch, and pushes into none.
 final FutureProvider<ServerManifest?>
-serverManifestProvider = FutureProvider<ServerManifest?>((ref) async {
+serverManifestProvider = FutureProvider.autoDispose<ServerManifest?>((
+  ref,
+) async {
+  ref.keepForServer();
   final profile = ref.watch(
     serverProfileProvider.select(
-      (p) => p == null ? null : (p.baseUrl, p.effectiveFlavor.id),
+      (p) => p == null ? null : (p.id, p.effectiveFlavor.id),
     ),
   );
   if (profile == null) return null;
@@ -1128,11 +1838,11 @@ serverManifestProvider = FutureProvider<ServerManifest?>((ref) async {
   // what was started for the one they left asks nothing of the next.
   if (!ref.mounted) return null;
   final current = ref.read(serverProfileProvider);
-  if (current == null || current.baseUrl != profile.$1) return null;
+  if (current == null || current.id != profile.$1) return null;
   final flavor = identity?.flavor ?? current.effectiveFlavor;
   if (flavor.policy != CapabilityPolicy.manifest) return null;
   return repository.load(
-    baseUrl: profile.$1,
+    serverId: profile.$1,
     flavor: flavor,
     identity: identity,
   );
@@ -1180,7 +1890,8 @@ final announcementsChangedProvider = NotifierProvider<Epoch, int>(Epoch.new);
 /// The connected server's version, for a synchronous reader. Warmed by the shell at
 /// start and asked again on every regained contact; `null` is "the server did not
 /// say" (docs/20-providers.md, "Versions").
-final serverVersionProvider = FutureProvider<ServerVersion?>((ref) {
+final serverVersionProvider = FutureProvider.autoDispose<ServerVersion?>((ref) {
+  ref.keepForServer();
   final service = ref.watch(serverVersionServiceProvider);
   if (ref.watch(serverContactEpochProvider) > 0) service.forgetFailure();
   return service.current();
@@ -1196,7 +1907,10 @@ final serverVersionProvider = FutureProvider<ServerVersion?>((ref) {
 /// than from [ServerVersionService]'s cache: a server upgraded in place from
 /// 1.2.5.5 would otherwise still read as flipping, and a stale "flipped" sends
 /// the nozzle into the plate. A failed read is unknown, never the old answer.
-final bedJogConventionProvider = FutureProvider<BedJogConvention>((ref) async {
+final bedJogConventionProvider = FutureProvider.autoDispose<BedJogConvention>((
+  ref,
+) async {
+  ref.keepForServer();
   ref.watch(serverContactEpochProvider);
   // Taken before the first await: a provider read after one may already be
   // rebuilding (a flavor report rebuilds the client).
@@ -1238,7 +1952,7 @@ final serverVersionLabelProvider = FutureProvider.autoDispose<String?>((ref) {
   // Taken here rather than after the await: `keepAlive` belongs to the build,
   // and the provider may be disposed while the read is in flight — closing a
   // link afterwards is safe, taking one is not.
-  final keep = ref.keepAlive();
+  final keep = ref.keepForServer();
   return ref.watch(serverVersionServiceProvider).reportedVersion().then((
     version,
   ) {
@@ -1318,7 +2032,7 @@ final defaultConfirmOutcomeProvider = serverGate<bool>(
 /// Highest chamber target the connected server accepts, in °C — 65 from 1.2.5.7, 60
 /// before it and whenever the version is not known yet. A value, not a gate
 /// (docs/20-providers.md, "Versions").
-final chamberMaxTargetProvider = Provider<int>((ref) {
+final chamberMaxTargetProvider = Provider.autoDispose<int>((ref) {
   // A value spec, not a flag: the `maximum` the server's own document puts on the
   // chamber `target`, capped at what any measured server accepts (decision 6) and
   // 60, today's value for an unknown server, where it says nothing. A Bambuddy
@@ -1543,9 +2257,10 @@ final serverSettingsRepositoryProvider = Provider<ServerSettingsRepository>(
 /// Raw server `AppSettings` (best-effort, cached per session). Feature flags
 /// derive from this so we fetch `/settings` once.
 final serverSettingsProvider =
-    AsyncNotifierProvider<ServerSettingsNotifier, Map<String, dynamic>>(
-      ServerSettingsNotifier.new,
-    );
+    AsyncNotifierProvider.autoDispose<
+      ServerSettingsNotifier,
+      Map<String, dynamic>
+    >(ServerSettingsNotifier.new);
 
 /// [Endpoints.uiFlags]. autoDispose, so each screen that asks reads it afresh: billing can be
 /// switched on in the web while the app runs, and a read that failed must not
@@ -1644,8 +2359,10 @@ class ServerSettingsNotifier extends AsyncNotifier<Map<String, dynamic>> {
       repository.fetch();
 
   @override
-  Future<Map<String, dynamic>> build() =>
-      _read(ref.watch(serverSettingsRepositoryProvider));
+  Future<Map<String, dynamic>> build() {
+    ref.keepForServer();
+    return _read(ref.watch(serverSettingsRepositoryProvider));
+  }
 
   /// Takes the map a write answered with, instead of asking for it again: the reply
   /// to `PUT /settings/` is the whole of `AppSettings`, and a second `GET` could fail
@@ -1674,9 +2391,10 @@ class ServerSettingsNotifier extends AsyncNotifier<Map<String, dynamic>> {
 
 /// [Endpoints.uiPreferences], kept and re-read as [serverSettingsProvider] is.
 final serverUiPreferencesProvider =
-    AsyncNotifierProvider<ServerUiPreferencesNotifier, Map<String, dynamic>>(
-      ServerUiPreferencesNotifier.new,
-    );
+    AsyncNotifierProvider.autoDispose<
+      ServerUiPreferencesNotifier,
+      Map<String, dynamic>
+    >(ServerUiPreferencesNotifier.new);
 
 class ServerUiPreferencesNotifier extends ServerSettingsNotifier {
   @override
@@ -1701,7 +2419,7 @@ void refreshServerSettings(WidgetRef ref) {
 /// decides whether a control exists. Derived synchronously; a caller outside a build
 /// wants [settledGate] (docs/20-providers.md, "Server settings").
 Provider<AsyncValue<T>> serverGate<T>(T Function(Map<String, dynamic>) read) =>
-    Provider<AsyncValue<T>>(
+    Provider.autoDispose<AsyncValue<T>>(
       (ref) => ref.watch(serverSettingsProvider).whenData(read),
     );
 
@@ -1712,7 +2430,7 @@ Provider<AsyncValue<T>> serverGate<T>(T Function(Map<String, dynamic>) read) =>
 /// latch to screen").
 Provider<AsyncValue<bool>> capabilityGate(
   ObservedCapability Function(Ref ref) latchOf,
-) => Provider<AsyncValue<bool>>((ref) {
+) => Provider.autoDispose<AsyncValue<bool>>((ref) {
   // A repository that cannot be built (no server profile yet) is an error the
   // reader folds into "no", as it was while every gate was a FutureProvider —
   // not an exception thrown into the widget's build.
@@ -1802,7 +2520,7 @@ Future<T> settledGate<T>(
 /// fallback the server itself would have used. For a **value**, not a gate: nothing
 /// is hidden while the settings are in flight (docs/20-providers.md, "Server settings").
 Provider<T> serverValue<T>(T Function(Map<String, dynamic>) read) =>
-    Provider<T>(
+    Provider.autoDispose<T>(
       (ref) => read(ref.watch(serverSettingsProvider).value ?? const {}),
     );
 
@@ -1831,20 +2549,20 @@ Map<String, dynamic> settingsOrUiFlags(Ref ref, String key) {
 }
 
 /// Where the low-stock threshold is read from, see [settingsOrUiFlags].
-final _lowStockSourceProvider = Provider<Map<String, dynamic>>(
+final _lowStockSourceProvider = Provider.autoDispose<Map<String, dynamic>>(
   (ref) => settingsOrUiFlags(ref, lowStockThresholdKey),
 );
 
 /// The server-wide low-stock percentage (`low_stock_threshold`, 20 unless set):
 /// what a spool without a threshold of its own is measured against, in the
 /// list and in the background alert alike.
-final lowStockThresholdProvider = Provider<double>(
+final lowStockThresholdProvider = Provider.autoDispose<double>(
   (ref) => lowStockThresholdFrom(ref.watch(_lowStockSourceProvider)),
 );
 
 /// Whether the server states a low-stock threshold at all. An older one does
 /// not, and the alert is then the phone's own.
-final serverHasLowStockProvider = Provider<bool>(
+final serverHasLowStockProvider = Provider.autoDispose<bool>(
   (ref) => ref.watch(_lowStockSourceProvider).containsKey(lowStockThresholdKey),
 );
 
@@ -1864,19 +2582,20 @@ final defaultFilamentCostProvider = serverValue<double>(
 /// Where the plate-clear setting is read from: `GET /settings`, or for a session
 /// that may not read that (no `settings:read`, while still allowed to clear a
 /// plate) the UI preferences. Asked only when the first has no answer.
-final _plateClearSourceProvider = Provider<AsyncValue<Map<String, dynamic>>>((
-  ref,
-) {
-  final asked = ref.watch(serverSettingsProvider);
-  if (asked.value?.containsKey('require_plate_clear') ?? false) return asked;
-  if (asked.isLoading && !asked.hasValue) return const AsyncLoading();
-  return ref.watch(serverUiPreferencesProvider);
-});
+final _plateClearSourceProvider =
+    Provider.autoDispose<AsyncValue<Map<String, dynamic>>>((ref) {
+      final asked = ref.watch(serverSettingsProvider);
+      if (asked.value?.containsKey('require_plate_clear') ?? false) {
+        return asked;
+      }
+      if (asked.isLoading && !asked.hasValue) return const AsyncLoading();
+      return ref.watch(serverUiPreferencesProvider);
+    });
 
 /// Whether the scheduler requires per-printer plate-clear confirmation before
 /// starting queued prints. Gates the plate badge / "clear plate" button and the
 /// pre-start confirmation.
-final requirePlateClearProvider = Provider<AsyncValue<bool>>(
+final requirePlateClearProvider = Provider.autoDispose<AsyncValue<bool>>(
   (ref) => ref
       .watch(_plateClearSourceProvider)
       .whenData((settings) => settings.settingBool('require_plate_clear')),
@@ -1979,21 +2698,24 @@ final canConfigureManyfoldProvider = Provider<bool>((ref) {
 /// The filament inventory the server runs — asked once per server, the server
 /// being where the choice is made. A failed ask is an error rather than a
 /// guess; [inventoryRepositoryProvider] asks again on its next call.
-final inventoryBackendProvider = FutureProvider<InventoryBackend>(
-  (ref) => detectInventoryBackend(ref.watch(apiClientProvider).dio),
-);
+final inventoryBackendProvider = FutureProvider.autoDispose<InventoryBackend>((
+  ref,
+) {
+  ref.keepForServer();
+  return detectInventoryBackend(ref.watch(apiClientProvider).dio);
+});
 
 /// Inventory data source for the backend the server runs; rebuilt on profile or
 /// backend change.
-final inventorySourceProvider = FutureProvider<SpoolInventorySource>((
-  ref,
-) async {
-  final dio = ref.watch(apiClientProvider).dio;
-  return switch (await ref.watch(inventoryBackendProvider.future)) {
-    InventoryBackend.native => NativeInventorySource(dio),
-    InventoryBackend.spoolman => SpoolmanInventorySource(dio),
-  };
-});
+final inventorySourceProvider =
+    FutureProvider.autoDispose<SpoolInventorySource>((ref) async {
+      ref.keepForServer();
+      final dio = ref.watch(apiClientProvider).dio;
+      return switch (await ref.watch(inventoryBackendProvider.future)) {
+        InventoryBackend.native => NativeInventorySource(dio),
+        InventoryBackend.spoolman => SpoolmanInventorySource(dio),
+      };
+    });
 
 /// Filament inventory. Facade over the chosen source, usable before the server has
 /// said which one: its calls wait for the answer. A settled failure is not kept;
@@ -2059,9 +2781,10 @@ final cameraTokenServiceProvider = Provider<CameraTokenService>(
 /// `ref.invalidate(cameraTokenProvider)` after 401 from protected resource.
 ///
 /// A lost mint is asked for again ([_askingAgain]).
-final cameraTokenProvider = FutureProvider<String>(
-  (ref) => _askingAgain(ref, ref.watch(cameraTokenServiceProvider).token()),
-);
+final cameraTokenProvider = FutureProvider.autoDispose<String>((ref) {
+  ref.keepForServer();
+  return _askingAgain(ref, ref.watch(cameraTokenServiceProvider).token());
+});
 
 /// How long a picture credential waits after a mint that did not get through.
 const pictureTokenRetryAfter = Duration(minutes: 1);
@@ -2091,18 +2814,22 @@ final mediaTokenServiceProvider = Provider<MediaTokenService>(
 
 /// Picks the credential this server accepts on the media routes — see
 /// [MediaAuthService] for the three answers.
-final mediaAuthServiceProvider = Provider<MediaAuthService>(
-  (ref) => MediaAuthService(
+final mediaAuthServiceProvider = Provider<MediaAuthService>((ref) {
+  final profile = ref.watch(serverProfileProvider);
+  return MediaAuthService(
     media: ref.watch(mediaTokenServiceProvider),
     camera: ref.watch(cameraTokenServiceProvider),
-    authMode: ref.watch(serverProfileProvider)?.authMode ?? AuthMode.none,
-    credentials: ref.watch(credentialsStoreProvider),
-  ),
-);
+    authMode: profile?.authMode ?? AuthMode.none,
+    credentials: ref
+        .watch(credentialsStoreProvider)
+        .forServer(profile?.id ?? ''),
+  );
+});
 
 /// The credential every media URL is built with. Invalidate together with
 /// `ref.read(mediaAuthServiceProvider).invalidate()` after a 401 — see
 /// [MediaAuthImageRecovery]. A lost mint is asked for again ([_askingAgain]).
-final mediaAuthProvider = FutureProvider<MediaAuth>(
-  (ref) => _askingAgain(ref, ref.watch(mediaAuthServiceProvider).auth()),
-);
+final mediaAuthProvider = FutureProvider.autoDispose<MediaAuth>((ref) {
+  ref.keepForServer();
+  return _askingAgain(ref, ref.watch(mediaAuthServiceProvider).auth());
+});

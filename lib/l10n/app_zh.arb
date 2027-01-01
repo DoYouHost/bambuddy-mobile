@@ -3658,5 +3658,17 @@
   "oidcNoAccountTitle": "你没有 bambuddy 帐户",
   "oidcNoAccountBody": "{provider} 已让你登录，但需要 bambuddy 管理员为你添加帐户。",
   "oidcFailed": "登录未成功，请重试。",
-  "oidcNoExternalUrl": "bambuddy 不知道自己的地址。管理员需要在其设置中填写外部 URL。"
+  "oidcNoExternalUrl": "bambuddy 不知道自己的地址。管理员需要在其设置中填写外部 URL。",
+  "serverPageTitle": "服务器",
+  "serverPageSubtitle": "地址、证书、退出登录",
+  "addressOwnCertificate": "自有证书",
+  "addressNothingSet": "无",
+  "serverKeptNote": "打印机、打印记录和文件会保留在服务器上。",
+  "homeWifiFeatures": "打印提醒、主屏幕小组件和你的手表",
+  "homeNetworkNotOnWifi": "手机未连接 Wi-Fi。",
+  "homeNetworkUnreadable": "无法读取 Wi-Fi 名称，请手动输入。",
+  "serverNowOn": "当前服务器：{name}",
+  "serverAlreadyAdded": "此服务器已添加",
+  "serverOpenSaved": "打开",
+  "serverAlertsDesc": "来自此服务器的提醒"
 }

@@ -2,6 +2,7 @@ import 'package:app_gateway/app_gateway.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/settings/server_keys.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers.dart';
 import '../../setup/gateway_access.dart';
@@ -26,7 +27,7 @@ class _EdgeSessionBannerState extends ConsumerState<EdgeSessionBanner> {
   /// cannot push a second screen. Lowered on the error path too, which is
   /// rethrown: a bug in the app belongs in the report, and the banner must not
   /// stay dead behind it.
-  Future<void> _fix(GatewayCredential saved) async {
+  Future<void> _fix(GatewayCredential saved, TlsSlot slot) async {
     if (_busy) return;
     setState(() => _busy = true);
     final server = gatewayServerFor(
@@ -35,9 +36,14 @@ class _EdgeSessionBannerState extends ConsumerState<EdgeSessionBanner> {
     );
     try {
       if (saved.isFixed) {
-        await openGatewayForm(context, server: server, area: 'dashboard');
+        await openGatewayForm(
+          context,
+          server: server,
+          area: 'dashboard',
+          slot: slot,
+        );
       } else {
-        await signInAgain(context, server: server);
+        await signInAgain(context, server: server, slot: slot);
       }
     } catch (_) {
       if (mounted) setState(() => _busy = false);
@@ -49,10 +55,9 @@ class _EdgeSessionBannerState extends ConsumerState<EdgeSessionBanner> {
   @override
   Widget build(BuildContext context) {
     final ended = ref.watch(edgeSessionEndedProvider);
-    final saved = ref.watch(edgeAccessProvider);
-    final host = Uri.tryParse(
-      ref.watch(serverProfileProvider.select((p) => p?.baseUrl)) ?? '',
-    )?.host;
+    final slot = ref.watch(tlsSlotInUseProvider);
+    final saved = ref.watch(addressTlsProvider(slot)).edge;
+    final host = Uri.tryParse(ref.watch(serverUrlProvider) ?? '')?.host;
     if (ended == null ||
         saved == null ||
         saved.host != ended ||
@@ -76,7 +81,7 @@ class _EdgeSessionBannerState extends ConsumerState<EdgeSessionBanner> {
       id: id,
       message: message,
       actionLabel: label,
-      onAction: _busy ? null : () => _fix(saved),
+      onAction: _busy ? null : () => _fix(saved, slot),
     );
   }
 }

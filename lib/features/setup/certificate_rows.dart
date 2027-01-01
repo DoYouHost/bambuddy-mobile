@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/client_cert.dart';
+import '../../core/api/tls_overrides.dart' show TlsIdentity;
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/device_files.dart';
+import 'address_draft.dart';
 
 /// The CA (#62) and the client certificate (#65) behind one import button:
 /// the file says which it is. A key, or a password, makes it the client
@@ -16,12 +18,20 @@ import '../common/device_files.dart';
 /// the picker filters by MIME type, and `.pem`, `.der` or a file with no
 /// extension would not be offered at all, so the parsers are the filter.
 class CertificateRows extends ConsumerStatefulWidget {
-  const CertificateRows({super.key, this.enabled = true, this.area = 'setup'});
+  const CertificateRows({
+    super.key,
+    this.enabled = true,
+    this.area = 'setup',
+    this.draft,
+  });
 
   final bool enabled;
 
   /// The screen the controls log under.
   final String area;
+
+  /// Changed in place of what is stored, for an address that is being edited.
+  final AddressDraft? draft;
 
   @override
   ConsumerState<CertificateRows> createState() => _CertificateRowsState();
@@ -32,14 +42,35 @@ class _CertificateRowsState extends ConsumerState<CertificateRows> {
   /// read as a broken file.
   bool _picking = false;
 
+  /// The setup's: of the server being added, never of the selected one meanwhile.
+  NotifierProvider<TlsIdentityNotifier, TlsIdentity> get _stored =>
+      addressTlsProvider(ref.read(setupTlsSlotProvider));
+
+  Future<void> _setCa(CustomCa? ca) async => widget.draft == null
+      ? await ref.read(_stored.notifier).setCa(ca)
+      : widget.draft!.setCa(ca);
+
+  Future<void> _setCert(ClientCert? cert) async => widget.draft == null
+      ? await ref.read(_stored.notifier).setCert(cert)
+      : widget.draft!.setCert(cert);
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => switch (widget.draft) {
+    null => _rows(
+      context,
+      ref.watch(addressTlsProvider(ref.watch(setupTlsSlotProvider))),
+    ),
+    final draft => ValueListenableBuilder(
+      valueListenable: draft,
+      builder: (context, identity, _) => _rows(context, identity),
+    ),
+  };
+
+  Widget _rows(BuildContext context, TlsIdentity identity) {
     final l10n = AppLocalizations.of(context);
     final t = DashTokens.of(context);
-    final ca = ref.watch(customCaProvider);
-    final cert = ref.watch(clientCertProvider);
+    final (:ca, :cert, edge: _) = identity;
     final enabled = widget.enabled && !_picking;
-    final tls = ref.read(tlsIdentityProvider.notifier);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -52,7 +83,7 @@ class _CertificateRowsState extends ConsumerState<CertificateRows> {
             confirmTitle: l10n.customCaRemoveTitle,
             confirmMessage: l10n.customCaRemoveMessage,
             confirmLabel: l10n.certificateRemoveConfirm,
-            onRemove: enabled ? () => tls.setCa(null) : null,
+            onRemove: enabled ? () => _setCa(null) : null,
           ),
         if (cert != null)
           DashInstalledRow(
@@ -63,7 +94,7 @@ class _CertificateRowsState extends ConsumerState<CertificateRows> {
             confirmTitle: l10n.clientCertRemoveTitle,
             confirmMessage: l10n.clientCertRemoveMessage,
             confirmLabel: l10n.certificateRemoveConfirm,
-            onRemove: enabled ? () => tls.setCert(null) : null,
+            onRemove: enabled ? () => _setCert(null) : null,
           ),
         logTag(
           '${widget.area}.cert_import',
@@ -110,9 +141,8 @@ class _CertificateRowsState extends ConsumerState<CertificateRows> {
         if (password == null || !mounted) return;
         client = ClientCert.parse(file.name, bytes, password);
       }
-      final tls = ref.read(tlsIdentityProvider.notifier);
       if (client.cert case final cert?) {
-        await tls.setCert(cert);
+        await _setCert(cert);
         return;
       }
       // A password or a key says the file is a client certificate; the CA
@@ -130,7 +160,7 @@ class _CertificateRowsState extends ConsumerState<CertificateRows> {
         messenger.snack(l10n.certificateInvalid);
         return;
       }
-      await tls.setCa(ca);
+      await _setCa(ca);
     } finally {
       if (mounted) setState(() => _picking = false);
     }

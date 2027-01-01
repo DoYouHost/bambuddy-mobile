@@ -3609,5 +3609,17 @@
   "oidcNoAccountTitle": "Não tem conta no bambuddy",
   "oidcNoAccountBody": "O {provider} autenticou-o, mas um administrador do bambuddy tem de adicionar a sua conta.",
   "oidcFailed": "Não foi possível iniciar sessão. Tente novamente.",
-  "oidcNoExternalUrl": "O bambuddy não sabe o seu próprio endereço. Um administrador tem de definir o URL externo nas definições."
+  "oidcNoExternalUrl": "O bambuddy não sabe o seu próprio endereço. Um administrador tem de definir o URL externo nas definições.",
+  "serverPageTitle": "Servidor",
+  "serverPageSubtitle": "Endereços, certificados, terminar sessão",
+  "addressOwnCertificate": "Certificado próprio",
+  "addressNothingSet": "Nenhum",
+  "serverKeptNote": "As impressoras, as impressões e os ficheiros ficam no servidor.",
+  "homeWifiFeatures": "os alertas de impressão, os widgets do ecrã principal e o relógio",
+  "homeNetworkNotOnWifi": "O telemóvel não está ligado a uma rede Wi-Fi.",
+  "homeNetworkUnreadable": "Não foi possível ler o nome da rede Wi-Fi. Escreva-o.",
+  "serverNowOn": "Servidor selecionado: {name}",
+  "serverAlreadyAdded": "Este servidor já foi adicionado",
+  "serverOpenSaved": "Abrir",
+  "serverAlertsDesc": "Alertas deste servidor"
 }

@@ -56,6 +56,8 @@ class GatewaySignInScreen extends ConsumerStatefulWidget {
     super.key,
     required this.server,
     this.afterGateway,
+    this.identify,
+    this.ownCertificates,
   }) : authorize = null;
 
   /// Starts at [authorize], where the server sends a person to its provider.
@@ -63,12 +65,22 @@ class GatewaySignInScreen extends ConsumerStatefulWidget {
     super.key,
     required this.server,
     required Uri this.authorize,
-  }) : afterGateway = null;
+  }) : afterGateway = null,
+       identify = null,
+       ownCertificates = null;
 
   /// The server's base address.
   final Uri server;
   final Uri? authorize;
   final Future<Uri?> Function(BrowserSession session)? afterGateway;
+
+  /// Whether the address has a certificate of its own; null for what the setup, or
+  /// the selected server, is reached with.
+  final bool? ownCertificates;
+
+  /// Asks the server instead of [gatewayIdentifyProvider], for an address whose
+  /// certificates are not in force yet.
+  final Future<GatewayVerdict> Function(Uri, GatewayCredential?)? identify;
 
   @override
   ConsumerState<GatewaySignInScreen> createState() =>
@@ -174,7 +186,7 @@ class _GatewaySignInScreenState extends ConsumerState<GatewaySignInScreen> {
     final session = await GatewaySignIn(
       server: widget.server,
       jar: jar,
-      identify: ref.read(gatewayIdentifyProvider),
+      identify: widget.identify ?? ref.read(gatewayIdentifyProvider),
       now: clock.now,
       serverCookies: const {'2fa_challenge'},
     ).check();
@@ -313,9 +325,11 @@ class _GatewaySignInScreenState extends ConsumerState<GatewaySignInScreen> {
   }
 
   /// The WebView knows neither, so a server that needs one cannot load there.
-  bool get _hasOwnCertificates =>
-      ref.read(customCaProvider) != null ||
-      ref.read(clientCertProvider) != null;
+  bool get _hasOwnCertificates {
+    if (widget.ownCertificates case final own?) return own;
+    final now = ref.read(addressTlsProvider(ref.read(setupTlsSlotProvider)));
+    return now.ca != null || now.cert != null;
+  }
 
   Widget _webView(
     Uri url, {

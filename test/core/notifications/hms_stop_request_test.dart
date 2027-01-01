@@ -26,7 +26,7 @@ NotificationResponse _tap(String action, {String? payload}) =>
             printerId: 3,
             fullCode: '03008004',
             jobId: '746795586',
-            serverUrl: _server,
+            serverId: serverTag(_server),
           ),
     );
 
@@ -59,7 +59,7 @@ void main() {
     String foreign() => hmsPayload(
       printerId: 3,
       fullCode: '03008004',
-      serverUrl: 'http://other:8000',
+      serverId: serverTag('http://other:8000'),
     );
 
     Future<List<String?>> failures() async => [

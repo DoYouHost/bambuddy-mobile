@@ -158,6 +158,8 @@ class _GcodeViewerScreenState extends ConsumerState<GcodeViewerScreen> {
     final shell = await rootBundle.loadString(gcodeViewerShellAsset);
     final bundle = await rootBundle.loadString(gcodeViewerBundleAsset);
     final fonts = await rootBundle.loadString(gcodeViewerFontsAsset);
+    if (!mounted || _replaced(attempt)) return;
+    final serverUrl = ref.read(serverUrlProvider) ?? profile.baseUrl;
 
     // ── the gate ──────────────────────────────────────────────────────────
     // The earlier checks only save work; this one is load-bearing. Nothing
@@ -166,7 +168,7 @@ class _GcodeViewerScreenState extends ConsumerState<GcodeViewerScreen> {
 
     // Past the gate: a lease is a side effect, and is given back for a load
     // that was replaced.
-    final lease = await leaseForPage(profile);
+    final lease = await leaseForPage(serverUrl);
     if (!mounted || _replaced(attempt)) {
       await lease?.release();
       return;
@@ -174,7 +176,7 @@ class _GcodeViewerScreenState extends ConsumerState<GcodeViewerScreen> {
     // Owned from here, so that a throw below still gives it back with the screen.
     _lease = lease;
     final source = viewerSource(
-      profile: profile,
+      serverUrl: serverUrl,
       path: _gcodeUrl,
       headers: headers,
       lease: lease,
@@ -298,7 +300,10 @@ class _GcodeViewerScreenState extends ConsumerState<GcodeViewerScreen> {
   }
 
   Future<Map<String, String>> _authHeaders(ServerProfile profile) =>
-      authHeaders(profile.authMode, ref.read(credentialsStoreProvider));
+      authHeaders(
+        profile.authMode,
+        ref.read(credentialsStoreProvider).forServer(profile.id),
+      );
 
   void _onReport(JavaScriptMessage message) {
     final report = parseGcodeViewerReport(message.message);

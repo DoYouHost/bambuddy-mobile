@@ -1,20 +1,21 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:app_gateway/app_gateway.dart';
-import 'package:app_util/app_util.dart';
+import 'package:app_server/app_server.dart' show NetworkSource;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/archive_repository.dart';
 import '../../data/maintenance_repository.dart';
 import '../../data/printer_commands_repository.dart';
 import '../api/api_client.dart';
-import '../api/client_cert.dart';
-import '../api/edge_access.dart';
+import '../api/server_identity_store.dart';
 import '../api/tls_overrides.dart';
 import '../api/api_exceptions.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import '../diagnostics/notif_probe.dart';
 import '../auth/auth_service.dart';
 import '../auth/credentials_store.dart';
+import '../network/server_address.dart';
+import '../settings/home_networks.dart';
 import '../settings/server_profile.dart';
 import '../settings/settings_repository.dart';
 import 'edge_session_alert.dart';
@@ -25,21 +26,16 @@ import 'launch_relay.dart';
 import 'outcome_alert.dart';
 import '../diagnostics/diagnostics_wiring.dart';
 
-/// The server a notification's payload belongs to, as a digest rather than in
-/// the clear. A payload names rows by id — a printer, an archive — and an id
-/// means something only on the server that sent it, while the notification
-/// outlives a switch to another server, where the same id is somebody else's.
-String serverTag(String baseUrl) => stableDigest(baseUrl).toRadixString(16);
-
-/// A payload that names things on the server: `<kind>:<field>:…:<serverTag>`.
-/// The one place the tag is appended, so a new kind of payload cannot forget it.
+/// A payload that names things on the server: `<kind>:<field>:…:<server id>`.
+/// The server, because a notification outlives a switch to another one, where the
+/// same row id is somebody else's. The one place the tag is appended, so a new kind of payload cannot forget it.
 /// A field must not contain the separator; the ones in use are numbers, hex and a
 /// bare `subtask_id`.
 String taggedPayload(
   String kind,
   Iterable<Object> fields, {
-  required String serverUrl,
-}) => [kind, ...fields, serverTag(serverUrl)].join(':');
+  required String serverId,
+}) => [kind, ...fields, serverId].join(':');
 
 /// The fields and the server tag of a [kind] payload that has exactly
 /// [fieldCount] fields and a tag, or null for anything else: another kind, a
@@ -65,18 +61,18 @@ const String maintenancePerformActionId = 'maint_perform';
 const String hmsActionIdPrefix = 'hms:';
 
 /// Payload of an HMS alert: `hms:<printerId>:<full_code>:<job_id>:<server>`.
-/// The job id is a bare `subtask_id`, the full code and the [serverTag] are
+/// The job id is a bare `subtask_id`, the full code and the server id are
 /// hex, so none can contain the separator.
 String hmsPayload({
   required int printerId,
   required String fullCode,
-  required String serverUrl,
+  required String serverId,
   String? jobId,
 }) => taggedPayload('hms', [
   printerId,
   fullCode,
   jobId ?? '',
-], serverUrl: serverUrl);
+], serverId: serverId);
 
 /// The fault an HMS notification action refers to, or null when the payload is
 /// not one — including the four-part form builds before the server tag wrote:
@@ -98,10 +94,10 @@ parseHmsPayload(String? payload) {
 }
 
 /// Payload of a maintenance alert: `maint:<id,id,…>:<server>`. Item ids are
-/// autoincrement rows, so the [serverTag] is what keeps "Mark Done" from
+/// autoincrement rows, so the server id is what keeps "Mark Done" from
 /// resetting another server's counter.
-String maintenancePayload(Iterable<int> itemIds, {required String serverUrl}) =>
-    taggedPayload('maint', [itemIds.join(',')], serverUrl: serverUrl);
+String maintenancePayload(Iterable<int> itemIds, {required String serverId}) =>
+    taggedPayload('maint', [itemIds.join(',')], serverId: serverId);
 
 /// The items a maintenance payload names. `server` is null for the bare id
 /// list builds before the server tag wrote: such an alert is still on screen
@@ -129,22 +125,36 @@ String maintenancePayload(Iterable<int> itemIds, {required String serverUrl}) =>
 /// prefs when a rejection is noticed (docs/10-notification-delivery.md, "Button taps").
 AuthService backgroundAuthService(
   SharedPreferences prefs,
-  CredentialsStore credentials,
+  CredentialsVault credentials,
 ) => AuthService(
   bareDio: createBareDio(),
   credentials: credentials,
-  onSignInRequired: (reason) =>
-      SettingsRepository(prefs).saveSignInRequired(true, reason: reason),
+  onSignInRequired: (serverId, reason) => SettingsRepository(
+    prefs,
+  ).saveSignInRequired(true, reason: reason, serverId: serverId),
+  isSaved: (serverId) async =>
+      (await SettingsRepository(prefs).reloaded()).loadServer(serverId) != null,
 );
 
 /// Builds an authenticated [ApiClient] without Riverpod, mirroring
 /// `apiClientProvider`; `null` if no server profile is configured. A caller that also
 /// opens a socket or a token refresher passes its own [credentials] and [auth]: silent
 /// re-login is single-flight per [AuthService].
+///
+/// It chooses between the server's addresses as the app does, and the first request
+/// waits for that choice. An isolate that outlives its one job disposes of the
+/// client's `selector`.
+///
+/// For [visit], a saved server that need not be the selected one. What that is reached
+/// with is in force until `presentAlso(visit.owner, const {})`; the selected server's
+/// stays.
 Future<ApiClient?> buildBackgroundApiClient(
   SharedPreferences prefs, {
-  CredentialsStore? credentials,
+  ({String serverId, Object owner})? visit,
+  CredentialsVault? credentials,
   AuthService? auth,
+  HomeNetworks networks = const PrefsHomeNetworks(),
+  NetworkSource network = const PhoneNetwork(),
 }) async {
   // Both or neither: an [auth] given without its store would re-login through
   // one store while the client read tokens from another.
@@ -155,25 +165,45 @@ Future<ApiClient?> buildBackgroundApiClient(
   final settings = SettingsRepository(prefs);
   // Every isolate without Riverpod builds its client here before its first
   // request, which is when Dio creates its `HttpClient`.
-  useTls(
-    settings.loadCustomCa(),
-    await loadClientCert(settings),
-    await loadEdgeAccess(settings),
-  );
+  final selected = settings.loadProfile();
+  final away = visit != null && visit.serverId != selected?.id;
+  final profile = away ? settings.loadServer(visit.serverId) : selected;
+  // For a visit too: an isolate used again may hold the selected server's identity
+  // at an address that is another one's by now.
+  final access = await openServerAccess(settings, networks: networks);
+  final homeNetworks = !away
+      ? access.homeNetworks
+      : profile == null
+      ? const <String>[]
+      : await openOtherServerAccess(
+          settings,
+          profile,
+          owner: visit.owner,
+          networks: networks,
+        );
   // An isolate that cannot post still leaves the mark the banner reads; one
   // that can has set its own listener already.
   if (GatewaySessionSignal.listener == null) {
     EdgeSessionAlert(settings: SettingsRepository.opened).listen();
   }
-  final profile = settings.loadProfile();
   if (profile == null) return null;
-  final creds = credentials ?? SecureCredentialsStore();
+  final creds = credentials ?? settings.credentials;
   final reLogin = auth ?? backgroundAuthService(prefs, creds);
+  final selector = startAddressSelector(
+    profile,
+    homeNetworks,
+    network: network,
+  );
   return ApiClient(
     profile: profile,
     credentials: creds,
+    selector: selector,
+    inUse: () => !away,
     refreshAuth: profile.authMode == AuthMode.jwt
-        ? () => reLogin.silentReLogin(profile.baseUrl)
+        ? () async => reLogin.silentReLogin(
+            await selector.settledUrl(),
+            serverId: profile.id,
+          )
         : null,
   );
 }
@@ -186,10 +216,24 @@ void maintenanceNotificationBackgroundHandler(NotificationResponse response) {
   handleNotificationAction(response);
 }
 
+/// The server of an alert whose tap opens the app and nothing in it. Null for one
+/// an older build posted, which names none: the app then opens as it is.
+String? _serverOf(String? payload) =>
+    parseHmsPayload(payload)?.server ??
+    parseMaintenancePayload(payload).server ??
+    parseTaggedPayload(payload, 'printer', fieldCount: 1)?.server ??
+    parseTaggedPayload(payload, 'edge_session', fieldCount: 0)?.server ??
+    parseTaggedPayload(payload, 'filament_wait', fieldCount: 0)?.server;
+
 /// Every notification-button tap arrives here, from whichever isolate the
 /// plugin happens to deliver it in. Each handler recognises its own action ids
 /// and ignores the rest.
 Future<void> handleNotificationAction(NotificationResponse response) async {
+  if (response.notificationResponseType ==
+      NotificationResponseType.selectedNotification) {
+    final server = _serverOf(response.payload);
+    if (server != null) await _openServer(server);
+  }
   await handleMaintenanceAction(response);
   await handleHmsAction(response);
   await handleOutcomeAction(response);
@@ -207,7 +251,7 @@ Future<void> handleOutcomeAction(NotificationResponse response) async {
   if (verdict == null || actionId == null) {
     if (response.notificationResponseType ==
             NotificationResponseType.selectedNotification &&
-        await _asksThisServer(target.server)) {
+        await _openServer(target.server)) {
       outcomePrompts.post(target.archiveId);
     }
     return;
@@ -217,12 +261,9 @@ Future<void> handleOutcomeAction(NotificationResponse response) async {
     actionId,
     items: 1,
     failedItems: 1,
+    server: target.server,
+    onServerGone: () => _dismiss(response.id, target.archiveId, target.server),
     run: (prefs, api) async {
-      if (!_isServer(prefs, target.server)) {
-        NotifProbe.actionFailed(const ServerChanged(), items: 1);
-        await _dismiss(response.id, target.archiveId);
-        return;
-      }
       final bool applied;
       try {
         applied = (await ArchiveRepository(
@@ -232,7 +273,9 @@ Future<void> handleOutcomeAction(NotificationResponse response) async {
         // On the record before the dismissal's awaits, which the engine may
         // not outlive. Only a refusal makes the button pointless.
         NotifProbe.actionFailed(error, items: 1);
-        if (_isRefusal(error)) await _dismiss(response.id, target.archiveId);
+        if (_isRefusal(error)) {
+          await _dismiss(response.id, target.archiveId, target.server);
+        }
         return;
       }
       // A server older than the feature answers 200 and keeps nothing; the
@@ -240,7 +283,7 @@ Future<void> handleOutcomeAction(NotificationResponse response) async {
       if (!applied) {
         NotifProbe.actionFailed(const VerdictNotStored(), items: 1);
       }
-      await _dismiss(response.id, target.archiveId);
+      await _dismiss(response.id, target.archiveId, target.server);
     },
   );
 }
@@ -249,19 +292,35 @@ Future<void> handleOutcomeAction(NotificationResponse response) async {
 /// first, client from preferences re-read off disk, every failure recorded rather than
 /// thrown. [failedItems] is what the failure record says was still pending; null where
 /// [run] records its items one by one (docs/10-notification-delivery.md, "Button taps").
+///
+/// It goes to [server], selected or not; null is an old payload that does not say, and
+/// the selected one. [onServerGone] is for one that is no longer saved.
 Future<void> _runAction(
   String actionId, {
   required int items,
   int? failedItems,
+  required String? server,
+  required Future<void> Function() onServerGone,
   required Future<void> Function(SharedPreferences prefs, ApiClient api) run,
 }) async {
   BackgroundRecording? recording;
+  ApiClient? api;
+  final visit = Object();
   try {
     recording = await startActionRecording();
     NotifProbe.action(id: actionId, items: items);
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload();
-    final api = await buildBackgroundApiClient(prefs);
+    if (server != null &&
+        SettingsRepository(prefs).loadServer(server) == null) {
+      NotifProbe.actionFailed(const ServerChanged(), items: items);
+      await onServerGone();
+      return;
+    }
+    api = await buildBackgroundApiClient(
+      prefs,
+      visit: server == null ? null : (serverId: server, owner: visit),
+    );
     if (api == null) {
       NotifProbe.noClient();
       return;
@@ -270,6 +329,8 @@ Future<void> _runAction(
   } on Object catch (error) {
     NotifProbe.actionFailed(error, items: failedItems);
   } finally {
+    api?.selector?.dispose();
+    presentAlso(visit, const {});
     // Best effort: the plugin's entry point cannot await this handler (its
     // signature returns void), so the engine may go away first. It costs at
     // most the last line — every one before it was flushed as it was written.
@@ -288,21 +349,18 @@ Future<void> _cancel(int? id) async {
   }
 }
 
-/// Whether the saved profile is the server a payload's [tag] names.
-Future<bool> _asksThisServer(String tag) async {
+/// Whether the app now shows the server a payload's [tag] names: another saved one is
+/// selected first, where there is an app to do that.
+Future<bool> _openServer(String tag) async {
   try {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.reload();
-    return _isServer(prefs, tag);
+    final settings = await SettingsRepository.opened();
+    if (settings.loadServer(tag) == null) return false;
+    // Asked even when it is the selected one: storage moves before the screens do.
+    final open = openServer;
+    return open == null ? settings.loadProfile()?.id == tag : await open(tag);
   } on Object {
     return false;
   }
-}
-
-/// [_asksThisServer] on preferences already re-read.
-bool _isServer(SharedPreferences prefs, String tag) {
-  final profile = SettingsRepository(prefs).loadProfile();
-  return profile != null && serverTag(profile.baseUrl) == tag;
 }
 
 /// The server answered and said no; asking again would get the same answer.
@@ -313,11 +371,14 @@ bool _isRefusal(AppApiException error) =>
 
 /// Takes the tapped notification away, and with it the memory entry that
 /// would let a photo landing later bring an answered alert back.
-Future<void> _dismiss(int? id, int archiveId) async {
+Future<void> _dismiss(int? id, int archiveId, String serverId) async {
   try {
     await cancelOutcomeAlert(
       archiveId,
-      memory: FinishAlertMemory(await SharedPreferences.getInstance()),
+      memory: FinishAlertMemory(
+        await SharedPreferences.getInstance(),
+        serverId: serverId,
+      ),
     );
     if (id != null) await FlutterLocalNotificationsPlugin().cancel(id: id);
   } on Object {
@@ -331,8 +392,8 @@ class VerdictNotStored implements Exception {
   const VerdictNotStored();
 }
 
-/// A notification button tapped after the app was switched to another server
-/// than the one whose printer or print it names.
+/// A notification button tapped after the server whose printer or print it names was
+/// removed from the app.
 class ServerChanged implements Exception {
   const ServerChanged();
 }
@@ -347,11 +408,12 @@ Future<void> handleHmsAction(NotificationResponse response) async {
   final fault = parseHmsPayload(response.payload);
   if (fault == null) return;
   if (action == hmsStopAction) {
-    // Checked here too: the shell confirms and sends the stop to whichever
-    // server the app is on now.
-    if (!await _asksThisServer(fault.server)) {
+    // The shell confirms and sends the stop to whichever server the app is on.
+    if (!await _openServer(fault.server)) {
       NotifProbe.actionFailed(const ServerChanged(), items: 1);
-      await _cancel(response.id);
+      // The fault still stands on a server that is saved.
+      final settings = await SettingsRepository.opened();
+      if (settings.loadServer(fault.server) == null) await _cancel(response.id);
       return;
     }
     hmsStopRequests.post(
@@ -371,12 +433,9 @@ Future<void> handleHmsAction(NotificationResponse response) async {
     actionId,
     items: 1,
     failedItems: 1,
+    server: fault.server,
+    onServerGone: () => _cancel(response.id),
     run: (prefs, api) async {
-      if (!_isServer(prefs, fault.server)) {
-        NotifProbe.actionFailed(const ServerChanged(), items: 1);
-        await _cancel(response.id);
-        return;
-      }
       await PrinterCommandsRepository(api.dio).executeHmsAction(
         fault.printerId,
         printError: fault.fullCode,
@@ -399,14 +458,12 @@ Future<void> handleMaintenanceAction(NotificationResponse response) async {
   await _runAction(
     maintenancePerformActionId,
     items: itemIds.length,
+    server: server,
+    onServerGone: () => _cancel(response.id),
     run: (prefs, api) async {
-      if (server != null && !_isServer(prefs, server)) {
-        NotifProbe.actionFailed(const ServerChanged(), items: itemIds.length);
-        await _cancel(response.id);
-        return;
-      }
       // The server these resets go to; the profile can change while they run.
-      final serverUrl = SettingsRepository(prefs).loadProfile()?.baseUrl ?? '';
+      final serverId =
+          server ?? SettingsRepository(prefs).loadProfile()?.id ?? '';
       final repo = MaintenanceRepository(api.dio);
       var anyPerformed = false;
       for (final id in itemIds) {
@@ -425,15 +482,18 @@ Future<void> handleMaintenanceAction(NotificationResponse response) async {
       // alert, and the button already took the notification away
       // (`cancelNotification: true`), so a re-alert is the only way the user
       // learns the counter never reset.
-      final notified = settings.loadNotifiedMaintenanceDueIds()
-        ..removeAll(itemIds);
+      final notified = settings.loadNotifiedMaintenanceDueIds(
+        serverId: serverId,
+      )..removeAll(itemIds);
       await settings.saveNotifiedMaintenanceDueIds(
         notified,
-        serverUrl: serverUrl,
+        serverId: serverId,
       );
       // Signal to UI: server state changed outside the app.
       // Maintenance screen will fetch fresh data on return instead of polling.
-      if (anyPerformed) await settings.setMaintenanceDirty(true);
+      if (anyPerformed) {
+        await settings.setMaintenanceDirty(true, serverId: serverId);
+      }
       await _cancel(response.id);
     },
   );

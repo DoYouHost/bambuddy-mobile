@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:bambuddy_mobile/core/format/datetime_format.dart';
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/wear/screens/wear_home.dart';
 import 'package:bambuddy_mobile/wear/wear_app.dart';
 import 'package:bambuddy_mobile/wear/wear_fleet_cache.dart';
@@ -12,6 +13,7 @@ import 'package:bambuddy_mobile/wear/wear_transport.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers.dart';
@@ -260,14 +262,18 @@ void main() {
   group('WearApp', () {
     setUp(WearHome.forgetNotificationAsk);
 
-    Future<_FakeOngoing> pumpApp(WidgetTester tester, _Transport t) async {
+    Future<_FakeOngoing> pumpApp(
+      WidgetTester tester,
+      _Transport t, {
+      Override? profile,
+    }) async {
       final ongoing = _FakeOngoing();
       await pumpWear(
         tester,
         const WearApp(),
         wrapInApp: false,
         overrides: [
-          fakeServerProfileOverride(),
+          profile ?? fakeServerProfileOverride(),
           wearFleetCacheProvider.overrideWithValue(const _NoCache()),
           wearTransportProvider.overrideWithValue(
             HybridWearTransport.restOnly(t),
@@ -350,6 +356,29 @@ void main() {
       await tester.pump();
       expect(ongoing.shown.length, shownBefore + 1);
       await goTo(tester, back);
+    });
+
+    testWidgets('a sign-out on the phone takes it off and ends the '
+        'poll', (tester) async {
+      var polls = 0;
+      final server = SwitchableProfile(
+        ServerProfile(baseUrl: fakeServerBaseUrl, authMode: AuthMode.none),
+      );
+      final ongoing = await pumpApp(
+        tester,
+        _Transport(() => polls++)..eta = 60,
+        profile: serverProfileProvider.overrideWith(() => server),
+      );
+      await goTo(tester, away);
+      final stopsBefore = ongoing.stops;
+
+      server.set(null);
+      await tester.pump();
+      expect(ongoing.stops, stopsBefore + 1);
+      final pollsBefore = polls;
+      await tester.pump(WearFleetNotifier.backgroundInterval * 3);
+      await goTo(tester, back);
+      expect(polls, pollsBefore);
     });
 
     testWidgets('leaving with nothing running shows nothing', (tester) async {

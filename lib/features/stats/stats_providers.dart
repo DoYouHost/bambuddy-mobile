@@ -304,12 +304,9 @@ final _computedOfSlimProvider = Provider.autoDispose<StatsComputed?>((ref) {
 final failureAnalysisCacheProvider = Provider<FailureAnalysisCache>(
   (ref) => FailureAnalysisCache(
     ref.watch(sharedPreferencesProvider),
-    // As in [apiClientProvider]: another flavor at the same address is another
-    // server.
-    server: ref.watch(
-      serverProfileProvider.select(
-        (p) => p == null ? '' : '${p.effectiveFlavor.id} ${p.baseUrl}',
-      ),
+    serverId: ref.watch(serverProfileProvider.select((p) => p?.id ?? '')),
+    flavor: ref.watch(
+      serverProfileProvider.select((p) => p?.effectiveFlavor.id ?? ''),
     ),
   ),
 );

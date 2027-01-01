@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/kept_for_server.dart';
 import '../../core/ams/drying_presets.dart';
 import '../../core/models/scheduled_drying.dart';
 import '../../providers.dart';
@@ -9,11 +10,13 @@ import '../../providers.dart';
 ///
 /// A card filters it with [scheduledDryingsFor]; a `family` keyed by printer
 /// would put a request behind every card for a list that is almost always
-/// empty. Not `autoDispose` either — the dashboard rebuilds these cards on
+/// empty. Kept for the server — the dashboard rebuilds these cards on
 /// every status frame, and a provider dying in between would refetch each time.
-final scheduledDryingsProvider = FutureProvider<List<ScheduledDrying>>(
-  (ref) => ref.watch(scheduledDryingRepositoryProvider).list(),
-);
+final scheduledDryingsProvider =
+    FutureProvider.autoDispose<List<ScheduledDrying>>((ref) {
+      ref.keepForServer();
+      return ref.watch(scheduledDryingRepositoryProvider).list();
+    });
 
 /// Whether the drying sheet offers the "later" start modes at all. False on a
 /// server without the route; what the listing ([scheduledDryingsProvider])

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:app_util/app_util.dart';
 import 'dart:convert';
-import 'dart:io' show WebSocketException;
+import 'dart:io' show HttpClient, WebSocketException;
 
 import 'package:app_gateway/app_gateway.dart'
     show GatewayCredential, GatewayVerdict;
@@ -47,8 +47,9 @@ typedef WsConnector =
     WsConnection Function(Uri url, Map<String, String> headers);
 
 class _IoWsConnection implements WsConnection {
-  _IoWsConnection(this._channel);
+  _IoWsConnection(this._channel, this._client);
   final WebSocketChannel _channel;
+  final HttpClient _client;
 
   @override
   Future<void> get ready => _channel.ready;
@@ -57,7 +58,12 @@ class _IoWsConnection implements WsConnection {
   @override
   void send(String data) => _channel.sink.add(data);
   @override
-  Future<void> close() => _channel.sink.close();
+  Future<void> close() {
+    // Ends a handshake nobody answers, which closing the channel only waits for.
+    _client.close(force: true);
+    return _channel.sink.close();
+  }
+
   @override
   int? get closeCode => _channel.closeCode;
   @override
@@ -73,7 +79,8 @@ class _IoWsConnection implements WsConnection {
 /// back as the status it is, for [WsClient] to ask about.
 WsConnection _defaultConnect(Uri url, Map<String, String> headers) {
   final client = createServerHttpClient(
-    credential: presentedEdgeAccess(),
+    credential: presentedEdgeAccess(url),
+    url: url,
     pinned: true,
   );
   try {
@@ -88,7 +95,7 @@ WsConnection _defaultConnect(Uri url, Map<String, String> headers) {
         onError: (Object _) => client.close(),
       ),
     );
-    return _IoWsConnection(channel);
+    return _IoWsConnection(channel, client);
   } on Object {
     // A scheme the SDK refuses throws before any handshake exists.
     client.close(force: true);
@@ -131,9 +138,11 @@ class WsClient {
     void Function()? invalidateQueryToken,
     Future<GatewayVerdict> Function(GatewayCredential? presented)? whoAnswered,
     bool Function(Object error)? isAuthError,
+    this.onUnreachable,
     WsProbe? probe,
     this.heartbeatInterval = const Duration(seconds: 25),
     this.idleTimeout = const Duration(seconds: 60),
+    this.handshakeTimeout = const Duration(seconds: 15),
     this.stableThreshold = const Duration(seconds: 30),
   }) : // An initializing formal cannot be private, so the lint cannot be
        // satisfied while the fields stay private.
@@ -155,7 +164,7 @@ class WsClient {
        _probe = probe ?? WsProbe(),
        _backoff = backoff ?? JitterBackoff();
 
-  final Uri _url;
+  Uri _url;
   final Future<Map<String, String>> Function() _authHeaders;
   final WsConnector _connect;
   final JitterBackoff _backoff;
@@ -185,6 +194,10 @@ class WsClient {
 
   final bool Function(Object error) _isAuthError;
 
+  /// Told the address a handshake got no answer at, so that another can be tried.
+  /// The address alone: never the token.
+  final void Function(Uri url)? onUnreachable;
+
   /// Re-login runs at most once per failure series, reset on a successful
   /// connection — otherwise a fresh token that is also rejected (an account
   /// needing reconfiguration) becomes a login→401→login loop.
@@ -195,6 +208,11 @@ class WsClient {
   /// No frame of *any* kind for this long forces a reconnect, which is what
   /// catches a half-open TCP after a Wi-Fi roam.
   final Duration idleTimeout;
+
+  /// How long a peer may take to accept the socket. The watchdog starts only once
+  /// it has, so a peer that takes the connection and says nothing would hold the
+  /// attempt for good.
+  final Duration handshakeTimeout;
 
   /// How long a connection must survive before the backoff resets; without it
   /// a flapping socket would keep the delay at its minimum forever.
@@ -309,6 +327,20 @@ class WsClient {
     start();
   }
 
+  /// The same server at another address. Connects there at once, whatever it was
+  /// waiting for; a suspended client only remembers it.
+  void moveTo(Uri url) {
+    if (_disposed || url == _url) return;
+    _url = url;
+    if (!_running) return;
+    _retry?.cancel();
+    _backoff.reset();
+    _authRefreshed = false;
+    _probe.disconnected(reason: WsDisconnectReason.moved);
+    _teardownConnection();
+    unawaited(_openConnection());
+  }
+
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
@@ -350,7 +382,7 @@ class WsClient {
         // caught here is a transient mint failure. Retrying beats falling back
         // to header-only: on a server that *requires* the token, a header-only
         // handshake is a certain 401 that burns the one-shot re-login.
-        if (generation != _generation) return;
+        if (generation != _generation || !_running || _disposed) return;
         _probe.connectError(wsInnerError(e), phase: 'token');
         await _handleConnectError(e, generation);
         return;
@@ -365,18 +397,25 @@ class WsClient {
     }
 
     final WsConnection conn;
-    final presented = presentedEdgeAccess();
+    final presented = presentedEdgeAccess(url);
     _probe.connecting(queryToken: withToken);
     try {
-      conn = _connect(url, headers);
-      await conn.ready;
+      // Held from here on, so that going to the background closes it too.
+      conn = _conn = _connect(url, headers);
+      await conn.ready.timeout(handshakeTimeout);
     } catch (e) {
-      if (generation != _generation) return;
+      if (generation != _generation || !_running || _disposed) return;
+      _teardownConnection();
       _probe.connectError(
         wsInnerError(e),
         phase: 'handshake',
         status: wsHandshakeStatus(e),
       );
+      if (wsHandshakeStatus(e) == null) {
+        onUnreachable?.call(_url);
+        // It may have moved this client by now, which has its own attempt.
+        if (generation != _generation) return;
+      }
       await _handleConnectError(e, generation, presented);
       return;
     }
@@ -387,7 +426,6 @@ class WsClient {
       return;
     }
 
-    _conn = conn;
     _authRefreshed = false;
     _probe.opened();
     _setState(WsConnectionState.connected);

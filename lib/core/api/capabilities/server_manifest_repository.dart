@@ -5,12 +5,13 @@ import 'dart:isolate';
 import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
 
+import '../../settings/server_profile.dart' show serverIdFromStored;
 import '../endpoints.dart';
 import 'server_flavor.dart';
 import 'server_identity.dart';
 import 'server_manifest.dart';
 
-/// Where the one cached manifest lives. A seam rather than `SharedPreferences`,
+/// Where the cached manifest of one server lives. A seam rather than `SharedPreferences`,
 /// so the layer that decides what a manifest is does not import the app's
 /// settings.
 abstract interface class ManifestStore {
@@ -23,8 +24,8 @@ abstract interface class ManifestStore {
 /// a server the rest of the app reaches), reduces it in an isolate to a
 /// `ServerManifest` and keeps the answers.
 ///
-/// The cache holds one manifest, keyed by `(server address, flavor, build id,
-/// spec-set hash)`: another address, a replaced server behind the same one, a new
+/// The cache holds one manifest, keyed by `(server id, flavor, build id,
+/// spec-set hash)`: another server, a replaced one behind the same address, a new
 /// build, or a build of the app that asks something new all read the document
 /// again. A key that matches is believed for [maxAge] and, when the document
 /// cannot be fetched, for as long as it takes to come back — but never across a
@@ -59,23 +60,23 @@ class ServerManifestRepository {
   /// its answers must not land in the cache of the next one (or of none).
   void dispose() => _disposed = true;
 
-  /// The manifest of the server at [baseUrl], or `null` when none can be had (the
+  /// The manifest of the server [serverId], or `null` when none can be had (the
   /// document is disabled, unreachable or not a document): that is *unknown*, and
   /// each gate resolves it with its own `whenUnknown`.
   ///
   /// [identity] is `null` when the version route could not be read. Without it no
   /// key can be built and no document is fetched: only what an earlier session
-  /// stored for this address and flavor is offered, which is what an offline
+  /// stored for this server and flavor is offered, which is what an offline
   /// start has.
   Future<ServerManifest?> load({
-    required String baseUrl,
+    required String serverId,
     required ServerFlavor flavor,
     ServerIdentity? identity,
   }) {
-    final key = '$baseUrl|${flavor.id}|${identity?.buildId}';
+    final key = '$serverId|${flavor.id}|${identity?.buildId}';
     return _inFlight[key] ??=
         _load(
-          baseUrl: baseUrl,
+          serverId: serverId,
           flavor: flavor,
           identity: identity,
         ).whenComplete(() {
@@ -86,7 +87,7 @@ class ServerManifestRepository {
   }
 
   Future<ServerManifest?> _load({
-    required String baseUrl,
+    required String serverId,
     required ServerFlavor flavor,
     ServerIdentity? identity,
   }) async {
@@ -94,7 +95,7 @@ class ServerManifestRepository {
     final spec = specSetHash();
     final sameServer =
         cached != null &&
-        cached.baseUrl == baseUrl &&
+        cached.serverId == serverId &&
         cached.flavor == flavor.id &&
         cached.spec == spec;
 
@@ -114,7 +115,7 @@ class ServerManifestRepository {
       await _store.write(
         jsonEncode(
           _Cached(
-            baseUrl: baseUrl,
+            serverId: serverId,
             flavor: flavor.id,
             build: identity.buildId,
             spec: spec,
@@ -149,7 +150,7 @@ class ServerManifestRepository {
 
 final class _Cached {
   const _Cached({
-    required this.baseUrl,
+    required this.serverId,
     required this.flavor,
     required this.build,
     required this.spec,
@@ -157,7 +158,7 @@ final class _Cached {
     required this.manifest,
   });
 
-  final String baseUrl;
+  final String serverId;
   final String flavor;
   final String build;
   final String spec;
@@ -166,7 +167,7 @@ final class _Cached {
 
   Map<String, Object?> toJson() => {
     'v': 1,
-    'baseUrl': baseUrl,
+    'server': serverId,
     'flavor': flavor,
     'build': build,
     'spec': spec,
@@ -179,18 +180,20 @@ final class _Cached {
     try {
       final json = jsonDecode(raw);
       if (json is! Map || json['v'] != 1) return null;
+      // `baseUrl` before servers had ids.
+      final server = serverIdFromStored(json['server'] ?? json['baseUrl']);
       final manifest = ServerManifest.fromJson(json['manifest']);
       final at = DateTime.tryParse('${json['fetchedAt']}');
       if (manifest == null ||
           at == null ||
-          json['baseUrl'] is! String ||
+          server == null ||
           json['flavor'] is! String ||
           json['build'] is! String ||
           json['spec'] is! String) {
         return null;
       }
       return _Cached(
-        baseUrl: json['baseUrl'] as String,
+        serverId: server,
         flavor: json['flavor'] as String,
         build: json['build'] as String,
         spec: json['spec'] as String,

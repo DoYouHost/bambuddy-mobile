@@ -142,13 +142,13 @@ void main() {
       baseUrl: 'https://printers.example.com',
       authMode: AuthMode.jwt,
     );
-    expect(await leaseForPage(profile), isNull);
+    expect(await leaseForPage(profile.baseUrl), isNull);
 
     useTls(null, null, _session);
-    final lease = await leaseForPage(profile);
+    final lease = await leaseForPage(profile.baseUrl);
     addTearDown(lease!.release);
     final source = viewerSource(
-      profile: profile,
+      serverUrl: profile.baseUrl,
       path: gcodeSourceUrl(archiveId: 7, libraryFileId: null),
       headers: const {'Authorization': 'Bearer jwt-value'},
       lease: lease,

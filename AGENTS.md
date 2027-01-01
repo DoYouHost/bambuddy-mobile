@@ -72,8 +72,8 @@ filed by the in-app reporter: the description is an anonymous quote.
 
 ## Decisions already made
 
-- **The app supports exactly one server.** "Change server" overwrites the single
-  `ServerProfile`. Do not report multi-server as missing and do not build it.
+- **Several servers are saved, one is selected** ([providers](docs/20-providers.md),
+  "Which server"). No screen merges two: do not build a common dashboard.
 - **Never write to the `bug-report-assets` branch** — it belongs to the report
   relay. Reading it is fine.
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +8,9 @@ import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_usage/app_usage.dart' show UsageRouteTracker;
 import 'package:app_report_ui/app_report_ui.dart';
 import 'package:app_usage_ui/app_usage_ui.dart' show usageReporterProvider;
+import 'core/app_context.dart' show openPath;
+import 'core/kept_for_server.dart';
+import 'core/theme/dash_theme.dart';
 import 'features/announcements/announcements_screen.dart';
 import 'features/news/news_screens.dart';
 import 'features/links/external_links_screen.dart';
@@ -56,11 +61,13 @@ import 'features/setup/setup_screen.dart';
 import 'features/shell/root_scaffold.dart';
 import 'features/pipelines/pipelines_screen.dart';
 import 'features/finance/finance_screen.dart';
+import 'features/servers/server_items.dart';
 import 'features/stats/statistics_screen.dart';
 import 'features/swatches/swatches_screen.dart';
 import 'features/tour/tips_screen.dart';
 import 'features/controller/controller_screen.dart';
 import 'features/wall/wall_screen.dart';
+import 'l10n/app_localizations.dart';
 import 'providers.dart';
 
 /// Main navigator key — allows pushing screens (e.g. spool scanner triggered
@@ -91,12 +98,39 @@ AppNavigatorKeys newNavigatorKeys({GlobalKey<NavigatorState>? root}) => (
   ],
 );
 
-final _appNavigatorKeys = newNavigatorKeys(root: rootNavigatorKey);
+/// Where the router of a newly selected server starts, see [_BetweenServers].
+const _switchingPath = '/switching';
+
+/// Whether the screens of the server just left are still being taken down.
+bool isSwitchingServer(GoRouter router) => openPath(router) == _switchingPath;
+
+/// The server the last router was built for, and that router's tabs.
+final _routedServerProvider = Provider((_) => _RoutedServer());
+
+class _RoutedServer {
+  bool any = false;
+  String? id;
+  List<GlobalKey<NavigatorState>> tabs = const [];
+}
 
 /// App router with bottom navigation bar shell (Material 3).
 /// /setup route stays outside shell — shown without NavigationBar.
 final routerProvider = Provider<GoRouter>((ref) {
-  final hasProfile = ref.watch(serverProfileProvider.select((p) => p != null));
+  final server = ref.watch(serverProfileProvider.select((p) => p?.id));
+  final hasProfile = server != null;
+  // An open screen or dialog names rows of the server it was opened on, so another
+  // server gets a router of its own.
+  final routed = ref.read(_routedServerProvider);
+  final switching = hasProfile && routed.any && routed.id != server;
+  final left = routed.tabs;
+  final moved = routed.id != null;
+  // The shell's own each time: the old one may still be going when the new one
+  // comes.
+  final keys = newNavigatorKeys(root: rootNavigatorKey);
+  routed
+    ..any |= hasProfile
+    ..id = server
+    ..tabs = keys.branches;
   // Diagnostic log: the probe follows the location, and a `ModalObserver` per
   // navigator catches what is pushed over a screen (a sheet opened inside a tab
   // goes on that tab's navigator). Both must exist before the router —
@@ -104,8 +138,14 @@ final routerProvider = Provider<GoRouter>((ref) {
   // runs. One observer instance per navigator: Flutter asserts that.
   final probe = NavigationProbe();
   final router = buildAppRouter(
-    keys: _appNavigatorKeys,
-    initialLocation: hasProfile ? '/' : '/setup',
+    keys: keys,
+    leaving: left,
+    moved: moved,
+    initialLocation: switching
+        ? _switchingPath
+        : hasProfile
+        ? '/'
+        : '/setup',
     hasProfile: hasProfile,
   );
   probe.watch(router);
@@ -128,6 +168,8 @@ GoRouter buildAppRouter({
   required AppNavigatorKeys keys,
   required String initialLocation,
   required bool hasProfile,
+  List<GlobalKey<NavigatorState>> leaving = const [],
+  bool moved = false,
 }) {
   return GoRouter(
     navigatorKey: keys.root,
@@ -144,6 +186,12 @@ GoRouter buildAppRouter({
       return null;
     },
     routes: [
+      GoRoute(
+        path: _switchingPath,
+        pageBuilder: (_, _) =>
+            NoTransitionPage(child: _BetweenServers(leaving, moved: moved)),
+      ),
+
       // Server setup screen — outside shell, no navigation bar.
       GoRoute(path: '/setup', builder: (_, _) => const SetupScreen()),
 
@@ -544,6 +592,54 @@ GoRouter buildAppRouter({
       ),
     ],
   );
+}
+
+/// On screen from one server to the next until the old one's screens are gone, and
+/// with them the lists they kept: Riverpod goes on showing those while the new
+/// server is asked, and a tap on a row would send its id there.
+class _BetweenServers extends ConsumerStatefulWidget {
+  const _BetweenServers(this.leaving, {required this.moved});
+
+  /// The tabs of the server left.
+  final List<GlobalKey<NavigatorState>> leaving;
+
+  /// From one server to another, which is told, and not from the setup.
+  final bool moved;
+
+  @override
+  ConsumerState<_BetweenServers> createState() => _BetweenServersState();
+}
+
+class _BetweenServersState extends ConsumerState<_BetweenServers> {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_goOn());
+  }
+
+  Future<void> _goOn() async {
+    // A dialog on its way out keeps the screen below it for its animation. Bounded,
+    // as a blank screen for good would be worse than an old row.
+    for (var frame = 0; frame < 120; frame++) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (widget.leaving.every((tab) => tab.currentContext == null)) break;
+    }
+    if (!mounted) return;
+    ref.read(keptForServerProvider).drop();
+    // Riverpod disposes of what nobody watches on a later turn.
+    await Future<void>.delayed(Duration.zero);
+    if (!mounted) return;
+    // An "undo" in one would act on the server left.
+    final messenger = ScaffoldMessenger.of(context)..clearSnackBars();
+    final now = ref.read(serverItemsProvider).firstOrNull;
+    if (widget.moved && now != null) {
+      messenger.snack(AppLocalizations.of(context).serverNowOn(now.name));
+    }
+    context.go('/');
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold();
 }
 
 /// The archive-id routes read `archive` with `int.parse`, so a missing or

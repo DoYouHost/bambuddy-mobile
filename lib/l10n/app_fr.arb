@@ -5669,5 +5669,17 @@
   "oidcNoAccountTitle": "Vous n’avez pas de compte bambuddy",
   "oidcNoAccountBody": "{provider} vous a connecté, mais un administrateur bambuddy doit ajouter votre compte.",
   "oidcFailed": "La connexion a échoué. Réessayez.",
-  "oidcNoExternalUrl": "bambuddy ne connaît pas sa propre adresse. Un administrateur doit définir l’URL externe dans les paramètres."
+  "oidcNoExternalUrl": "bambuddy ne connaît pas sa propre adresse. Un administrateur doit définir l’URL externe dans les paramètres.",
+  "serverPageTitle": "Serveur",
+  "serverPageSubtitle": "Adresses, certificats, déconnexion",
+  "addressOwnCertificate": "Certificat personnalisé",
+  "addressNothingSet": "Aucun",
+  "serverKeptNote": "Les imprimantes, les impressions et les fichiers restent sur le serveur.",
+  "homeWifiFeatures": "vos alertes d'impression, vos widgets d'écran d'accueil et votre montre",
+  "homeNetworkNotOnWifi": "Le téléphone n'est pas connecté au Wi-Fi.",
+  "homeNetworkUnreadable": "Le nom du Wi-Fi n'a pas pu être lu. Saisissez-le.",
+  "serverNowOn": "Serveur sélectionné : {name}",
+  "serverAlreadyAdded": "Ce serveur est déjà ajouté",
+  "serverOpenSaved": "Ouvrir",
+  "serverAlertsDesc": "Alertes de ce serveur"
 }

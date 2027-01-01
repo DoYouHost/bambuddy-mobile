@@ -71,6 +71,13 @@ through. When several tiles of one kind exist (nozzle / nozzle 2 / bed, three
 fans), the **server's own key** goes into the id: `printer.temperature_nozzle_2`,
 `printer.fan_aux` — the same vocabulary as the WS frame.
 
+The server page and its sheets log under `server` (`server.address_local`,
+`server.network_remove`), the same steps during setup under `setup`. The switcher logs under `drawer`
+(`drawer.switcher`, `drawer.server_select`), the list under `app_settings`
+(`app_settings.server_open`): one id for every server, as a name or an id of one would
+say whose it is. No id, and no
+record, carries an address or a Wi-Fi name.
+
 Target state: `dart run app_guards:log_coverage` (or
 `/log-coverage`) reports **zero** unnamed controls. More than before your change
 is a regression.
@@ -165,11 +172,17 @@ scope there are the two we may not keep.
   `type_off` for an event cleared in the alarm settings; `outside_window`; or
   `ended_early` for a drying cycle stopped with time left.
   Nothing while the alarm is off, which is every install that never asked for it.
+- **Which server.** `posted`, `withdrawn` and `alarm_stop` carry the id Android has:
+  `nid ~/ 100000000` is the server's alert slot and the rest the band and row
+  (`alertIdIn`). `finish_photo` has it without the slot. `ws` records have the slot as
+  `srv` while the service watches several. Slot numbers say nothing about a server; its
+  id, a digest of an address, stays out. The other `notif` records have `printer_id`
+  alone, which two servers may share.
 - **`alarm_stop`** and **`alarm_recover`** come from `PrintAlarm.kt`, which reports
   over the alarm channel to the newest engine serving it: the service's engine is
   torn down when the app comes back while the alarm still rings. `alarm_stop` carries
   the notification id (`nid`), `why` (`screen`, `notification`, `timeout`,
-  `expired`), `rang_s` and `sound`, so "it rang for two seconds" reads as a tap or a
+  `expired`, `removed` with its server), `rang_s` and `sound`, so "it rang for two seconds" reads as a tap or a
   dead sound. `alarm_recover` (warn) is a player that died mid-ring and the sound the
   alarm moved to. A stop with no engine alive is not recorded.
 - **`primed`** is the baseline a fresh monitor latched from a printer's first
@@ -230,12 +243,15 @@ The verbs say who acted:
 
 | event | written by | means |
 |---|---|---|
-| `ui_start` | UI | the app went to the background and asked for the service |
+| `ui_start` | UI | the app went to the background and asked for the service; with `front` it came to the front and asked for one over the servers that are not selected |
 | `ui_start_refused` | UI | it asked and Android said no, so nothing runs; `why` is the exception's name |
 | `ui_stop` | UI | a running service was stopped because the app resumed |
 | `ui_stop_survivor` | UI | a service that outlived the app it was started from was found running and stopped |
 | `ui_stop_disabled` | UI | a running service was stopped because the user switched background monitoring off |
 | `start` | service | the service's own start-up ran |
+| `ui_stop_refused` | UI | the last server went and the platform would not stop the service |
+| `all_muted` | service | every saved server's alerts are switched off, so it stopped itself |
+| `addresses_unread` | service | a change of a server could not be read; it goes on as it was |
 | `no_profile`, `start_failed`, `frame_dropped`, `attach`, `notification_dismissed`, `destroy` | service | see `print_monitor_task_handler.dart` |
 
 `started` on `ui_start` is **not** a success flag. It mirrors

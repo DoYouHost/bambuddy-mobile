@@ -3,6 +3,7 @@ import 'package:app_util/app_util.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart' show StateProvider;
 
+import '../../core/kept_for_server.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/format/filament_colour.dart';
 import '../../core/models/archive.dart';
@@ -297,8 +298,8 @@ final archiveMergeDismissedAtProvider =
 class ArchiveMergeDismissedAtNotifier extends Notifier<int?> {
   @override
   int? build() {
-    // Read again on another server: saving its profile drops the count.
-    ref.watch(serverProfileProvider.select((p) => p?.baseUrl));
+    // Read again on another server, which has a count of its own.
+    ref.watch(serverProfileProvider.select((p) => p?.id));
     return ref.watch(settingsRepositoryProvider).loadMergeDismissedAt();
   }
 
@@ -475,9 +476,12 @@ class ArchiveNotifier extends AsyncNotifier<List<Archive>>
 /// why — `GET /archives/no-3mf-warning`, read once per app run.
 ///
 /// Skipped entirely once dismissed: the answer would change nothing, and the
-/// route walks 30 days of archives to produce it. Not `autoDispose`, so leaving
+/// route walks 30 days of archives to produce it. Kept for the server, so leaving
 /// the archive screen and coming back does not ask again.
-final no3mfWarningProvider = FutureProvider<No3mfWarning>((ref) async {
+final no3mfWarningProvider = FutureProvider.autoDispose<No3mfWarning>((
+  ref,
+) async {
+  ref.keepForServer();
   if (ref.watch(no3mfDismissedProvider)) return No3mfWarning.none;
   return ref.watch(archiveRepositoryProvider).no3mfWarning();
 });
@@ -490,9 +494,14 @@ final no3mfDismissedProvider = NotifierProvider<No3mfDismissedNotifier, bool>(
 
 class No3mfDismissedNotifier extends Notifier<bool> {
   @override
-  bool build() => ref.watch(settingsRepositoryProvider).loadNo3mfDismissed();
+  bool build() {
+    // Read again on another server, whose archive it says nothing about.
+    ref.watch(serverProfileProvider.select((p) => p?.id));
+    return ref.watch(settingsRepositoryProvider).loadNo3mfDismissed();
+  }
 
   Future<void> dismiss() async {
+    final ref = this.ref;
     await ref.read(settingsRepositoryProvider).saveNo3mfDismissed();
     if (!ref.mounted) return;
     state = true;

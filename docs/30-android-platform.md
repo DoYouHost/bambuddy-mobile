@@ -247,8 +247,11 @@ to the client certificate instead (below), so a key never reaches the CA slot. T
 not a secret.
 
 **Where it applies.** `HttpOverrides.global` is per isolate, so each isolate that
-talks to the server calls `useTls(ca, cert)` (`lib/core/api/tls_overrides.dart`) before
-its first request:
+talks to the server calls `openServerAccess`, and through it `useServerIdentity`
+(`lib/core/api/tls_overrides.dart`), before its first request. That fills a
+`TransportTable` (app-shared, `app_server`), which every `HttpClient` of the isolate asks
+at each request: the local address has an entry of its own, and everything else is
+reached with the default address's identity, the fallback.
 
 - **UI isolate:** `main()`.
 - **Foreground service, notification-button and watch-relay isolates:**
@@ -263,19 +266,17 @@ its first request:
 
 **Traps.**
 
-- **A client keeps the trust it was created with.** Changing the CA through
-  `tlsIdentityProvider` invalidates `bareDioProvider`, so a retry after importing
-  gets a fresh client. Dio does not watch it: that would make every Dio depend on
-  preferences. The
-  `Image.network` client is one per isolate, so a CA changed while the app runs
-  reaches images only after a restart.
+- **A change starts the API clients afresh.** A new CA would reach them through the
+  table, but what they learnt while refused (latches, the socket's back-off) would stay,
+  so it invalidates `bareDioProvider`. Dio does not watch it: that would make every Dio
+  depend on preferences. The one client of `Image.network` follows through the table.
 - **Dio's error type.** Dio reports an untrusted certificate as a connection
   error. `mapDioException` turns a `HandshakeException` carrying
   `CERTIFICATE_VERIFY_FAILED` into a `NetworkException` with
   `AppErrorCode.badCertificate`. Other handshake failures,
   such as plain http on an https port, stay connection errors.
-- **The CA is trusted for every host the app contacts,** as `base-config` would
-  be, not only the server. A custom anchor also skips Certificate Transparency.
+- **The default address's CA is trusted for every host the app contacts** but the local
+  address, as `base-config` would be. The local address's is trusted there alone. A custom anchor also skips Certificate Transparency.
 - **Never add a `badCertificateCallback` that returns true.**
 
 `test/core/api/custom_ca_test.dart` proves the trust against a real TLS server on
@@ -335,7 +336,8 @@ KeyChain does not help, for the reason a user CA does not: every request goes th
 and cannot be exported. Using it would mean a native HTTP stack under Dio, the socket,
 the camera stream and `Image.network`. So the user imports a file instead: a `.p12` or
 `.pfx`, or a PEM holding the certificate and its key
-(`lib/features/setup/certificate_rows.dart`, on the setup screen and in app settings).
+(`lib/features/setup/certificate_rows.dart`, on the setup screen and in the sheet of each
+address on the server's page, where a change is kept with the address).
 `ClientCert.parse` loads it into a throwaway `SecurityContext`. A wrong password is told
 apart by BoringSSL's `INCORRECT_PASSWORD` in a `.p12`. An encrypted PEM key fails as
 "no key found" whatever the password, so there the `ENCRYPTED PRIVATE KEY` or
@@ -354,17 +356,19 @@ kind has one slot, so the button stays and a new import replaces the old one.
 
 **Storage.** The file and its password are a secret, so they go to
 `flutter_secure_storage` under a namespace of their own (`client_cert`). That namespace
-keeps them out of the `deleteAll` a sign-out runs: the certificate belongs to the proxy,
-not to the account, as the CA does. The flag `has_client_cert` in preferences lets
+keeps them apart from the sign-in secrets, which another sign-in to the same server
+replaces. Signing out removes them all. Each address has its own
+([names](20-providers.md#which-server-serverprofileid)). The flag `has_client_cert` in preferences lets
 `loadClientCert` skip secure storage when there is no certificate. Opening the namespace
 creates its Keystore key, and every install would otherwise pay for that before its
 first frame.
 
-**Where it applies.** It applies wherever the CA does, through the same call: `useTls`
+**Where it applies.** It applies wherever the CA does, through the same call, which
 takes both and builds the one `SecurityContext` that carries them. The traps above hold
-as written: a client keeps the identity it was made with, and a change invalidates
-`bareDioProvider`. The certificate is shown to any host that asks for one, not only the
-server.
+as written. With one address the certificate is shown to any host that asks for one, not
+only the server. With two, the local address has its own and every other host still
+gets the default address's; neither follows a redirect from its address to another
+origin.
 
 **The watch** gets the certificate with the rest of its config, beside the password it
 already receives (`certName`, `certData`, `certPassword`). It re-parses the certificate
@@ -381,9 +385,9 @@ TLS 1.2 without a certificate gives only `HANDSHAKE_FAILURE`, which a cipher mis
 gives as well, so it stays a connection error. A proxy that answers 403 by its own rule
 cannot be told apart from bambuddy's 403.
 
-**One state for both** (`tlsIdentityProvider`, a `TlsIdentity` record), because one
+**One state for both** (`tlsSlotsProvider`, a `TlsIdentity` record per address; `tlsIdentityProvider` and `addressTlsProvider` are views of it), because one
 context carries both. `setCa`, `setCert` and `setBoth` each make one change: one
-`useTls`, one invalidate, one push to the watch. "Remove all" and a watch adopting both
+`useServerIdentity`, one invalidate, one push to the watch. "Remove all" and a watch adopting both
 are a single change, not two rebuilds of every client. `customCaProvider` and
 `clientCertProvider` are read-only views of it.
 
@@ -404,7 +408,7 @@ with the subject it received.
 ## ExoPlayer and a WebView behind a private CA or mutual TLS (#62, #65)
 
 The timelapse player (`video_player`, ExoPlayer) and the G-code viewer (a WebView whose page
-`fetch`es the file) run on Android's own network stack, not on `dart:io`. `useTls` only sets
+`fetch`es the file) run on Android's own network stack, not on `dart:io`. `useServerIdentity` only sets
 `HttpOverrides`, so neither knew the CA or the client certificate the user imported: ExoPlayer
 trusts the system roots and a WebView the same, and neither presents a client certificate
 (`webview_flutter` does not implement `onReceivedClientCertRequest`, and answering
@@ -413,7 +417,7 @@ CA or mTLS both screens failed. `NativeTlsTest` shows it on a device: an `HttpUR
 (what ExoPlayer opens) and a WebView both refuse a server no system root vouches for.
 
 **The bridge.** For an https server, while this isolate holds a CA or a client certificate
-(`needsLoopbackBridge`, `presentsTlsIdentity()`), the video and the G-code are fetched by the
+for that address (`needsLoopbackBridge`, `presentsTlsIdentity(url)`), the video and the G-code are fetched by the
 app and the native stack is pointed at the app (`lib/core/api/loopback_proxy.dart`):
 
 - **Timelapse:** `timelapsePlayer` returns a player on `http://127.0.0.1:<port>/<token>`;
@@ -483,13 +487,13 @@ would be a lie to those providers.
 
 **Where it is offered.** The setup screen probes the server; only when the probe raises
 `EdgeAccessException` (somebody other than the server answered) does it show the way in
-(`_gatewaySection`). Once a credential is saved it has a row in app settings
-(`edge_access_tile.dart`); a person whose server has no gateway never sees either.
+(`_gatewaySection`). On the server's page every address has a "Login gateway" row in
+its sheet (`showGatewaySheet`), saved with the address.
 
 **One wrapper, in `dart:io`.** The credential is stamped onto every request by an
 `HttpClient` wrapper installed through `HttpOverrides` (`GatewayHttpClient` and
 `GatewayRequest` in app-shared's `app_gateway`, with the credential, the probe and the
-cookie rules; storage, screens and the native channel stay here), which `useTls(ca, cert, edge)` sets per isolate like the CA. REST,
+cookie rules; storage, screens and the native channel stay here), which `useServerIdentity` sets per isolate like the CA. REST,
 the WebSocket, the MJPEG stream, `Image.network` and the background isolates all pass
 through it. The WebSocket makes a fresh `HttpClient` per connection (`ws_client.dart`):
 `WebSocket.connect`'s own static client is created once and would keep the credential it
@@ -505,7 +509,7 @@ started with.
   hand the secret to the team domain or the identity provider. `GatewayProbe` then reads
   that unfollowed 302 as the sign-in page it is.
 - **The same rule covers bambuddy's own `X-API-Key`**, with or without Access: the SDK
-  strips `Authorization` cross-origin but not that header. So `useTls` installs the wrapper
+  strips `Authorization` cross-origin but not that header. So `useServerIdentity` installs the wrapper
   even with nothing to present, and an isolate that skips it sends the key wherever a
   redirect points. One exception to the origin check: http to https on the same host is
   followed, or a profile saved with an http address would stop working behind a proxy that
@@ -517,8 +521,7 @@ started with.
   header along on a redirect, and a page's `fetch` may not set a `Cookie`. So a video or a
   preview that needs the gateway's credential comes through `LoopbackProxy`, as it does for
   a private CA, and so does a timelapse of an API-key session: that key is a header too.
-  Neither stack is ever handed a credential. `Image.network` has one client per isolate: a
-  credential changed while the app runs reaches images after a restart.
+  Neither stack is ever handed a credential.
 - **The cookies are HttpOnly.** `document.cookie` cannot see them; Android's `CookieManager`
   can, so the `edge_cookie` channel (`EdgeCookies.kt`, `edge_cookie.dart`) reads them.
 - **A cookie being there proves nothing**: a gateway sets some before the sign-in too, and the
@@ -527,7 +530,8 @@ started with.
   `CF_Authorization` the one that ends last is kept: the store lists an older one first. Its
   expiry is read from the token (`jwtExpiry`), never taken on faith.
 - **The window's cookies are kept**, so signing in again needs no typing while the provider
-  remembers the person. They are cleared on sign-out (`ServerProfileNotifier.clear`), when the
+  remembers the person. They are cleared when a server is removed, unless they
+  are of a host another saved server is on (`dropSignInCookies`), when the
   session is removed or replaced by fixed credentials, and before the window opens for another
   host than it was last opened for (`openSignInWindow`; the host is kept on disk, as the cookies
   are). They are excluded from Android's backup and device transfer
@@ -579,10 +583,9 @@ re-login, whose own 401 **wipes the saved password**. So `GatewayCheck` (app-sha
   the lease (`LoopbackLease.refused`) for the screen to show.
 
 **Storage.** The secrets go to `flutter_secure_storage` under a namespace of their own
-(`edge_access`), like the client certificate: outside the `deleteAll` a sign-out runs,
-because fixed credentials belong to the proxy and not to the account. A browser session does
-not outlive a sign-out (`ServerProfileNotifier.clear` removes it): on a server without a login of
-its own it is the only sign-in there is. The flag
+(`edge_access`), like the client certificate, one per address. None outlives a sign-out
+(`ServerProfileNotifier.remove`): on a server without a login of its own a
+browser session is the only sign-in there is. The flag
 `has_edge_access` in preferences lets `loadEdgeAccess` skip secure storage when there is
 none. It is part of `TlsIdentity`, so `setEdge`, `setAll` and the others share the queued,
 undoable `_change`: writes before deletes, a secret before its flag, undo in reverse.

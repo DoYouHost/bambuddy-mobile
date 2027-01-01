@@ -153,7 +153,7 @@ class _LiveviewControlState extends ConsumerState<LiveviewControl> {
     final l10n = AppLocalizations.of(context);
     // The same id on another server is another printer.
     ref.listen(
-      serverProfileProvider.select((p) => p?.baseUrl),
+      serverProfileProvider.select((p) => p?.id),
       (_, _) => _changes = LiveviewChangeDetector(),
     );
     ref.listen(liveviewSwitchProvider.select((m) => m[_id]?.last), (_, last) {

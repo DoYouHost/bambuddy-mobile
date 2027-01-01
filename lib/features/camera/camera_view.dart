@@ -54,7 +54,7 @@ class _CameraViewState extends ConsumerState<CameraView> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final profile = ref.watch(serverProfileProvider);
-    final baseUrl = profile?.baseUrl;
+    final baseUrl = ref.watch(serverUrlProvider);
     final refusal = cameraRefusal(
       l10n,
       ref.watch(cameraAccessProvider(widget.printerId)),

@@ -136,7 +136,7 @@ class _WallCameraState extends ConsumerState<WallCamera> {
         empty: const SizedBox.expand(),
       );
     }
-    final baseUrl = profile?.baseUrl;
+    final baseUrl = ref.watch(serverUrlProvider);
     // Before the token's service, which cannot be built without a server.
     if (baseUrl == null) return const SizedBox.expand();
     final tokenState = ref.watch(cameraTokenProvider);

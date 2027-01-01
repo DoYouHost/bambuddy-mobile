@@ -93,8 +93,8 @@ final wallHiddenPrintersProvider =
 class WallHiddenPrintersNotifier extends Notifier<Set<int>> {
   @override
   Set<int> build() {
-    // Read again on another server: saving its profile drops the list.
-    ref.watch(serverProfileProvider.select((p) => p?.baseUrl));
+    // Read again on another server, which has a list of its own.
+    ref.watch(serverProfileProvider.select((p) => p?.id));
     return ref.watch(settingsRepositoryProvider).loadWallHiddenPrinters();
   }
 

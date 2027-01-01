@@ -14,6 +14,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../helpers.dart';
 
+/// The id of `http://a`, which the fleet of an older build still spells out.
+const _server = '731f311e';
+
 void main() {
   const channel = MethodChannel('home_widget');
   late List<MethodCall> calls;
@@ -146,13 +149,13 @@ void main() {
     );
     await tester.tap(byLogId('widget_settings.save'));
     await tester.pumpAndSettle();
-    expect(saved(), {'printer': 3, 'server': 'http://a', 'theme': 'dark'});
+    expect(saved(), {'printer': 3, 'server': _server, 'theme': 'dark'});
   });
 
   testWidgets('back to the one printing drops the pick', (tester) async {
     await pump(
       tester,
-      initial: const WidgetConfig(printerId: 3, server: 'http://a'),
+      initial: const WidgetConfig(printerId: 3, server: _server),
     );
     expect(inPreview('P1S'), findsOneWidget);
     await pick(tester, 'widget_settings.printer', pl.widgetSettingsAuto);
@@ -163,7 +166,7 @@ void main() {
   });
 
   for (final (what, config) in [
-    ('removed', const WidgetConfig(printerId: 9, server: 'http://a')),
+    ('removed', const WidgetConfig(printerId: 9, server: _server)),
     ('of another server', const WidgetConfig(printerId: 3, server: 'http://b')),
   ]) {
     testWidgets('a printer $what falls back to the one printing', (
@@ -198,13 +201,13 @@ void main() {
     await pump(
       tester,
       noData: true,
-      initial: const WidgetConfig(printerId: 3, server: 'http://a'),
+      initial: const WidgetConfig(printerId: 3, server: _server),
     );
     expect(byLogId('widget_settings.printer'), findsNothing);
     await pick(tester, 'widget_settings.theme_mode', pl.appearanceModeDark);
     await tester.tap(byLogId('widget_settings.save'));
     await tester.pumpAndSettle();
-    expect(saved(), {'printer': 3, 'server': 'http://a', 'theme': 'dark'});
+    expect(saved(), {'printer': 3, 'server': _server, 'theme': 'dark'});
   });
 
   testWidgets('a save under way is not left by either Back', (tester) async {
@@ -262,7 +265,7 @@ void main() {
             tester,
             single: single,
             scale: scale,
-            initial: WidgetConfig(printerId: printer, server: 'http://a'),
+            initial: WidgetConfig(printerId: printer, server: _server),
           );
           expect(tester.takeException(), isNull);
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));

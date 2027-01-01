@@ -56,6 +56,37 @@ printers"). After a CPU suspend the watchdog (`idleTimeout`, 60 s) forces a
 reconnect and the snapshot replays the missed edge. What is lost is **latency**, not
 the **event**.
 
+## Several servers
+
+One service watches every saved server whose alerts are on. Each has a socket and timers
+of its own (`ServerWatch`), and what they cost the phone is the number of separate
+moments something has to run, not the number of servers:
+
+- **A server that is down** is tried again for as long as the service lives, at most
+  30 s apart. With the plain jittered backoff three of them pick their moments
+  independently. `SharedBackoff` puts all tries at the longest delay on the same 30 s
+  marks once two or more servers are watched. Counted over a simulated hour after the
+  first five minutes (`shared_backoff_test.dart`; seconds in which at least one try
+  starts):
+
+  | | one server | three, `SharedBackoff` | three, plain backoff |
+  |---|---|---|---|
+  | connection refused | 227 | 120 | 652 |
+  | no answer (15 s handshake limit) | 118 | 120 | 353 |
+
+  The marks have a random phase per process, so that phones do not meet at the server.
+  One server alone keeps the plain backoff. The price is that a server that comes back
+  after a long outage is found up to 30 s later, as it could be before.
+- **The polls** (maintenance, filament wait, low stock, pause lead, finish photo) have
+  fixed periods and start with the service, within the same moment, so those of several
+  servers run together. A server added later is off by its own start.
+- **A server that answers** costs its own ping every 25 s and the frames it sends.
+- These are Dart timers: none of them is an alarm, and none wakes a sleeping CPU (there
+  is no wakelock, above). They run while something else has the phone awake, which with
+  a healthy server next to a dead one is that server's traffic.
+
+Not measured on a phone.
+
 ## What was verified, and what was not
 
 Verified on an Android 15 (API 35) emulator with a demo print, app minimised: the service type

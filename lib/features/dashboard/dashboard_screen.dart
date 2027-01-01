@@ -12,6 +12,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/api/ws_client.dart';
 import '../../core/auth/auth_headers.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:app_server_ui/app_server_ui.dart'
+    show ServerSwitcherChip, ServerSwitcherList;
 import 'package:app_report_ui/app_report_ui.dart' show bugReportRoute;
 import 'package:app_usage_ui/app_usage_ui.dart' show askForUsageStats;
 import '../../core/format/duration_format.dart';
@@ -27,6 +29,9 @@ import '../../l10n/error_messages.dart';
 import '../links/external_links_providers.dart';
 import '../links/external_links_screen.dart' show ExternalLinkBadge;
 import '../pipelines/pipelines_providers.dart' show pipelinesSupportedProvider;
+import '../servers/add_server.dart';
+import '../servers/server_items.dart';
+import '../setup/providers.dart' show setupControllerProvider;
 import '../common/dash_async.dart';
 import '../../providers.dart';
 import '../../core/app_context.dart';
@@ -240,7 +245,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     if (profile == null) return false;
     return credentialMissing(
       profile.authMode,
-      ref.read(credentialsStoreProvider),
+      ref.read(credentialsStoreProvider).forServer(profile.id),
     );
   }
 
@@ -299,7 +304,20 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
         ),
       ),
     );
-    if (mounted) context.go('/setup');
+    if (mounted) await _toSignIn();
+  }
+
+  /// A further server being added is given up: the setup is one, and it would sign
+  /// in to this one as if it were the other.
+  Future<void> _toSignIn() async {
+    final router = GoRouter.of(context);
+    if (ref.read(addingServerProvider)) {
+      final container = ProviderScope.containerOf(context, listen: false);
+      await container.read(addingServerProvider.notifier).cancel();
+      container.invalidate(setupControllerProvider);
+      if (!mounted) return;
+    }
+    router.go('/setup');
   }
 
   Future<void> _maybeOnboardNotifications() async {
@@ -419,8 +437,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     // Read before the await: [ref] is the sheet's, gone once it is dismissed.
     final handover = ref.read(backgroundHandoverProvider);
     await ref.read(bgMonitoringEnabledProvider.notifier).set(enabled);
-    // Disabling takes effect at once if the service is running; enabling at
-    // the next background transition (no service is needed in the foreground).
+    // Enabling is the handover's to hear: in front only other servers need a service.
     if (!enabled) await handover.stopDisabledService();
     if (sheetCtx.mounted) closeOwnRoute(sheetCtx);
     messenger.snack(enabled ? l10n.bgMonitoringOn : l10n.bgMonitoringOff);
@@ -446,12 +463,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       if (expired && !_signInWarned) {
         _authExpiredHandled = true;
         ScaffoldMessenger.of(context).snack(l10n.sessionExpired);
-        context.go('/setup');
+        unawaited(_toSignIn());
       }
     });
 
     final state = ref.watch(dashboardProvider);
-    final profile = ref.watch(serverProfileProvider);
+    // With several servers the drawer says which one this is.
+    final several = ref.watch(serversProvider.select((s) => s.length > 1));
+    final demoLabel = ref.watch(
+      serverProfileProvider.select(
+        (p) => !several && (p?.isDemo ?? false) ? p!.label : null,
+      ),
+    );
     final statuses = ref.watch(printerStatusesProvider);
     ref.watch(dashboardViewPersistenceProvider);
     final filters = ref.watch(dashboardFiltersProvider);
@@ -473,7 +496,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       decoration: BoxDecoration(gradient: t.backgroundGradient),
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        drawer: _AppDrawer(profileLabel: profile?.label),
+        drawer: _AppDrawer(profileLabel: demoLabel),
         onDrawerChanged: (open) {
           if (open) {
             ref.read(tourBeaconProvider)?.signal('dashboard.drawer');
@@ -538,14 +561,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                 ],
               ).tagged('dashboard.menu').tourTarget('dashboard.menu'),
             ],
-            // Only friendly profile label (if set) — no URL.
-            bottom: profile?.label == null
+            bottom: demoLabel == null
                 ? null
                 : PreferredSize(
                     preferredSize: const Size.fromHeight(18),
                     child: Padding(
                       padding: const EdgeInsets.only(bottom: DashSpace.xs),
-                      child: Text(profile!.label!, style: t.monoMicro),
+                      child: Text(demoLabel, style: t.monoMicro),
                     ),
                   ),
           ),
@@ -888,9 +910,9 @@ class _GroupHeader extends StatelessWidget {
 const _groupDotSize = 8.0;
 
 /// Navigation drawer with "app-level" screens (secondary to bottom bar tabs):
-/// Statistics, Notifications, change server. Hamburger auto-appears in
+/// Statistics, settings, About. Hamburger auto-appears in
 /// Dashboard AppBar because Scaffold has `drawer` set.
-class _AppDrawer extends ConsumerWidget {
+class _AppDrawer extends ConsumerStatefulWidget {
   const _AppDrawer({this.profileLabel});
 
   final String? profileLabel;
@@ -902,14 +924,32 @@ class _AppDrawer extends ConsumerWidget {
   static const _logoFrom = 0.8;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_AppDrawer> createState() => _AppDrawerState();
+}
+
+class _AppDrawerState extends ConsumerState<_AppDrawer> {
+  /// The saved servers in place of the screens.
+  bool _switching = false;
+
+  /// The drawer goes first, and the router opens the other server's dashboard and
+  /// says which it is.
+  void _select(String id) {
+    final profiles = ref.read(serverProfileProvider.notifier);
+    Scaffold.of(context).closeDrawer();
+    unawaited(profiles.select(id));
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = DashTokens.of(context);
     final inTour = ref.watch(tourBeaconProvider) != null;
+    final servers = ref.watch(serverItemsProvider);
+    final several = !inTour && servers.length > 1;
     // The asset is 512x512, so without this it decodes at full size for a
     // 52 dp tile. Width alone, as in `MediaImage`.
-    final iconDecodeWidth = (_iconSize * MediaQuery.devicePixelRatioOf(context))
-        .round();
+    final iconDecodeWidth =
+        (_AppDrawer._iconSize * MediaQuery.devicePixelRatioOf(context)).round();
     return Drawer(
       backgroundColor: t.overlaySurface,
       child: Column(
@@ -963,64 +1003,81 @@ class _AppDrawer extends ConsumerWidget {
                         DashSpace.gutter,
                         DashSpace.xl,
                       ),
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _HeaderSettle(
-                            builder: (context, settled, child) =>
-                                Transform.scale(
-                                  scale:
-                                      _AppDrawer._logoFrom +
-                                      (1 - _AppDrawer._logoFrom) * settled,
-                                  child: child,
-                                ),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(
-                                  DashRadius.lg,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(
-                                      alpha: DashAlpha.wash,
+                          Row(
+                            children: [
+                              _HeaderSettle(
+                                builder: (context, settled, child) =>
+                                    Transform.scale(
+                                      scale:
+                                          _AppDrawer._logoFrom +
+                                          (1 - _AppDrawer._logoFrom) * settled,
+                                      child: child,
                                     ),
-                                    blurRadius: DashBlur.lg,
-                                    offset: const Offset(0, 4),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(
+                                      DashRadius.lg,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: DashAlpha.wash,
+                                        ),
+                                        blurRadius: DashBlur.lg,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                    border: Border.all(color: t.subCardBorder),
                                   ),
-                                ],
-                                border: Border.all(color: t.subCardBorder),
-                              ),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(
-                                  DashRadius.lg,
-                                ),
-                                child: Image.asset(
-                                  'assets/icon/app_logo.png',
-                                  width: _iconSize,
-                                  height: _iconSize,
-                                  cacheWidth: iconDecodeWidth,
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: DashSpace.lg),
-                          Expanded(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Bambuddy',
-                                  style: t.display.copyWith(
-                                    letterSpacing: DashTracking.label,
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(
+                                      DashRadius.lg,
+                                    ),
+                                    child: Image.asset(
+                                      'assets/icon/app_logo.png',
+                                      width: _AppDrawer._iconSize,
+                                      height: _AppDrawer._iconSize,
+                                      cacheWidth: iconDecodeWidth,
+                                      fit: BoxFit.cover,
+                                    ),
                                   ),
                                 ),
-                                const SizedBox(height: DashSpace.xs),
-                                _ProfileChip(label: profileLabel),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(width: DashSpace.lg),
+                              Expanded(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Bambuddy',
+                                      style: t.display.copyWith(
+                                        letterSpacing: DashTracking.label,
+                                      ),
+                                    ),
+                                    if (!several) ...[
+                                      const SizedBox(height: DashSpace.xs),
+                                      _ProfileChip(label: widget.profileLabel),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              const AnnouncementsHeaderButton(),
+                            ],
                           ),
-                          const AnnouncementsHeaderButton(),
+                          if (several) ...[
+                            const SizedBox(height: DashSpace.md),
+                            ServerSwitcherChip(
+                              area: 'drawer',
+                              name: servers.firstWhere((s) => s.selected).name,
+                              expanded: _switching,
+                              onPressed: () =>
+                                  setState(() => _switching = !_switching),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -1040,165 +1097,170 @@ class _AppDrawer extends ConsumerWidget {
               child: ListView(
                 padding: const EdgeInsets.symmetric(vertical: DashSpace.sm),
                 children: [
-                  _DrawerTile(
-                    icon: Icons.folder_outlined,
-                    label: l10n.fileManagerMenu,
-                    onTap: () {
-                      Navigator.pop(context);
-                      context.push('/files');
-                    },
-                    id: 'drawer.files',
-                  ),
-                  _DrawerTile(
-                    icon: Icons.travel_explore_rounded,
-                    label: l10n.modelSourcesTitle,
-                    onTap: () {
-                      Navigator.pop(context);
-                      context.push('/model-sources');
-                    },
-                    // Id kept from when the screen was MakerWorld-only: log
-                    // ids are wire values.
-                    id: 'drawer.makerworld',
-                  ),
-                  _DrawerTile(
-                    icon: Icons.qr_code_2_rounded,
-                    label: l10n.swatchCodesMenu,
-                    onTap: () {
-                      Navigator.pop(context);
-                      context.push('/swatches');
-                    },
-                    id: 'drawer.swatches',
-                  ),
-                  _DrawerTile(
-                    icon: Icons.folder_special_outlined,
-                    label: l10n.projectsMenu,
-                    onTap: () {
-                      Navigator.pop(context);
-                      context.push('/projects');
-                    },
-                    id: 'drawer.projects',
-                  ),
-                  // Absent for a session that may not read links, a server
-                  // without any and one without the route — the list is empty
-                  // in all three. The count is every link's together.
-                  if (ref.watch(externalLinksProvider).value case final links?
-                      when links.isNotEmpty)
+                  if (_switching && several)
+                    ServerSwitcherList(
+                      area: 'drawer',
+                      servers: servers,
+                      onSelect: _select,
+                      onAdd: () {
+                        Scaffold.of(context).closeDrawer();
+                        unawaited(openAddServer(context));
+                      },
+                      onManage: () {
+                        Scaffold.of(context).closeDrawer();
+                        context.push('/settings/app');
+                      },
+                    )
+                  else ...[
                     _DrawerTile(
-                      icon: Icons.link_rounded,
-                      label: l10n.linkedAppsTitle,
+                      icon: Icons.folder_outlined,
+                      label: l10n.fileManagerMenu,
                       onTap: () {
                         Navigator.pop(context);
-                        context.push('/links');
+                        context.push('/files');
                       },
-                      id: 'drawer.linked_apps',
-                      trailing: switch (externalLinksBadgeTotal(links)) {
-                        0 => null,
-                        final total => ExternalLinkBadge(count: total),
-                      },
-                    ),
-                  _DrawerTile(
-                    icon: Icons.bar_chart_rounded,
-                    label: l10n.menuStatistics,
-                    onTap: () {
-                      Navigator.pop(context);
-                      context.push('/stats');
-                    },
-                    id: 'drawer.stats',
-                  ),
-                  // Only where billing is on and this account has a ledger: no
-                  // API key can read one, so a key session never sees the
-                  // entry.
-                  if (ref.watch(billingEnabledProvider) &&
-                      ref.watch(
-                        identifiedPermissionProvider(
-                          Permissions.costCentersReadOwn,
-                        ),
-                      ))
-                    _DrawerTile(
-                      icon: Icons.account_balance_wallet_outlined,
-                      label: l10n.financeMenu,
-                      onTap: () {
-                        Navigator.pop(context);
-                        context.push('/finance');
-                      },
-                      id: 'drawer.finance',
-                    ),
-                  // Absent until a call has proved the routes are there and
-                  // this session may read them: an older server 404s, and an
-                  // API key was refused every pipeline permission before server
-                  // 1.2.5.3. Probed rather than versioned — the routes predate
-                  // the renumbering to 1.2.5, so no threshold reads both
-                  // schemes.
-                  if (ref.watch(pipelinesSupportedProvider).orFalse)
-                    _DrawerTile(
-                      icon: Icons.account_tree_outlined,
-                      label: l10n.pipelinesMenu,
-                      onTap: () {
-                        Navigator.pop(context);
-                        context.push('/pipelines');
-                      },
-                      id: 'drawer.pipelines',
-                    ),
-                  _DrawerTile(
-                    icon: Icons.settings_outlined,
-                    label: l10n.appSettingsMenu,
-                    onTap: () {
-                      Navigator.pop(context);
-                      context.push('/settings/app');
-                    },
-                    id: 'drawer.app_settings',
-                  ),
-                  // Everything this app changes on the server, behind one
-                  // entry: the queue scheduler, maintenance, the Bambu Cloud
-                  // account and administration. Ungated — an API key and an
-                  // anonymous session both have something to do in there, and
-                  // the gate that would have hidden it (`canOpenAdminProvider`)
-                  // is about accounts, not about settings.
-                  _DrawerTile(
-                    icon: Icons.dns_outlined,
-                    label: l10n.serverSettingsMenu,
-                    onTap: () {
-                      Navigator.pop(context);
-                      context.push('/settings/server');
-                    },
-                    id: 'drawer.server_settings',
-                  ),
-                  const Divider(
-                    indent: DashSpace.gutter,
-                    endIndent: DashSpace.gutter,
-                    height: DashSpace.lg,
-                  ),
-                  // Neither belongs to the tour's demo: one would sign the tour
-                  // out of it, the other would record a report about it.
-                  if (!inTour) ...[
-                    _DrawerTile(
-                      icon: Icons.swap_horiz_rounded,
-                      label: l10n.changeServer,
-                      onTap: () {
-                        Navigator.pop(context);
-                        _confirmChangeServer(context, ref, l10n);
-                      },
-                      id: 'drawer.change_server',
+                      id: 'drawer.files',
                     ),
                     _DrawerTile(
-                      icon: Icons.bug_report_outlined,
-                      label: l10n.bugReportMenu,
+                      icon: Icons.travel_explore_rounded,
+                      label: l10n.modelSourcesTitle,
                       onTap: () {
                         Navigator.pop(context);
-                        context.push(bugReportRoute);
+                        context.push('/model-sources');
                       },
-                      id: 'drawer.bug_report',
+                      // Id kept from when the screen was MakerWorld-only: log
+                      // ids are wire values.
+                      id: 'drawer.makerworld',
+                    ),
+                    _DrawerTile(
+                      icon: Icons.qr_code_2_rounded,
+                      label: l10n.swatchCodesMenu,
+                      onTap: () {
+                        Navigator.pop(context);
+                        context.push('/swatches');
+                      },
+                      id: 'drawer.swatches',
+                    ),
+                    _DrawerTile(
+                      icon: Icons.folder_special_outlined,
+                      label: l10n.projectsMenu,
+                      onTap: () {
+                        Navigator.pop(context);
+                        context.push('/projects');
+                      },
+                      id: 'drawer.projects',
+                    ),
+                    // Absent for a session that may not read links, a server
+                    // without any and one without the route — the list is empty
+                    // in all three. The count is every link's together.
+                    if (ref.watch(externalLinksProvider).value case final links?
+                        when links.isNotEmpty)
+                      _DrawerTile(
+                        icon: Icons.link_rounded,
+                        label: l10n.linkedAppsTitle,
+                        onTap: () {
+                          Navigator.pop(context);
+                          context.push('/links');
+                        },
+                        id: 'drawer.linked_apps',
+                        trailing: switch (externalLinksBadgeTotal(links)) {
+                          0 => null,
+                          final total => ExternalLinkBadge(count: total),
+                        },
+                      ),
+                    _DrawerTile(
+                      icon: Icons.bar_chart_rounded,
+                      label: l10n.menuStatistics,
+                      onTap: () {
+                        Navigator.pop(context);
+                        context.push('/stats');
+                      },
+                      id: 'drawer.stats',
+                    ),
+                    // Only where billing is on and this account has a ledger: no
+                    // API key can read one, so a key session never sees the
+                    // entry.
+                    if (ref.watch(billingEnabledProvider) &&
+                        ref.watch(
+                          identifiedPermissionProvider(
+                            Permissions.costCentersReadOwn,
+                          ),
+                        ))
+                      _DrawerTile(
+                        icon: Icons.account_balance_wallet_outlined,
+                        label: l10n.financeMenu,
+                        onTap: () {
+                          Navigator.pop(context);
+                          context.push('/finance');
+                        },
+                        id: 'drawer.finance',
+                      ),
+                    // Absent until a call has proved the routes are there and
+                    // this session may read them: an older server 404s, and an
+                    // API key was refused every pipeline permission before server
+                    // 1.2.5.3. Probed rather than versioned — the routes predate
+                    // the renumbering to 1.2.5, so no threshold reads both
+                    // schemes.
+                    if (ref.watch(pipelinesSupportedProvider).orFalse)
+                      _DrawerTile(
+                        icon: Icons.account_tree_outlined,
+                        label: l10n.pipelinesMenu,
+                        onTap: () {
+                          Navigator.pop(context);
+                          context.push('/pipelines');
+                        },
+                        id: 'drawer.pipelines',
+                      ),
+                    _DrawerTile(
+                      icon: Icons.settings_outlined,
+                      label: l10n.appSettingsMenu,
+                      onTap: () {
+                        Navigator.pop(context);
+                        context.push('/settings/app');
+                      },
+                      id: 'drawer.app_settings',
+                    ),
+                    // Everything this app changes on the server, behind one
+                    // entry: the queue scheduler, maintenance, the Bambu Cloud
+                    // account and administration. Ungated — an API key and an
+                    // anonymous session both have something to do in there, and
+                    // the gate that would have hidden it (`canOpenAdminProvider`)
+                    // is about accounts, not about settings.
+                    _DrawerTile(
+                      icon: Icons.dns_outlined,
+                      label: l10n.serverSettingsMenu,
+                      onTap: () {
+                        Navigator.pop(context);
+                        context.push('/settings/server');
+                      },
+                      id: 'drawer.server_settings',
+                    ),
+                    const Divider(
+                      indent: DashSpace.gutter,
+                      endIndent: DashSpace.gutter,
+                      height: DashSpace.lg,
+                    ),
+                    // The tour's demo is not what a report would be about.
+                    if (!inTour)
+                      _DrawerTile(
+                        icon: Icons.bug_report_outlined,
+                        label: l10n.bugReportMenu,
+                        onTap: () {
+                          Navigator.pop(context);
+                          context.push(bugReportRoute);
+                        },
+                        id: 'drawer.bug_report',
+                      ),
+                    _DrawerTile(
+                      icon: Icons.info_outline_rounded,
+                      label: l10n.aboutMenu,
+                      onTap: () {
+                        Navigator.pop(context);
+                        context.push('/about');
+                      },
+                      id: 'drawer.about',
                     ),
                   ],
-                  _DrawerTile(
-                    icon: Icons.info_outline_rounded,
-                    label: l10n.aboutMenu,
-                    onTap: () {
-                      Navigator.pop(context);
-                      context.push('/about');
-                    },
-                    id: 'drawer.about',
-                  ),
                 ],
               ),
             ),
@@ -1221,29 +1283,6 @@ class _AppDrawer extends ConsumerWidget {
         ],
       ),
     );
-  }
-
-  /// Confirmation repeat for server change — clearing profile navigates to
-  /// `/setup` via router. Kept with drawer to not depend on Dashboard state methods.
-  Future<void> _confirmChangeServer(
-    BuildContext context,
-    WidgetRef ref,
-    AppLocalizations l10n,
-  ) async {
-    // Read the notifier up front: the caller pops the drawer before calling us,
-    // so this `_AppDrawer` (a ConsumerWidget) is disposed during the dialog
-    // await — touching `ref` afterwards throws "Cannot use ref after dispose".
-    final profiles = ref.read(serverProfileProvider.notifier);
-    final confirmed = await confirmDialog(
-      context,
-      title: l10n.changeServerQuestion,
-      message: l10n.changeServerWarning,
-      confirmLabel: l10n.change,
-      id: 'change_server',
-    );
-    if (confirmed) {
-      await profiles.clear();
-    }
   }
 }
 

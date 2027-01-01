@@ -13475,4 +13475,44 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get oidcNoExternalUrl =>
       'Bambuddy nezná svou adresu. Správce musí v nastavení zadat externí URL.';
+
+  @override
+  String get serverPageTitle => 'Server';
+
+  @override
+  String get serverPageSubtitle => 'Adresy, certifikáty, odhlášení';
+
+  @override
+  String get addressOwnCertificate => 'Vlastní certifikát';
+
+  @override
+  String get addressNothingSet => 'Žádné';
+
+  @override
+  String get serverKeptNote => 'Tiskárny, tisky a soubory zůstanou na serveru.';
+
+  @override
+  String get homeWifiFeatures =>
+      'upozornění na tisk, widgety na domovské obrazovce a vaše hodinky';
+
+  @override
+  String get homeNetworkNotOnWifi => 'Telefon není připojený k Wi-Fi.';
+
+  @override
+  String get homeNetworkUnreadable =>
+      'Název Wi-Fi se nepodařilo přečíst. Zadejte ho.';
+
+  @override
+  String serverNowOn(String name) {
+    return 'Vybraný server: $name';
+  }
+
+  @override
+  String get serverAlreadyAdded => 'Tento server už je přidaný';
+
+  @override
+  String get serverOpenSaved => 'Otevřít';
+
+  @override
+  String get serverAlertsDesc => 'Upozornění z tohoto serveru';
 }

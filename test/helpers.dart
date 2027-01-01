@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:bambuddy_mobile/core/kept_for_server.dart';
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:app_gateway_ui/app_gateway_ui.dart';
+import 'package:app_server_ui/app_server_ui.dart'
+    show lookupServerLocalizations;
+import 'package:bambuddy_mobile/app.dart' show appLocalizationsDelegates;
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_gateway/app_gateway.dart';
 import 'package:app_test_kit/app_test_kit.dart';
-import 'package:app_report_ui/app_report_ui.dart';
 import 'package:app_usage_ui/app_usage_ui.dart';
 import 'package:bambuddy_mobile/core/models/air_purifier.dart';
 import 'package:bambuddy_mobile/core/models/liveview_camera.dart';
@@ -206,6 +209,9 @@ final pl = lookupAppLocalizations(const Locale('pl'));
 /// The login gateway form's words, as [pl] is the app's.
 final gatewayPl = lookupGatewayLocalizations(const Locale('pl'));
 
+/// The server page's.
+final serverPl = lookupServerLocalizations(const Locale('pl'));
+
 /// The same for the consent texts, which `app_usage_ui` carries.
 final usagePl = lookupUsageLocalizations(const Locale('pl'));
 
@@ -219,7 +225,7 @@ final en = lookupAppLocalizations(const Locale('en'));
 Widget plApp(Widget child, {TransitionBuilder? builder}) => MaterialApp(
   theme: buildDashThemeData(Brightness.light, brand: bambuddyBrand),
   locale: const Locale('pl'),
-  localizationsDelegates: _plDelegates,
+  localizationsDelegates: appLocalizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   builder: builder,
   home: child,
@@ -231,19 +237,11 @@ Widget plRouterApp(
   TransitionBuilder? builder,
 }) => MaterialApp.router(
   locale: const Locale('pl'),
-  localizationsDelegates: _plDelegates,
+  localizationsDelegates: appLocalizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   builder: builder,
   routerConfig: routerConfig,
 );
-
-final _plDelegates = [
-  AppLocalizations.delegate,
-  ReportLocalizations.delegate,
-  UsageLocalizations.delegate,
-  GatewayLocalizations.delegate,
-  ...GlobalMaterialLocalizations.delegates,
-];
 
 /// The text scales every layout, overflow and tap-target test runs at, besides
 /// the default: the one place they are declared (AGENTS.md: tests pass at more
@@ -565,6 +563,7 @@ class FakeWatchConfigSync extends WatchConfigSync {
     this.failsToApply = false,
     this.applyGate,
     this.pendingGate,
+    this.latchedSignedOut = const {},
   }) : pushes = pushes ?? StreamController<WatchConfig>.broadcast(),
        super(
          watch: WatchConnectivity(),
@@ -588,6 +587,18 @@ class FakeWatchConfigSync extends WatchConfigSync {
   /// When set, [latestPending] does not answer until the test completes it —
   /// the cold-start read still on its way while a live push lands.
   final Completer<void>? pendingGate;
+
+  /// What [latestSignedOut] answers.
+  final Set<String> latchedSignedOut;
+
+  /// Live sign-outs on the phone.
+  final signOuts = StreamController<Set<String>>.broadcast();
+
+  @override
+  Future<Set<String>> latestSignedOut() async => latchedSignedOut;
+
+  @override
+  Stream<Set<String>> signedOutStream() => signOuts.stream;
 
   /// Every config [apply] was asked to persist, in order.
   final applied = <WatchConfig>[];
@@ -684,7 +695,10 @@ class _FixedServerSettings extends ServerSettingsNotifier {
   final Map<String, dynamic> _settings;
 
   @override
-  Future<Map<String, dynamic>> build() async => _settings;
+  Future<Map<String, dynamic>> build() async {
+    ref.keepForServer();
+    return _settings;
+  }
 
   @override
   Future<void> refresh() async {}

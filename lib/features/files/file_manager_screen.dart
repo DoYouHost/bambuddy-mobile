@@ -13,6 +13,7 @@ import '../../core/models/cost_center.dart';
 import '../../core/models/current_user.dart';
 import '../../core/models/library_file.dart';
 import '../../core/models/library_folder.dart';
+import '../../core/same_server.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/server_refusal.dart';
@@ -1020,6 +1021,7 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
   }) async {
     // Taken before the first await: the gates below are read after it.
     final providers = ProviderScope.containerOf(context, listen: false);
+    final queue = ref.read(queueRepositoryProvider);
     try {
       final group = await ref
           .read(libraryRepositoryProvider)
@@ -1035,7 +1037,7 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
         centerId = await _askCostCenter(1);
         if (centerId == null) return false;
       }
-      await providers.read(queueRepositoryProvider).addCrossModel(
+      await queue.addCrossModel(
         [for (final m in group.members) m.libraryFileId],
         options: QueueCreateOptions(
           confirmOutcome: await _confirmOutcomeDefault(providers),
@@ -1113,13 +1115,17 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
       if (added && mounted) notifier.clearSelection();
       return;
     }
+    final sameServer = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).sameServer();
     // One cost center for everything, asked once.
     final billing = await _billingOn();
     if (!mounted) return;
     final centerId = billing
         ? await _askCostCenter(jobs.length + loose.length)
         : null;
-    if ((billing && centerId == null) || !mounted) return;
+    if ((billing && centerId == null) || !mounted || !sameServer()) return;
     // The files first: backing out of their target sheet queues nothing.
     if (loose.isNotEmpty) {
       final added = await _queueFiles(
@@ -1128,7 +1134,7 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
         slicedFor: slicedFor,
         centerId: centerId,
       );
-      if (!added || !mounted) return;
+      if (!added || !mounted || !sameServer()) return;
       notifier.deselect(loose);
     }
     for (final row in jobs) {
@@ -1137,7 +1143,7 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
         'files.add_to_queue',
         centerId: centerId,
       );
-      if (!added || !mounted) return;
+      if (!added || !mounted || !sameServer()) return;
       notifier.deselect([for (final f in row.members) f.id]);
     }
   }

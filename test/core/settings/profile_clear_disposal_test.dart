@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bambuddy_mobile/core/auth/credentials_store.dart';
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/settings/settings_repository.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,9 +15,9 @@ class _SlowClear extends SettingsRepository {
   final gate = Completer<void>();
 
   @override
-  Future<void> clearProfile() async {
+  Future<void> removeServer(String id) async {
     await gate.future;
-    await super.clearProfile();
+    await super.removeServer(id);
   }
 }
 
@@ -27,6 +28,9 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final repo = _SlowClear(prefs);
+      await repo.saveProfile(
+        const ServerProfile(baseUrl: 'http://a', authMode: AuthMode.jwt),
+      );
       final store = InMemoryCredentialsStore()
         ..jwt = 'token'
         ..apiKey = 'key'

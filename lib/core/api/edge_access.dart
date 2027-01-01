@@ -4,11 +4,11 @@ import 'package:app_gateway/app_gateway.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../diagnostics/auth_probe.dart';
+import '../settings/server_keys.dart';
 import '../settings/settings_repository.dart';
 
-/// Secure storage for the one [GatewayCredential], in a namespace of its own: signing
-/// out wipes the sign-in secrets with `deleteAll`, and this belongs to the proxy
-/// in front of the server, not to the account, as the certificate does.
+/// Secure storage for the [GatewayCredential] of each address, in a namespace of
+/// its own, named as in `ClientCertStore`.
 ///
 /// Reads answer null rather than throw and writes throw, as in
 /// `ClientCertStore`.
@@ -23,26 +23,27 @@ class EdgeAccessStore {
             ),
           );
 
-  static const _key = 'edge_access';
+  static const key = 'edge_access';
 
   final FlutterSecureStorage _storage;
 
-  Future<GatewayCredential?> read() async {
+  Future<GatewayCredential?> read([String name = key]) async {
     try {
-      final raw = await _storage.read(key: _key);
+      final raw = await _storage.read(key: name);
       if (raw == null) return null;
       return GatewayCredential.fromJson(
         jsonDecode(raw) as Map<String, dynamic>,
       );
     } on Object catch (error) {
-      AuthProbe.credentialUnreadable(_key, error);
+      AuthProbe.credentialUnreadable(key, error);
       return null;
     }
   }
 
-  Future<void> write(GatewayCredential? access) => access == null
-      ? _storage.delete(key: _key)
-      : _storage.write(key: _key, value: jsonEncode(access.toJson()));
+  Future<void> write(GatewayCredential? access, [String name = key]) =>
+      access == null
+      ? _storage.delete(key: name)
+      : _storage.write(key: name, value: jsonEncode(access.toJson()));
 }
 
 /// The stored credential, read from secure storage only when preferences say
@@ -52,5 +53,9 @@ class EdgeAccessStore {
 Future<GatewayCredential?> loadEdgeAccess(
   SettingsRepository settings, [
   EdgeAccessStore? store,
-]) async =>
-    settings.loadHasEdgeAccess() ? (store ?? EdgeAccessStore()).read() : null;
+  TlsSlot? slot,
+]) async => settings.loadHasEdgeAccess(slot)
+    ? (store ?? EdgeAccessStore()).read(
+        settings.tlsNames(slot ?? settings.defaultTlsSlot)(EdgeAccessStore.key),
+      )
+    : null;

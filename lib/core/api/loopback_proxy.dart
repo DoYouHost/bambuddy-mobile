@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:app_gateway/app_gateway.dart';
+import 'package:app_server/app_server.dart' show TransportTable;
 
 import 'api_exceptions.dart';
 import 'gateway_check.dart';
@@ -21,7 +22,7 @@ import 'tls_overrides.dart';
 /// send a cookie.
 bool needsLoopbackBridge(Uri url) =>
     url.isScheme('https') &&
-    (presentsTlsIdentity() || gatewayCheck.sentTo(url) != null);
+    (presentsTlsIdentity(url) || gatewayCheck.sentTo(url) != null);
 
 /// A web server on this device's loopback that fetches a few URLs for a native
 /// stack, through `dart:io`: the app's own trust, client certificate and
@@ -89,7 +90,12 @@ class LoopbackProxy {
 
   Uri _expose(Uri upstream, Map<String, String> headers, LoopbackLease lease) {
     final token = _token();
-    _routes[token] = _Route(upstream, headers, lease);
+    _routes[token] = _Route(
+      upstream,
+      headers,
+      lease,
+      lease._clientOf(upstream),
+    );
     lease._owned.add(token);
     return Uri.parse('$origin/$token');
   }
@@ -172,7 +178,7 @@ class LoopbackProxy {
     Uint8List? refusal;
     var refused = false;
     try {
-      final upstream = await route.lease._client.openUrl(
+      final upstream = await route.upstream.client.openUrl(
         request.method,
         route.url,
       );
@@ -278,7 +284,7 @@ class LoopbackProxy {
       (at, hop) => at.resolveUri(hop.location),
     );
     final server = saved.replace(scheme: reached.scheme, port: reached.port);
-    final credential = route.lease._credential;
+    final credential = route.upstream.credential;
     // By where the request started: the client adds it there and at no redirect.
     final sent = credential != null && credential.appliesTo(route.url)
         ? credential
@@ -319,12 +325,16 @@ class LoopbackProxy {
   }
 }
 
+/// The client for one origin and the credential it presents.
+typedef _Upstream = ({HttpClient client, GatewayCredential? credential});
+
 class _Route {
-  const _Route(this.url, this.headers, this.lease);
+  const _Route(this.url, this.headers, this.lease, this.upstream);
 
   final Uri url;
   final Map<String, String> headers;
   final LoopbackLease lease;
+  final _Upstream upstream;
 }
 
 /// A hold on the shared [LoopbackProxy]. Released once, by whoever exposed
@@ -334,16 +344,25 @@ class LoopbackLease {
 
   final LoopbackProxy _proxy;
 
-  /// What was in force when the lease was taken, whatever is installed later.
-  final _credential = presentedEdgeAccess();
+  /// By origin, with what was in force when its first URL was exposed, whatever
+  /// is installed later.
+  final _upstreams = <String, _Upstream>{};
 
   /// Not decompressing: the caller does, as it would from the server, and what
   /// is sent on is the bytes `Content-Length` counts. Pinned: a route's headers
   /// are a session's, and never leave its origin.
-  late final _client = createServerHttpClient(
-    credential: _credential,
-    pinned: true,
-  )..autoUncompress = false;
+  _Upstream _clientOf(Uri url) =>
+      _upstreams.putIfAbsent(TransportTable.originOf(url), () {
+        final credential = presentedEdgeAccess(url);
+        return (
+          client: createServerHttpClient(
+            credential: credential,
+            url: url,
+            pinned: true,
+          )..autoUncompress = false,
+          credential: credential,
+        );
+      });
   final _owned = <String>[];
   var _released = false;
 
@@ -367,7 +386,9 @@ class LoopbackLease {
     if (_released) return;
     _released = true;
     _owned.forEach(_proxy._routes.remove);
-    _client.close(force: true);
+    for (final upstream in _upstreams.values) {
+      upstream.client.close(force: true);
+    }
     await LoopbackProxy._release();
   }
 }

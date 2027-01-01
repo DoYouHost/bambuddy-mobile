@@ -9,7 +9,7 @@ document: [20-server-gates.md](20-server-gates.md).
 `currentUserProvider` answers "who is signed in, and what may they do". `null`
 means *nobody known*: no profile yet, a server with auth switched off, or a
 `/auth/me` that did not answer. Login hands its own `user` over through
-`CurrentUserNotifier.adopt` **before** saving the profile, so signing in costs
+`ServerProfileNotifier.save`, which adopts it as the profile moves, so signing in costs
 no extra request, and `build` consumes it once. A session restored at start-up
 (profile loaded from settings, no login) is what the `GET /auth/me` is for. A
 no-auth server answers 401 there (`auth.py::get_current_user_info`): there is no
@@ -44,11 +44,94 @@ Three gates read it, and they disagree on purpose:
   session never may change a printer; decided on the auth mode like the one above. Unlike it, an unknown identity answers yes: the
   server is the enforcer, and a server without auth has nobody to refuse.
 
+## Which server (`ServerProfile.id`)
+
+A server is its `id`, never its address: the address may change, and two servers
+number their printers alike. Nor is `baseUrl` where a request goes: that is the address
+in use (below).
+
+- **Where an id comes from.** `SettingsRepository.serverIdFor(url)`: the id the server
+  at that address is known by, otherwise `serverTag(url)`, a digest, made unique when a
+  server that has since moved already holds it. A server saved before ids existed gets
+  `serverTag` of its address, which is what its notifications and widgets were tagged
+  with. Every reader derives that until `settleServerIds` has written it down, because
+  the service or a notification button may run before the app after an update.
+- **Names.** `ServerKeys` builds the stored name of every per-server value, in the
+  preferences and in the secure storage. The server from before ids keeps the bare
+  names, so the update rewrites no secret; any other is `<key>@<id>`.
+  `unscoped_server_id` says who owns the bare names (empty: nobody). It is written
+  before the first profile with an id: the other way round, a process killed in
+  between would look for the old server's secrets under `jwt@<id>`.
+- **Exceptions.** The alarm's exclusions of that first server stay inside
+  `notification_prefs`, another server's are in `alarm_exclusions@<id>`. What 1.0.0
+  left after a sign-out does not say whose it was: the next server signed in to gets a
+  copy (`_adoptLeftovers`).
+- **Certificates and the gateway credential** are kept per address, a `TlsSlot`
+  (`SettingsRepository.tlsNames`): the default address under the server's own names,
+  the local one under `<key>@<id>@local`. Before there is a server they are a draft,
+  which `TlsSlotsNotifier.takeOver` hands to the server signed in to. The draft uses
+  the bare names while they are nobody's, because an earlier version left them there.
+- **Secrets.** `credentialsStoreProvider` is a `CredentialsVault`, which reads nothing:
+  a client takes `forServer(profile.id)` once, so the client of the server just left
+  cannot pick up the next one's token. A sign-in stores its secrets under the new id
+  *before* `ServerProfileNotifier.save` moves the profile.
+- **Several saved, one selected.** `server_profile` is the selected one, which every
+  isolate reads. The rest are in `other_servers`, written only once there is a second
+  server. `loadServers` puts them together and an id counts once. A move writes the
+  server left to the list *before* the profile is overwritten.
+- **`serversProvider`** is that list. `ServerProfileNotifier` changes it: `save` (a
+  sign-in adds or selects), `select`, `remove`, `rename`, `setAddresses`. They share one
+  queue, and storage moves before the state does.
+- **A switch.** What is out to the server left finishes there: its client keeps its own
+  address, secrets and certificates (`presentAlso`), and a late answer is stored under
+  its own id. `routerProvider` builds a router per server and shows an empty page until
+  the old screens are gone: Riverpod keeps an `autoDispose` list whose new screen
+  subscribes in the frame the old one leaves, and a tap on a row would send its id to
+  the other server. What outlives the screens on purpose calls `ref.keepForServer()` and
+  is dropped on that page.
+- **Adding a server** (`addingServerProvider`): its setup reads and writes the draft
+  (`setupTlsSlotProvider`), and `TlsSlotsNotifier.setUp` gives the address typed an
+  entry of its own in the transport table. At an address of a saved server that
+  server's own identity is used. Leaving the setup cancels.
+- **Alerts come from every saved server**, whichever is selected. `alertsMutedProvider(id)`
+  is a server's switch (`alerts_muted`, on by default, forgotten with the server); the
+  events and thresholds are the app's. What the service does with the list is in
+  [10-notification-delivery.md](10-notification-delivery.md#one-service-several-servers).
+- **Signing out is removing.** It takes the server's secrets, the certificates and
+  gateway credentials of both its addresses, its home networks, and everything stored
+  under its id, the user's choices included. The next saved server is then selected.
+  `sign_out_pending` is written first and `sign_in_pending` before a sign-in stores
+  secrets of a server not saved yet; what either was killed in is finished at the next
+  start (`finishSignOut`), before anything reads what it left.
+- The stored id is a digest of a home address: keep it out of logs and reports.
+
+## Which address (`addressSelectorProvider`)
+
+A server may have a second, local address, used on the home Wi-Fi networks. The
+choice is `AddressSelector`'s (app-shared, `app_server`); one runs per isolate.
+
+- **Never build a request from `profile.baseUrl`.** `apiClientProvider` puts the
+  address in use on each request as it leaves. What something else fetches (an image,
+  a stream, a page) takes `serverUrlProvider`, and a call through the bare Dio takes
+  `selector.settledUrl()`.
+- **A switch rebuilds no client**, so no latch is lost: the local address is not in
+  `clientKeyProvider`. The socket is told to move (`WsClient.moveTo`).
+- **`ServerProfileNotifier.setAddresses` is the only writer** of the local address and
+  the home networks; `save` is a sign-in and keeps what was there.
+- **Each address has its own identity**: `addressTlsProvider(slot)`, and
+  `tlsSlotInUseProvider` for the one in use. `tlsIdentityProvider` is the default
+  address's, or the draft's.
+- **The home networks say where the user lives.** They are in a preferences file of
+  their own (`home_networks`), which the backup rules exclude, and never go to the
+  watch. The diagnostic log says `default` or `local` and no more.
+- **A local address that redirects is refused**, as a write would not follow it. Store
+  the URL that was reached (`AuthProbeResult.baseUrl`), not the one typed.
+
 ## The client and the teardown frame
 
 `apiClientProvider` throws without a profile, by design: routes without a profile
 redirect to `/setup`, so the UI never touches it when null. The exception is the
-transient frame between "change server" clearing the profile and the router
+transient frame between the last server's removal clearing the profile and the router
 redirecting: the non-`autoDispose` repositories watching it are still mounted
 under the drawer and would rebuild into that throw. `_lastApiClient` is the
 most recently built client for exactly that frame. It is never used for a

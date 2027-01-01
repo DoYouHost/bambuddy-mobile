@@ -216,17 +216,18 @@ class _ObjectPreviewState extends ConsumerState<_ObjectPreview> {
     }
     final headers = await authHeaders(
       profile.authMode,
-      ref.read(credentialsStoreProvider),
+      ref.read(credentialsStoreProvider).forServer(profile.id),
     );
     final shell = await rootBundle.loadString(_shellAsset);
     final bundle = await rootBundle.loadString(_bundleAsset);
     if (!mounted) return;
+    final serverUrl = ref.read(serverUrlProvider) ?? profile.baseUrl;
 
-    final lease = await leaseForPage(profile);
+    final lease = await leaseForPage(serverUrl);
     if (!mounted) return lease?.release();
     _lease = lease;
     final source = viewerSource(
-      profile: profile,
+      serverUrl: serverUrl,
       path: widget.source.path,
       headers: headers,
       lease: lease,

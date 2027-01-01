@@ -300,7 +300,7 @@ void main() {
       AuthService(
         bareDio: createBareDio(),
         credentials: store,
-      ).verifyAndStoreApiKey(baseUrl: http(), apiKey: _key),
+      ).verifyAndStoreApiKey(serverId: 'srv', baseUrl: http(), apiKey: _key),
       throwsA(isA<EdgeAccessException>()),
     );
     expect(await store.readApiKey(), isNull);

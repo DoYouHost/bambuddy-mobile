@@ -1,8 +1,33 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-import '../diagnostics/auth_probe.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-/// Secrets store. Abstraction so pure-Dart core (AuthService, interceptor)
+import '../diagnostics/auth_probe.dart';
+import '../settings/server_keys.dart';
+import '../settings/server_profile.dart';
+
+/// The secrets of every server. It reads none itself: whoever needs one says whose,
+/// so a client of the server just left cannot pick up the next one's.
+abstract interface class CredentialsVault {
+  CredentialsStore forServer(String serverId);
+}
+
+/// [CredentialsVault] in the Android Keystore.
+class SecureCredentialsVault implements CredentialsVault {
+  const SecureCredentialsVault(this._prefs, [this._storage]);
+
+  /// Says which server's entries have the bare names ([ServerKeys]).
+  final SharedPreferences Function() _prefs;
+  final FlutterSecureStorage? _storage;
+
+  @override
+  CredentialsStore forServer(String serverId) => SecureCredentialsStore(
+    _storage,
+    (key) => ServerKeys.of(_prefs(), serverId)(key),
+  );
+}
+
+/// One server's secrets. Abstraction so pure-Dart core (AuthService, interceptor)
 /// is testable with mock without plugin.
 abstract class CredentialsStore {
   Future<String?> readJwt();
@@ -21,7 +46,12 @@ abstract class CredentialsStore {
   /// re-login stops replaying a password that can no longer work.
   Future<void> clearRememberedLogin();
 
+  /// This server's only.
   Future<void> clearAll();
+
+  /// Drops what a sign-in of [mode] does not use: an earlier one of another mode
+  /// may have left it.
+  Future<void> keepOnly(AuthMode mode);
 }
 
 /// Implementation using Android Keystore via flutter_secure_storage.
@@ -37,7 +67,7 @@ abstract class CredentialsStore {
 /// Writes are left to throw. A silently dropped write would leave someone
 /// believing they are signed in while nothing was stored.
 class SecureCredentialsStore implements CredentialsStore {
-  SecureCredentialsStore([FlutterSecureStorage? storage])
+  SecureCredentialsStore([FlutterSecureStorage? storage, this._nameOf = _bare])
     : _storage =
           storage ??
           const FlutterSecureStorage(
@@ -60,6 +90,15 @@ class SecureCredentialsStore implements CredentialsStore {
 
   final FlutterSecureStorage _storage;
 
+  /// The stored name of a key. Never logged: the id in it is a digest of an
+  /// address, and a home network's are quickly guessed.
+  final String Function(String key) _nameOf;
+
+  static String _bare(String key) => key;
+
+  Future<void> _write(String key, String value) =>
+      _storage.write(key: _nameOf(key), value: value);
+
   /// A read that cannot be decrypted is reported as absent, not as an error:
   /// every caller already handles "no credential", and none handles a throw.
   ///
@@ -68,13 +107,14 @@ class SecureCredentialsStore implements CredentialsStore {
   /// after a reboot, and by the second attempt it is over. Once, not a loop:
   /// a key that is really gone must not cost a retry budget on every read.
   Future<String?> _read(String key) async {
+    final name = _nameOf(key);
     try {
-      return await _storage.read(key: key);
+      return await _storage.read(key: name);
     } on Object {
       await Future<void>.delayed(const Duration(milliseconds: 300));
     }
     try {
-      return await _storage.read(key: key);
+      return await _storage.read(key: name);
     } on Object catch (error) {
       AuthProbe.credentialUnreadable(key, error);
       return null;
@@ -86,7 +126,7 @@ class SecureCredentialsStore implements CredentialsStore {
   /// from here would take that message with it.
   Future<void> _delete(String key) async {
     try {
-      await _storage.delete(key: key);
+      await _storage.delete(key: _nameOf(key));
     } on Object catch (error) {
       AuthProbe.credentialUnreadable(key, error);
     }
@@ -96,15 +136,13 @@ class SecureCredentialsStore implements CredentialsStore {
   Future<String?> readJwt() => _read(_jwtKey);
 
   @override
-  Future<void> writeJwt(String token) =>
-      _storage.write(key: _jwtKey, value: token);
+  Future<void> writeJwt(String token) => _write(_jwtKey, token);
 
   @override
   Future<String?> readApiKey() => _read(_apiKeyKey);
 
   @override
-  Future<void> writeApiKey(String key) =>
-      _storage.write(key: _apiKeyKey, value: key);
+  Future<void> writeApiKey(String key) => _write(_apiKeyKey, key);
 
   @override
   Future<({String username, String password})?> readRememberedLogin() async {
@@ -120,8 +158,8 @@ class SecureCredentialsStore implements CredentialsStore {
 
   @override
   Future<void> writeRememberedLogin(String username, String password) async {
-    await _storage.write(key: _usernameKey, value: username);
-    await _storage.write(key: _passwordKey, value: password);
+    await _write(_usernameKey, username);
+    await _write(_passwordKey, password);
   }
 
   @override
@@ -137,24 +175,34 @@ class SecureCredentialsStore implements CredentialsStore {
   /// reported and the sign-out finishes.
   @override
   Future<void> clearAll() async {
-    try {
-      await _storage.deleteAll();
-      return;
-    } on Object catch (error) {
-      AuthProbe.credentialUnreadable('all', error);
-    }
-    // Key by key, because `deleteAll` is one operation that either happens or
-    // does not: the entry that cannot be decrypted must not keep the other
-    // three on disk.
+    // Key by key: the other servers' entries are in the same storage, and the one
+    // that cannot be decrypted must not keep the other three on disk.
     for (final key in const [_jwtKey, _apiKeyKey, _usernameKey, _passwordKey]) {
       await _delete(key);
+    }
+  }
+
+  @override
+  Future<void> keepOnly(AuthMode mode) async {
+    switch (mode) {
+      case AuthMode.none:
+        await clearAll();
+      case AuthMode.jwt:
+        await _delete(_apiKeyKey);
+      case AuthMode.apiKey:
+        await _delete(_jwtKey);
+        await clearRememberedLogin();
     }
   }
 }
 
 /// Secrets that live as long as the object: tests, and the guided tour's demo,
-/// which must never reach the phone's real secure storage.
-class InMemoryCredentialsStore implements CredentialsStore {
+/// which must never reach the phone's real secure storage. Holds one server's,
+/// whichever is asked for.
+class InMemoryCredentialsStore implements CredentialsStore, CredentialsVault {
+  @override
+  CredentialsStore forServer(String serverId) => this;
+
   String? jwt;
   String? apiKey;
   String? username;
@@ -190,6 +238,19 @@ class InMemoryCredentialsStore implements CredentialsStore {
   Future<void> clearRememberedLogin() async {
     username = null;
     password = null;
+  }
+
+  @override
+  Future<void> keepOnly(AuthMode mode) async {
+    switch (mode) {
+      case AuthMode.none:
+        await clearAll();
+      case AuthMode.jwt:
+        apiKey = null;
+      case AuthMode.apiKey:
+        jwt = null;
+        await clearRememberedLogin();
+    }
   }
 
   @override

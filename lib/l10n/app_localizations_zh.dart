@@ -12763,4 +12763,42 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get oidcNoExternalUrl => 'bambuddy 不知道自己的地址。管理员需要在其设置中填写外部 URL。';
+
+  @override
+  String get serverPageTitle => '服务器';
+
+  @override
+  String get serverPageSubtitle => '地址、证书、退出登录';
+
+  @override
+  String get addressOwnCertificate => '自有证书';
+
+  @override
+  String get addressNothingSet => '无';
+
+  @override
+  String get serverKeptNote => '打印机、打印记录和文件会保留在服务器上。';
+
+  @override
+  String get homeWifiFeatures => '打印提醒、主屏幕小组件和你的手表';
+
+  @override
+  String get homeNetworkNotOnWifi => '手机未连接 Wi-Fi。';
+
+  @override
+  String get homeNetworkUnreadable => '无法读取 Wi-Fi 名称，请手动输入。';
+
+  @override
+  String serverNowOn(String name) {
+    return '当前服务器：$name';
+  }
+
+  @override
+  String get serverAlreadyAdded => '此服务器已添加';
+
+  @override
+  String get serverOpenSaved => '打开';
+
+  @override
+  String get serverAlertsDesc => '来自此服务器的提醒';
 }

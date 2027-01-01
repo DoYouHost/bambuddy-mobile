@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/core/widget/widget_config.dart';
@@ -86,7 +87,7 @@ void main() {
     () => WidgetPublisher.publish(
       {for (final p in printers) p.id: p},
       pl,
-      server: 'http://a',
+      server: serverTag('http://a'),
       describeHms: null,
       fetchCover: cover ?? (_) async => '/c',
     ),
@@ -235,6 +236,7 @@ void main() {
       expect(first()['cover'], '/c1');
     });
 
+    // Its config says the address, as one saved before servers had ids does.
     test('follows the printer picked for the widget', () async {
       await WidgetStore.saveConfig(
         5,

@@ -6,6 +6,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart' show StateProvider;
 
+import '../../core/kept_for_server.dart';
 import '../../core/ams/slot_addressing.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/models/inventory.dart';
@@ -848,7 +849,7 @@ final spoolUsageProvider = FutureProvider.autoDispose
 final coreWeightsProvider = FutureProvider.autoDispose<List<CoreWeightEntry>>((
   ref,
 ) async {
-  ref.keepAlive();
+  ref.keepForServer();
   try {
     return await ref.watch(inventoryRepositoryProvider).fetchCoreWeights();
   } on Object {
@@ -859,7 +860,7 @@ final coreWeightsProvider = FutureProvider.autoDispose<List<CoreWeightEntry>>((
 final colorCatalogProvider = FutureProvider.autoDispose<List<ColorEntry>>((
   ref,
 ) async {
-  ref.keepAlive();
+  ref.keepForServer();
   try {
     return await ref.watch(inventoryRepositoryProvider).fetchColors();
   } on Object {
@@ -869,7 +870,7 @@ final colorCatalogProvider = FutureProvider.autoDispose<List<ColorEntry>>((
 
 final filamentPresetsProvider =
     FutureProvider.autoDispose<List<FilamentPreset>>((ref) async {
-      ref.keepAlive();
+      ref.keepForServer();
       try {
         return await ref
             .watch(inventoryRepositoryProvider)

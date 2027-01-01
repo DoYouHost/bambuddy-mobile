@@ -27,6 +27,7 @@ import '../../core/models/queue_item.dart';
 import '../../core/settings/print_options.dart';
 import '../../core/printers/gcode_compat.dart';
 import '../../core/api/api_exceptions.dart';
+import '../../core/same_server.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../data/queue_repository.dart';
 import '../../l10n/app_localizations.dart';
@@ -2147,16 +2148,17 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       return;
     }
 
+    final sameServer = providers.sameServer();
     _heldForReview = ref.read(awaitingReviewProvider);
     setState(() => _saving = true);
     try {
       _logGcodeInjection();
       await _readFileForOverrides();
-      if (!mounted) return;
+      if (!mounted || !sameServer()) return;
       _sentTrays = null;
       _sentMapping = _modelMode || !pickedTarget ? null : await _matchMapping();
       // Left while the file was read or the mapping matched: nothing to read the form from.
-      if (!mounted) return;
+      if (!mounted || !sameServer()) return;
 
       final result = await ref
           .read(queueProvider.notifier)

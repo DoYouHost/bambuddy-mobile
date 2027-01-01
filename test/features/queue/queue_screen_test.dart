@@ -908,6 +908,7 @@ void main() {
       Future<List<Printer>> Function()? printers,
       PrinterStatusesNotifier Function()? statuses,
       PrintersRepository? printersRepository,
+      SwitchableProfile? server,
     }) {
       queue = FakeQueue([pending]);
       commands = _HeldCommands();
@@ -916,7 +917,9 @@ void main() {
         overrides: [
           inertQueueOrder,
           queueProvider.overrideWith(() => queue),
-          noServerProfileOverride,
+          server == null
+              ? noServerProfileOverride
+              : serverProfileProvider.overrideWith(() => server),
           printerCommandsRepositoryProvider.overrideWithValue(commands),
           // The scheduler gates on the plate, and this printer's is dirty —
           // the branch that sends a request before the start does.
@@ -1033,6 +1036,44 @@ void main() {
       expect(commands.acks, 0);
       expect(queue.started, [(item: 78, printer: 1)]);
     });
+
+    // The printer and the job are numbers of the server the flow began on.
+    for (final atAck in [false, true]) {
+      testWidgets(
+        'another server selected while the '
+        '${atAck ? 'acknowledgement' : 'policy'} is out: nothing is sent to it',
+        (tester) async {
+          final held = Completer<List<Printer>>();
+          final server = SwitchableProfile.at('http://a');
+          await tester.pumpWidget(
+            screen(
+              gate: const AsyncValue.data(true),
+              printers: () => held.future,
+              server: server,
+            ),
+          );
+          await tester.pumpAndSettle();
+          await startThroughMapping(tester);
+          if (atAck) {
+            held.complete([const Printer(id: 1, name: 'X1C')]);
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(pl.plateClearConfirm));
+            await tester.pump();
+            expect(commands.acks, 1);
+          }
+
+          server.moveTo('http://b');
+          atAck
+              ? commands.release()
+              : held.complete([const Printer(id: 1, name: 'X1C')]);
+          await tester.pumpAndSettle();
+
+          expect(find.text(pl.plateClearConfirm), findsNothing);
+          expect(commands.acks, atAck ? 1 : 0);
+          expect(queue.started, isEmpty);
+        },
+      );
+    }
 
     testWidgets('a status fetched for want of a cached one is read again', (
       tester,

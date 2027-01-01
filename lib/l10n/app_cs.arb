@@ -3696,5 +3696,17 @@
   "oidcNoAccountTitle": "Nemáte účet v bambuddy",
   "oidcNoAccountBody": "{provider} vás přihlásil, ale správce bambuddy vám musí přidat účet.",
   "oidcFailed": "Přihlášení se nezdařilo. Zkuste to znovu.",
-  "oidcNoExternalUrl": "Bambuddy nezná svou adresu. Správce musí v nastavení zadat externí URL."
+  "oidcNoExternalUrl": "Bambuddy nezná svou adresu. Správce musí v nastavení zadat externí URL.",
+  "serverPageTitle": "Server",
+  "serverPageSubtitle": "Adresy, certifikáty, odhlášení",
+  "addressOwnCertificate": "Vlastní certifikát",
+  "addressNothingSet": "Žádné",
+  "serverKeptNote": "Tiskárny, tisky a soubory zůstanou na serveru.",
+  "homeWifiFeatures": "upozornění na tisk, widgety na domovské obrazovce a vaše hodinky",
+  "homeNetworkNotOnWifi": "Telefon není připojený k Wi-Fi.",
+  "homeNetworkUnreadable": "Název Wi-Fi se nepodařilo přečíst. Zadejte ho.",
+  "serverNowOn": "Vybraný server: {name}",
+  "serverAlreadyAdded": "Tento server už je přidaný",
+  "serverOpenSaved": "Otevřít",
+  "serverAlertsDesc": "Upozornění z tohoto serveru"
 }

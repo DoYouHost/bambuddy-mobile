@@ -13476,6 +13476,48 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get oidcNoExternalUrl =>
       'O bambuddy não sabe o seu próprio endereço. Um administrador tem de definir o URL externo nas definições.';
+
+  @override
+  String get serverPageTitle => 'Servidor';
+
+  @override
+  String get serverPageSubtitle => 'Endereços, certificados, terminar sessão';
+
+  @override
+  String get addressOwnCertificate => 'Certificado próprio';
+
+  @override
+  String get addressNothingSet => 'Nenhum';
+
+  @override
+  String get serverKeptNote =>
+      'As impressoras, as impressões e os ficheiros ficam no servidor.';
+
+  @override
+  String get homeWifiFeatures =>
+      'os alertas de impressão, os widgets do ecrã principal e o relógio';
+
+  @override
+  String get homeNetworkNotOnWifi =>
+      'O telemóvel não está ligado a uma rede Wi-Fi.';
+
+  @override
+  String get homeNetworkUnreadable =>
+      'Não foi possível ler o nome da rede Wi-Fi. Escreva-o.';
+
+  @override
+  String serverNowOn(String name) {
+    return 'Servidor selecionado: $name';
+  }
+
+  @override
+  String get serverAlreadyAdded => 'Este servidor já foi adicionado';
+
+  @override
+  String get serverOpenSaved => 'Abrir';
+
+  @override
+  String get serverAlertsDesc => 'Alertas deste servidor';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -26958,4 +27000,46 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get oidcNoExternalUrl =>
       'O bambuddy não sabe o próprio endereço. Um administrador precisa definir a URL externa nas configurações.';
+
+  @override
+  String get serverPageTitle => 'Servidor';
+
+  @override
+  String get serverPageSubtitle => 'Endereços, certificados, sair da conta';
+
+  @override
+  String get addressOwnCertificate => 'Certificado próprio';
+
+  @override
+  String get addressNothingSet => 'Nenhum';
+
+  @override
+  String get serverKeptNote =>
+      'As impressoras, as impressões e os arquivos ficam no servidor.';
+
+  @override
+  String get homeWifiFeatures =>
+      'os alertas de impressão, os widgets da tela inicial e o relógio';
+
+  @override
+  String get homeNetworkNotOnWifi =>
+      'O celular não está conectado a uma rede Wi-Fi.';
+
+  @override
+  String get homeNetworkUnreadable =>
+      'Não foi possível ler o nome da rede Wi-Fi. Digite-o.';
+
+  @override
+  String serverNowOn(String name) {
+    return 'Servidor selecionado: $name';
+  }
+
+  @override
+  String get serverAlreadyAdded => 'Este servidor já foi adicionado';
+
+  @override
+  String get serverOpenSaved => 'Abrir';
+
+  @override
+  String get serverAlertsDesc => 'Alertas deste servidor';
 }

@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 12 and later; full_backup_content.xml is the same for older ones.
      The WebView's folder holds the sign-in window's cookies: whoever restores
-     them is signed in at the gateway and the identity provider. -->
+     them is signed in at the gateway and the identity provider. home_networks
+     is where the home Wi-Fi names are (HomeNetworks), which say where somebody
+     lives. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="app_webview"/>
+        <exclude domain="sharedpref" path="home_networks.xml"/>
     </cloud-backup>
     <device-transfer>
         <exclude domain="root" path="app_webview"/>
+        <exclude domain="sharedpref" path="home_networks.xml"/>
     </device-transfer>
 </data-extraction-rules>

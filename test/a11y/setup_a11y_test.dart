@@ -2,6 +2,7 @@ import 'package:app_gateway/app_gateway.dart';
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/auth/oidc.dart';
 import 'package:bambuddy_mobile/core/auth/two_factor.dart';
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/features/setup/gateway_sign_in_screen.dart';
 import 'package:bambuddy_mobile/features/setup/providers.dart';
 import 'package:bambuddy_mobile/features/setup/setup_screen.dart';
@@ -12,6 +13,18 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers.dart';
 import 'a11y_harness.dart';
+
+const _one = ServerProfile(
+  id: 'one',
+  baseUrl: 'https://one.example.com',
+  authMode: AuthMode.none,
+);
+const _two = ServerProfile(
+  id: 'two',
+  baseUrl: 'https://two.example.com',
+  label: 'Workshop on the other side of town',
+  authMode: AuthMode.none,
+);
 
 /// Rendered contrast and touch targets for the first-run setup: the bare
 /// address step, its validation and connection errors, the demo shortcut, the
@@ -108,6 +121,28 @@ void main() {
       shows: find.text(pl.gatewaySignIn),
     );
   }
+
+  a11ySurface(
+    'adding a server that is already added',
+    demo: false,
+    overrides: [
+      noServerProfileOverride,
+      _fixed(const SetupState(savedServer: 'one')),
+    ],
+    home: () => const SetupScreen(adding: true),
+    shows: find.text(pl.serverAlreadyAdded),
+  );
+
+  a11ySurface(
+    'setup, signing in again next to another server',
+    demo: false,
+    overrides: [
+      serverProfileOverride(_one),
+      serversProvider.overrideWithValue(const [_one, _two]),
+    ],
+    home: () => const SetupScreen(),
+    shows: byLogId('setup.server_select'),
+  );
 
   a11ySurface(
     'setup, identity providers',

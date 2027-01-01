@@ -31,7 +31,7 @@ internal class WidgetPrinter(json: JSONObject) {
 
 /** The fleet as the app last saw it. */
 internal class WidgetFleet(json: JSONObject, seenAt: Long, now: Long) {
-    val server = json.text("server")
+    val server = serverIdFromStored(json.text("server"))
     val title = json.text("title")
     val count = json.text("count")
     val idle = json.text("idle")
@@ -60,7 +60,7 @@ internal class WidgetFleet(json: JSONObject, seenAt: Long, now: Long) {
 /** What a placed widget was set to (`widget_config.dart`). */
 internal class WidgetConfig(json: JSONObject?) {
     val printer = json?.optInt("printer")
-    val server = json?.text("server")
+    val server = json?.text("server")?.let(::serverIdFromStored)
 
     /** Null follows the phone. */
     val night = when (json?.text("theme")) {
@@ -133,6 +133,17 @@ internal class WidgetStore(private val context: Context) {
     } catch (_: JSONException) {
         null
     }
+}
+
+/**
+ * `serverIdFromStored` in Dart: before servers had ids, a widget was saved with the server's
+ * address, and its id is the FNV-1a digest of that.
+ */
+internal fun serverIdFromStored(stored: String): String {
+    if (!stored.contains("://")) return stored
+    var hash = 0x811c9dc5.toInt()
+    for (unit in stored) hash = (hash xor unit.code) * 0x01000193
+    return Integer.toHexString(hash)
 }
 
 /** `optString` answers "null" for a JSON null. */

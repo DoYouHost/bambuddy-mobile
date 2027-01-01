@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/diagnostics/notif_probe.dart';
 import 'package:bambuddy_mobile/core/format/datetime_format.dart';
 import 'package:bambuddy_mobile/core/models/next_pause.dart';
@@ -11,7 +12,6 @@ import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/notifications/hms_catalog.dart';
 import 'package:bambuddy_mobile/core/notifications/notification_prefs.dart';
 import 'package:bambuddy_mobile/core/notifications/notification_service.dart';
-import 'package:bambuddy_mobile/core/notifications/background_api.dart';
 import 'package:bambuddy_mobile/features/notifications/low_stock.dart';
 import 'package:bambuddy_mobile/features/notifications/print_monitor.dart';
 import 'package:flutter/widgets.dart';
@@ -132,7 +132,7 @@ void main() {
   PrintMonitor monitor(RecordingNotifications fake, {bool use24Hour = true}) =>
       PrintMonitor(
         fake,
-        serverUrl: _server,
+        serverId: serverTag(_server),
         l10n: () => en,
         formats: () =>
             DateTimeFormats.forTest(locale: 'en_US', use24Hour: use24Hour),
@@ -190,7 +190,7 @@ void main() {
     addTearDown(() => DateTimeFormats.rememberSystemClock(null));
 
     final fake = RecordingNotifications();
-    PrintMonitor(fake, serverUrl: _server, l10n: () => en).update({
+    PrintMonitor(fake, serverId: serverTag(_server), l10n: () => en).update({
       1: _status(
         state: 'RUNNING',
         progress: 42,
@@ -661,7 +661,7 @@ void main() {
     PrinterProvider? Function(int)? providerOf,
   }) => PrintMonitor(
     fake,
-    serverUrl: _server,
+    serverId: serverTag(_server),
     providerOf: providerOf,
     prefs: _allOn,
     l10n: () => en,
@@ -731,7 +731,7 @@ void main() {
       NotificationPrefs? prefs,
     }) => PrintMonitor(
       fake,
-      serverUrl: _server,
+      serverId: serverTag(_server),
       prefs:
           prefs ??
           NotificationPrefs(
@@ -1409,7 +1409,7 @@ void main() {
     final quiet = RecordingNotifications();
     PrintMonitor(
       quiet,
-      serverUrl: _server,
+      serverId: serverTag(_server),
       prefs: const NotificationPrefs(enabled: {}),
       l10n: () => en,
     ).onPlateCheckFailed(1, 'X1C', PlateCheckFailure.error);
@@ -1421,7 +1421,7 @@ void main() {
     final m = monitor(fake); // default prefs: plateNotEmpty on, but…
     final off = PrintMonitor(
       fake,
-      serverUrl: _server,
+      serverId: serverTag(_server),
       prefs: const NotificationPrefs(enabled: {}),
       l10n: () => en,
     );
@@ -1682,7 +1682,7 @@ void main() {
       String? Function(HmsError)? describe,
     }) => PrintMonitor(
       fake,
-      serverUrl: _server,
+      serverId: serverTag(_server),
       prefs: prefs,
       l10n: () => en,
       timerFactory: timers.call,
@@ -2034,7 +2034,7 @@ void main() {
       expect(timers.holds, hasLength(1));
       timers.elapseHolds();
       final alert = errorAlerts(fake).single;
-      expect(alert['payload'], 'printer:2');
+      expect(alert['payload'], startsWith('printer:2:'));
     });
 
     testAt('a switched-off type or master switch starts no hold', (_) {
@@ -2528,7 +2528,7 @@ void main() {
     final alerts = errorAlerts(fake);
     expect(alerts, hasLength(2));
     expect(alerts.map((a) => a['actions']), everyElement(isNull));
-    expect(alerts.first['payload'], 'printer:1');
+    expect(alerts.first['payload'], startsWith('printer:1:'));
   });
 
   testAt('an alert never grows more buttons than Android draws', (_) {
@@ -2792,7 +2792,7 @@ void main() {
       final fake = RecordingNotifications();
       final m = PrintMonitor(
         fake,
-        serverUrl: _server,
+        serverId: serverTag(_server),
         prefs: const NotificationPrefs(enabled: {}),
         l10n: () => en,
       )..awaitLowStockInventory();
@@ -3308,7 +3308,7 @@ void main() {
       void Function(int)? onPrintEnded,
     }) => PrintMonitor(
       LoggingNotifications(fake),
-      serverUrl: _server,
+      serverId: serverTag(_server),
       prefs: prefs,
       l10n: () => en,
       timerFactory: timer,

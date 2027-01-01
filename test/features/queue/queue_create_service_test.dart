@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bambuddy_mobile/core/models/plate_list.dart';
 import 'package:bambuddy_mobile/data/batch_repository.dart';
 import 'package:bambuddy_mobile/data/queue_repository.dart';
@@ -6,6 +8,7 @@ import 'package:bambuddy_mobile/features/queue/queue_create_service.dart';
 import 'package:bambuddy_mobile/features/slicer/slice_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart' show StateProvider;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
@@ -103,6 +106,57 @@ void main() {
       expect(capturedBody?['quantity'], 3);
       expect(capturedBody?.containsKey('batch_id'), isFalse);
       expect(capturedBody?['plate_id'], 2);
+    },
+  );
+
+  test(
+    'another server selected meanwhile hears nothing of the order',
+    () async {
+      final plates = Completer<PlateList>();
+      final selected = StateProvider((_) => 'a');
+      final heard = <String, RequestLog>{};
+      BatchRepository on(String server) {
+        final dio = testDio();
+        heard[server] = captureRequests(dio);
+        mockServer(dio).onPost(
+          _batches,
+          data: Matchers.any,
+          (s) => s.reply(200, {
+            'id': 12,
+            'name': 'cube',
+            'quantity': 3,
+            'status': 'active',
+          }),
+        );
+        return BatchRepository(dio);
+      }
+
+      final c = ProviderContainer(
+        retry: neverRetry,
+        overrides: [
+          batchRepositoryProvider.overrideWith(
+            (ref) => on(ref.watch(selected)),
+          ),
+          batchOrdersProvider.overrideWithValue(const AsyncData(true)),
+          queueOutcomeProvider.overrideWithValue(const AsyncData(false)),
+          plateListProvider.overrideWith((ref, source) => plates.future),
+        ],
+      );
+      addTearDown(c.dispose);
+
+      final done = create(
+        c,
+        queueFormRepo(triState: true),
+        buildOptions: () => const QueueCreateOptions(),
+      );
+      await pumpEventQueue();
+      c.read(selected.notifier).state = 'b';
+      c.read(batchRepositoryProvider);
+      plates.complete(PlateList.none);
+      await done;
+
+      expect(heard['a']!.calls, hasLength(1));
+      expect(heard['b']!.calls, isEmpty);
     },
   );
 

@@ -7,9 +7,12 @@ import 'package:bambuddy_mobile/features/camera/demo_camera_feed.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:bambuddy_mobile/features/camera/mjpeg_view.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:app_server/app_server.dart';
+import 'package:bambuddy_mobile/core/network/server_address.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers.dart';
+import '../../helpers/two_addresses.dart';
 import '../../helpers/scripted_camera.dart';
 
 void main() {
@@ -201,6 +204,50 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
       expect(find.text(pl.cameraError), findsOneWidget);
+    });
+
+    testWidgets('moves to the address in use, with the same token', (
+      tester,
+    ) async {
+      const profile = ServerProfile(
+        baseUrl: 'https://remote.lan',
+        localUrl: 'http://home.lan',
+        authMode: AuthMode.none,
+      );
+      final network = FakeNetwork(const NotOnWifi());
+      final selector = AddressSelector(
+        addresses: addressesOf(profile, ['Home']),
+        network: network,
+        probe: (_) async => true,
+      );
+      addTearDown(selector.dispose);
+      selector.start().ignore();
+      var mints = 0;
+      await pumpPhone(
+        tester,
+        const CameraView(printerId: 7, printerName: 'Farm A1'),
+        overrides: [
+          serverProfileOverride(profile),
+          addressSelectorProvider.overrideWithValue(selector),
+          inertStatusesOverride,
+          cameraTokenProvider.overrideWith((ref) {
+            mints++;
+            return 'tok';
+          }),
+        ],
+      );
+      await tester.pump();
+      String url() => tester.widget<MjpegView>(find.byType(MjpegView)).url;
+      expect(url(), startsWith('https://remote.lan/'));
+
+      network.move(homeWifi);
+      await tester.pump();
+      await tester.pump();
+      expect(url(), startsWith('http://home.lan/'));
+      expect(url(), endsWith('token=tok'));
+      expect(mints, 1);
+      // Its timers would outlive the test.
+      selector.dispose();
     });
 
     testWidgets('a new server never gets the token of the last', (

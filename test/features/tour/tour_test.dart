@@ -1,4 +1,9 @@
+import 'dart:io';
+
+import 'package:app_gateway/app_gateway.dart';
+import 'package:app_util/app_util.dart';
 import 'package:app_usage_ui/app_usage_ui.dart';
+import 'package:bambuddy_mobile/core/api/tls_overrides.dart';
 import 'package:bambuddy_mobile/core/demo/demo_backend.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/settings/settings_repository.dart';
@@ -12,11 +17,14 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers.dart';
+import '../../helpers/two_addresses.dart';
 
 const _server = ServerProfile(
   baseUrl: 'http://printers.lan',
@@ -86,11 +94,42 @@ void main() {
           .read(serverProfileProvider.notifier)
           .save(_server);
       await sandbox.container.read(serverProfileProvider.notifier).clear();
+      expect(sandbox.container.read(serverProfileProvider)?.isDemo, isTrue);
       await sandbox.container
           .read(sharedPreferencesProvider)
           .setBool('x', true);
 
       expect(real.getKeys(), isEmpty);
+    });
+
+    test('leaves how the phone reaches the real server alone', () async {
+      FlutterSecureStorage.setMockInitialValues({});
+      final mocked = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = mocked);
+      addTearDown(() => useTls(null, null));
+      final server = await HeardServer.start(tls: true);
+      final ca = CustomCa.parse('ca.pem', tlsFixture('ca.pem'))!;
+      ServiceToken token(String id) =>
+          ServiceToken(host: '127.0.0.1', clientId: id, clientSecret: 's');
+      useServerIdentity((
+        ca: ca,
+        cert: null,
+        edge: token('own'),
+      ), profile: ServerProfile(baseUrl: server.url, authMode: AuthMode.none));
+
+      final sandbox = TourSandbox(onEvent: (_) {});
+      final tour = sandbox.container;
+      await tour
+          .read(tlsIdentityProvider.notifier)
+          .setAll(ca, null, token('tour'));
+      await tour.read(addingServerProvider.notifier).begin();
+      tour.read(tlsSlotsProvider.notifier).install(null);
+      sandbox.dispose();
+
+      await Dio().get<void>('${server.url}/echo');
+      expect(server.gateway, ['own']);
+      expect(await const FlutterSecureStorage().readAll(), isEmpty);
     });
 
     test('lends the demo a fresh backend and gives the old one back', () {

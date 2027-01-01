@@ -13518,4 +13518,47 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get oidcNoExternalUrl =>
       'bambuddy no conoce su propia dirección. Un administrador tiene que definir la URL externa en los ajustes.';
+
+  @override
+  String get serverPageTitle => 'Servidor';
+
+  @override
+  String get serverPageSubtitle =>
+      'Direcciones, certificados, cierre de sesión';
+
+  @override
+  String get addressOwnCertificate => 'Certificado propio';
+
+  @override
+  String get addressNothingSet => 'Ninguno';
+
+  @override
+  String get serverKeptNote =>
+      'Las impresoras, las impresiones y los archivos se quedan en el servidor.';
+
+  @override
+  String get homeWifiFeatures =>
+      'las alertas de impresión, los widgets de la pantalla de inicio y tu reloj';
+
+  @override
+  String get homeNetworkNotOnWifi =>
+      'El teléfono no está conectado a una red wifi.';
+
+  @override
+  String get homeNetworkUnreadable =>
+      'No se pudo leer el nombre de la red wifi. Escríbelo.';
+
+  @override
+  String serverNowOn(String name) {
+    return 'Ahora en $name';
+  }
+
+  @override
+  String get serverAlreadyAdded => 'Este servidor ya está añadido';
+
+  @override
+  String get serverOpenSaved => 'Abrir';
+
+  @override
+  String get serverAlertsDesc => 'Alertas de este servidor';
 }

@@ -196,6 +196,18 @@ void main() {
       },
     );
 
+    test('says which server it means, and "other-server" falls back', () async {
+      watch.autoRespond = (req) =>
+          WearRpcResponse.failure(req['id'] as String, 'other-server').encode();
+      final tagged = RelayTransport(watch, server: 'abc');
+      addTearDown(tagged.dispose);
+
+      // Unreachable is what lets even a command go over the watch's own REST:
+      // the phone ran nothing.
+      await expectLater(tagged.stop(1), throwsA(isA<WearRelayUnreachable>()));
+      expect(watch.sent.single['server'], 'abc');
+    });
+
     test('empty-queue maps to StateError, same as the REST path', () async {
       watch.autoRespond = (req) =>
           WearRpcResponse.failure(req['id'] as String, 'empty-queue').encode();

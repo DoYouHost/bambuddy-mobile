@@ -607,6 +607,7 @@ void main() {
         await tester.pump();
         await probe(tester, 'http://alias.example.com:8080');
         await tester.enterText(byLogId('setup.api_key'), 'bb_secret');
+        await tester.ensureVisible(byLogId('setup.connect_api_key'));
         await tester.tap(byLogId('setup.connect_api_key'));
         await tester.pumpAndSettle();
 

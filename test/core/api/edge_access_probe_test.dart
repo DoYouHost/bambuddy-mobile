@@ -452,8 +452,10 @@ void main() {
             authMode: AuthMode.jwt,
             credentials: store,
             retryDio: dio,
-            refreshAuth: () =>
-                auth.silentReLogin('https://printers.example.com'),
+            refreshAuth: () => auth.silentReLogin(
+              'https://printers.example.com',
+              serverId: serverTag('https://printers.example.com'),
+            ),
           ),
         );
         try {

@@ -1,3 +1,7 @@
+import 'dart:io';
+import 'package:app_util/app_util.dart' show CustomCa;
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
+import 'package:bambuddy_mobile/core/settings/settings_repository.dart';
 import 'dart:async';
 
 import 'package:app_gateway/app_gateway.dart';
@@ -131,6 +135,40 @@ void main() {
   );
 
   Uri at(String rest) => Uri.parse('$_server$rest');
+
+  testWidgets(
+    'a certificate is blamed for a page that does not load only where '
+    'the address has one',
+    (tester) async {
+      final ca = CustomCa.parse(
+        'root.pem',
+        File('test/fixtures/tls/ca.pem').readAsBytesSync(),
+      );
+      final settings = SettingsRepository(prefs);
+      final selected = await settings.saveProfile(
+        const ServerProfile(
+          baseUrl: 'https://own.example.com',
+          authMode: AuthMode.none,
+        ),
+      );
+      await settings.saveCustomCa(ca, selected.defaultSlot);
+      for (final own in [true, false]) {
+        await open(
+          tester,
+          GatewaySignInScreen.gateway(server: _server, ownCertificates: own),
+        );
+        pages.failed();
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            own ? pl.gatewayWindowFailedCertificate : pl.edgeAccessSignInFailed,
+          ),
+          findsOneWidget,
+        );
+        await tester.pumpWidget(const SizedBox());
+      }
+    },
+  );
 
   /// One window closed, and nothing behind it.
   void expectClosedOnce(WidgetTester tester) {
