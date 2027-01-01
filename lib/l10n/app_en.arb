@@ -10335,7 +10335,7 @@
   "serverKeptNote": "Printers, prints and files stay on the server.",
   "homeWifiFeatures": "print alerts, home-screen widgets and your watch",
   "@homeWifiFeatures": {
-    "description": "Completes the location disclosure, 'Bambuddy collects location data to enable … to use your server's home address'. The same words as in docs/90-play-store-listing.md."
+    "description": "Completes the location disclosure, 'Location access in the background lets … use the home address'. The same words as in docs/90-play-store-listing.md."
   },
   "homeNetworkNotOnWifi": "This phone is not on Wi-Fi.",
   "homeNetworkUnreadable": "The Wi-Fi name could not be read. Type it instead.",

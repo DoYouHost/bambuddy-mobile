@@ -125,7 +125,7 @@ asset rows are n/a.
 | Full-screen intent declaration | **open** | Required before the first upload that ships `USE_FULL_SCREEN_INTENT` (the print alarm, #61): answer that the app's core function is not calling or alarms, so the permission is not granted by default. The app asks the user to turn it on and degrades to a heads-up alarm without it. |
 | Precise location declaration | **open** | Form available since December 2026, mandatory from 2027-01-27 (60-day extension in Play Console) ([policy](https://support.google.com/googleplay/android-developer/answer/17033915)). See [Location permissions](#location-permissions). |
 | Background location declaration | **open** | No deadline of its own: approval is needed before a release carrying the permission can go out ([policy](https://support.google.com/googleplay/android-developer/answer/9799150)). Bundles on every active track are reviewed. Refusal is a real risk. See [Location permissions](#location-permissions). |
-| Location prominent disclosure | manual | The app's own dialog before each of the two requests, with "Not now" (Back or a tap outside means the same), reachable from the add-server flow and not only settings. The sentence "Bambuddy collects location data to enable ... even when the app is closed or not in use." is also in the store description of every language and in the site's privacy page ([User Data](https://support.google.com/googleplay/android-developer/answer/10144311)). |
+| Location prominent disclosure | manual | The app's own dialog before each of the two requests, with "Not now" (Back or a tap outside means the same), reachable from the add-server flow and not only settings. It says "location", "when the app is closed or not in use" and every feature that uses it, and **not** Google's template "collects location data": for Play, collecting is sending off the device, which the app does not do, and the policy itself asks for "the data being accessed or collected". The template is only recommended, yet a reviewer may quote it. The same facts are in the store description of every language and on the site's privacy page ([User Data](https://support.google.com/googleplay/android-developer/answer/10144311)). |
 | Battery optimisation exemption | test | Not requested (#53). `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` is allowed only for messaging without FCM, safety, task automation or a peripheral companion keeping a device online — a print monitor is none of them. The app opens its own settings page and the user sets battery use to unrestricted; an exemption granted before stays across the update. `compliance_test.dart` refuses the permission in the manifest. |
 | Store screenshots | test + manual | `compliance_test.dart` checks the size limits ([Add preview assets](https://support.google.com/googleplay/android-developer/answer/9866151)); retaken by `tool/store_screenshots.sh`, limits in `docs/10-release.md`. |
 | Store listing: Printbuddy | manual | The full description of every language says the app also works with Printbuddy, the bambuddy fork (`docs/90-play-store-listing.md`); short description and title are unchanged. |
@@ -162,23 +162,16 @@ Why coarse location or the location button is not enough:
 
 The one feature that needs background access:
 
-> Print alerts through the home address. The app keeps watching the user's printers while it is closed and alerts them when a print finishes, fails or needs attention. A user can set a local server address that is used only on their listed home Wi-Fi networks. To connect to it while the app is not on screen, the app must read the Wi-Fi network name in the background, which Android allows only with "Allow all the time" location access. Without it the app cannot recognise the home network in the background and uses only the default address, so a user whose server is reachable only at the local address, or more reliably there, gets no alerts or late ones while the app is closed. No coordinates are read, and the network name stays on the phone.
+> Print alerts through the home address. The app watches the user's printers while closed and alerts when a print finishes or fails. Users can set a local server address used only on listed home Wi-Fi networks. To pick it while closed, the app must read the Wi-Fi name in the background, which Android allows only with "Allow all the time". Without it, a user whose server answers only at the local address gets no alerts while the app is closed. No coordinates are read; the name stays on the phone.
 
 **Demo video**: 30 seconds or less, unlisted on YouTube (or an MP4 on Google
-Drive). Real Android 11+ phone, English UI, fresh install, a server whose default
-address does not answer on the recording network (check beforehand that the
-alert arrives over the local one). No real SSID, address or credential that
-should not be public. Cut typing and waiting, never dialog text.
-
-| Time | Shot | Caption |
-|---|---|---|
-| 0:00-0:03 | Open the app on a saved server, choose "Add home network" | "Optional: use a local server address on home Wi-Fi" |
-| 0:03-0:09 | First disclosure, fully readable; tap Agree | "In-app disclosure" |
-| 0:09-0:12 | System prompt: Precise, "While using the app" | "Location permission" |
-| 0:12-0:18 | Second disclosure, fully readable; tap Agree | "Background disclosure" |
-| 0:18-0:23 | System settings: "Allow all the time", return, the network is listed | "Allow all the time" |
-| 0:23-0:25 | Leave with Home, swipe the app away; the launcher shows | "App is closed" |
-| 0:25-0:30 | A print finishes on the server; the alert arrives | "Alert delivered over the home address" |
+Drive). Android 11+, English UI, fresh install, the release build, a server whose
+default address does not answer, so that the alert can only come over the local one.
+The phone's own upright picture with one plain caption above it. No real SSID, address
+or credential that should not be public. Cut typing and waiting, never dialog text.
+Shots: App settings → Server → add the local address; "Add current network"; the first
+disclosure; Android's prompt; the second disclosure; "Allow all the time"; the app
+swiped away; the alert.
 
 **Reviewer access** (App access in Play Console; missing or expired credentials
 are a listed rejection reason):

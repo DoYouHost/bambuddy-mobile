@@ -21830,7 +21830,7 @@ abstract class AppLocalizations {
   /// **'Printers, prints and files stay on the server.'**
   String get serverKeptNote;
 
-  /// Completes the location disclosure, 'Bambuddy collects location data to enable … to use your server's home address'. The same words as in docs/90-play-store-listing.md.
+  /// Completes the location disclosure, 'Location access in the background lets … use the home address'. The same words as in docs/90-play-store-listing.md.
   ///
   /// In en, this message translates to:
   /// **'print alerts, home-screen widgets and your watch'**

@@ -352,9 +352,7 @@ void main() {
       await rig.pump(tester, localUrl: pageLocalUrl);
       await rig.tap(tester, 'server.network_add_current');
       expect(
-        find.text(
-          serverPl.serverLocationMessage('Bambuddy', pl.homeWifiFeatures),
-        ),
+        find.text(serverPl.serverLocationMessage('Bambuddy')),
         findsOneWidget,
       );
       expect(rig.location.asked, ['status'], reason: 'explained first');
