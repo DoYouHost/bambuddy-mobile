@@ -119,14 +119,14 @@ This data is removed when you uninstall the app or clear its storage.
 
 ## Location and home Wi-Fi networks (optional)
 
-Bambuddy mobile collects location data to enable print alerts, home-screen widgets and your
-watch to use your server's home address even when the app is closed or not in use.
+Location access is optional. The app asks for it only when you add a home network, because
+Android tells an app the name of the connected Wi-Fi network only with that access. **Your
+location is not collected, stored or sent anywhere.**
 
-This applies only if you add a home network. Android reveals the name of the Wi-Fi network
-you are connected to only to an app with precise location permission, and in the background
-only with "Allow all the time". The app uses the permission for that name and nothing else:
-it never asks Android for your position and never reads coordinates. It compares the name
-with the list you made, to decide which address of your server to use.
+The name tells the app when to use your server's home address. With "Allow all the time" it
+also works in the background, for print alerts, home-screen widgets and your watch, when the
+app is closed or not in use. The app uses the permission for that name and nothing else: it
+never asks Android for your position and never reads coordinates.
 
 The names of your home networks are stored on your phone, are left out of Android's backup
 and device transfer, are not sent to your server, your watch, the developer or anyone else,
