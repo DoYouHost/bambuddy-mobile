@@ -84,9 +84,9 @@ app, your description and a diagnostic log — which you read through first — 
 as a public GitHub issue. No report is sent unless you send it yourself.
 
 Location access is optional and asked for only when you add a home network. It lets print
-alerts, home-screen widgets and your watch use your server's home address even when the app
-is closed or not in use. The app reads only the Wi-Fi name. Your location is not collected or
-sent anywhere.
+alerts, home-screen widgets and your watch use your server's home address even when the app is
+closed or not in use. The app reads only the Wi-Fi name. This access is not used to find or
+send your location.
 
 OPEN SOURCE
 Bambuddy mobile is free software under the AGPL-3.0 license.
@@ -169,7 +169,8 @@ nie jest wysyłane bez Twojej decyzji.
 Dostęp do lokalizacji jest opcjonalny i potrzebny dopiero po dodaniu domowej sieci. Dzięki
 niemu powiadomienia o wydrukach, widżety na ekranie głównym i zegarek mogą korzystać
 z domowego adresu serwera, także gdy aplikacja jest zamknięta lub nieużywana. Aplikacja
-odczytuje tylko nazwę Wi-Fi. Twoja lokalizacja nie jest zbierana ani nigdzie wysyłana.
+odczytuje tylko nazwę Wi-Fi. Ten dostęp nie służy do ustalania ani wysyłania Twojej
+lokalizacji.
 
 OPEN SOURCE (AGPL-3.0):
 https://github.com/DoYouHost/bambuddy-mobile
@@ -255,7 +256,7 @@ veröffentlicht. Ohne deine Entscheidung wird kein Bericht übertragen.
 Der Standortzugriff ist optional und nur für ein Heimnetz nötig. Damit können
 Druckbenachrichtigungen, Startbildschirm-Widgets und deine Uhr die Heimadresse deines Servers
 nutzen, auch wenn die App geschlossen ist oder nicht verwendet wird. Die App liest nur den
-WLAN-Namen. Dein Standort wird nicht erfasst und nirgendwohin gesendet.
+WLAN-Namen. Dieser Zugriff dient nicht dazu, deinen Standort zu ermitteln oder zu senden.
 
 OPEN SOURCE (AGPL-3.0)
 Quellcode: https://github.com/DoYouHost/bambuddy-mobile
@@ -338,7 +339,7 @@ informe sin tu decisión.
 El acceso a la ubicación es opcional y solo hace falta si añades una red de casa. Con él, las
 alertas de impresión, los widgets de la pantalla de inicio y tu reloj pueden usar la dirección
 doméstica del servidor incluso cuando la app está cerrada o no se usa. La app solo lee el
-nombre del wifi. Tu ubicación no se recopila ni se envía a ningún sitio.
+nombre del wifi. Este acceso no se usa para averiguar ni enviar tu ubicación.
 
 OPEN SOURCE (AGPL-3.0)
 Código fuente: https://github.com/DoYouHost/bambuddy-mobile
@@ -421,7 +422,7 @@ forme de ticket GitHub public. Aucun rapport n'est envoyé sans votre décision.
 L'accès à la position est facultatif et ne sert que si vous ajoutez un réseau domestique. Avec
 lui, les alertes d'impression, les widgets d'écran d'accueil et votre montre utilisent
 l'adresse domestique du serveur même quand l'application est fermée ou inutilisée. Elle ne lit
-que le nom du Wi-Fi. Votre position n'est ni collectée ni envoyée.
+que le nom du Wi-Fi. Cet accès ne sert ni à déterminer ni à envoyer votre position.
 
 OPEN SOURCE (AGPL-3.0)
 Source : https://github.com/DoYouHost/bambuddy-mobile
@@ -517,9 +518,8 @@ DoYouHost 资讯（可以关闭），并且只有在你同意后才发送匿名�
 在应用内提交问题反馈，你所写的描述与一份诊断日志（你可以先自行查看）会作为公开的 GitHub
 issue 发布。除非你决定发送，否则不会提交任何反馈。
 
-位置权限是可选的，仅在你添加家庭网络时才需要。有了它，打印提醒、主屏幕小组件和你的手表在应用
-已关闭或未在使用时也能使用服务器的家庭地址。应用只读取 Wi-Fi 名称。你的位置不会被收集，也不会
-发送到任何地方。
+位置权限是可选的，仅在你添加家庭网络时才需要。有了它，打印提醒、主屏幕小组件和你的手表在应用已关闭或
+未在使用时也能使用服务器的家庭地址。应用只读取 Wi-Fi 名称。此权限不会用于确定或发送你的位置。
 
 开源
 Bambuddy mobile 是遵循 AGPL-3.0 许可证的自由软件。
@@ -603,7 +603,7 @@ publicados como um issue público no GitHub. Nenhum relatório é enviado sem a 
 O acesso à localização é opcional e só é pedido se adicionar uma rede de casa. Com ele, os
 alertas de impressão, os widgets do ecrã principal e o relógio podem usar o endereço de casa
 do servidor mesmo quando a app está fechada ou não está a ser utilizada. A app lê apenas o
-nome do Wi-Fi. A sua localização não é recolhida nem enviada para lado nenhum.
+nome do Wi-Fi. Este acesso não serve para determinar nem enviar a sua localização.
 
 CÓDIGO ABERTO
 Código-fonte (AGPL-3.0): https://github.com/DoYouHost/bambuddy-mobile
@@ -685,7 +685,7 @@ publicados como um issue público no GitHub. Nenhum relatório é enviado sem a 
 O acesso à localização é opcional e só é pedido se você adicionar uma rede de casa. Com ele,
 os alertas de impressão, os widgets da tela inicial e o relógio podem usar o endereço de casa
 do servidor mesmo quando o app está fechado ou não está em uso. O app lê apenas o nome do
-Wi-Fi. Sua localização não é coletada nem enviada a lugar nenhum.
+Wi-Fi. Esse acesso não serve para descobrir nem enviar sua localização.
 
 CÓDIGO ABERTO
 Código-fonte (AGPL-3.0): https://github.com/DoYouHost/bambuddy-mobile
@@ -757,8 +757,8 @@ hlášení na GitHubu. Žádné hlášení se neodešle, dokud se k tomu sami ne
 
 Přístup k poloze je volitelný a potřebný jen po přidání domácí sítě. Díky němu mohou
 upozornění na tisk, widgety na domovské obrazovce a vaše hodinky používat domácí adresu
-serveru, i když je aplikace zavřená nebo se nepoužívá. Aplikace čte jen název Wi-Fi. Vaše
-poloha se neshromažďuje ani nikam neodesílá.
+serveru, i když je aplikace zavřená nebo se nepoužívá. Aplikace čte jen název Wi-Fi. Tento
+přístup neslouží ke zjišťování ani odesílání vaší polohy.
 
 Otevřený zdrojový kód
 Bambuddy mobile je svobodný software pod licencí AGPL-3.0.
