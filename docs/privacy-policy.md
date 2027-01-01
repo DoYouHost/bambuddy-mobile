@@ -120,8 +120,8 @@ This data is removed when you uninstall the app or clear its storage.
 ## Location and home Wi-Fi networks (optional)
 
 Location access is optional. The app asks for it only when you add a home network, because
-Android tells an app the name of the connected Wi-Fi network only with that access. **Your
-location is not collected, stored or sent anywhere.**
+Android tells an app the name of the connected Wi-Fi network only with that access. **This
+access is not used to find, store or send your location.**
 
 The name tells the app when to use your server's home address. With "Allow all the time" it
 also works in the background, for print alerts, home-screen widgets and your watch, when the
