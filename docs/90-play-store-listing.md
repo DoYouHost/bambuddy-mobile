@@ -253,7 +253,7 @@ entscheidest, einen Fehler aus der App zu melden, werden deine Beschreibung und 
 Diagnoseprotokoll — das du vorher einsehen kannst — als öffentliches GitHub-Issue
 veröffentlicht. Ohne deine Entscheidung wird kein Bericht übertragen.
 
-Der Standortzugriff ist optional und nur für ein Heimnetz nötig. Damit können
+Standortzugriff: optional, nur für ein Heimnetz. Damit können
 Druckbenachrichtigungen, Startbildschirm-Widgets und deine Uhr die Heimadresse deines Servers
 nutzen, auch wenn die App geschlossen ist oder nicht verwendet wird. Die App liest nur den
 WLAN-Namen. Dieser Zugriff dient nicht dazu, deinen Standort zu ermitteln oder zu senden.
@@ -336,7 +336,7 @@ notificar un error desde la app, tu descripción y un registro de diagnóstico �
 revisar antes — se publican como una incidencia abierta en GitHub. No se envía ningún
 informe sin tu decisión.
 
-El acceso a la ubicación es opcional y solo hace falta si añades una red de casa. Con él, las
+El acceso a la ubicación es opcional, solo si añades una red de casa. Con él, las
 alertas de impresión, los widgets de la pantalla de inicio y tu reloj pueden usar la dirección
 doméstica del servidor incluso cuando la app está cerrada o no se usa. La app solo lee el
 nombre del wifi. Este acceso no se usa para averiguar ni enviar tu ubicación.
@@ -600,7 +600,7 @@ Keystore, e só são enviadas ao seu próprio servidor. Se decidir comunicar um 
 partir da aplicação, a sua descrição e um registo de diagnóstico — que lê antes — são
 publicados como um issue público no GitHub. Nenhum relatório é enviado sem a sua decisão.
 
-O acesso à localização é opcional e só é pedido se adicionar uma rede de casa. Com ele, os
+O acesso à localização é opcional, só pedido se adicionar uma rede de casa. Com ele, os
 alertas de impressão, os widgets do ecrã principal e o relógio podem usar o endereço de casa
 do servidor mesmo quando a app está fechada ou não está a ser utilizada. A app lê apenas o
 nome do Wi-Fi. Este acesso não serve para determinar nem enviar a sua localização.
