@@ -66,7 +66,7 @@ double drawnWidth(BuildContext context, String text, [TextStyle? style]) {
     context,
     text,
     own.copyWith(
-      fontWeight: MediaQuery.boldTextOf(context) ? FontWeight.bold : null,
+      fontWeight: MediaQuery.boldTextOf(context) ? DashWeight.bold : null,
       letterSpacing: MediaQuery.maybeLetterSpacingOverrideOf(context),
       wordSpacing: MediaQuery.maybeWordSpacingOverrideOf(context),
       locale: own.locale ?? Localizations.maybeLocaleOf(context),
