@@ -201,7 +201,11 @@ void main() {
         call,
       ) async {
         final args = call.arguments;
-        if (args is Map && args['id'] == 'fleet') writes++;
+        if (call.method == 'saveWidgetData' &&
+            args is Map &&
+            args['id'] == 'fleet') {
+          writes++;
+        }
         return switch (call.method) {
           'getInstalledWidgets' => await (slow?.future ?? Future.value()).then(
             (_) => <Object?>[],

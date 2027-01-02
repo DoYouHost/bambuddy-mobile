@@ -70,7 +70,11 @@ int Function() _countFleetWrites() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   messenger.setMockMethodCallHandler(channel, (call) async {
     final args = call.arguments;
-    if (args is Map && args['id'] == 'fleet') writes++;
+    if (call.method == 'saveWidgetData' &&
+        args is Map &&
+        args['id'] == 'fleet') {
+      writes++;
+    }
     return switch (call.method) {
       'getInstalledWidgets' => <Object?>[],
       'getWidgetData' => null,
