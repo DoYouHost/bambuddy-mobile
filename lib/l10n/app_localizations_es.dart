@@ -13557,4 +13557,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get serverAlertsDesc => 'Alertas de este servidor';
+
+  @override
+  String get inventoryGroupSpools => 'Agrupar bobinas idénticas';
+
+  @override
+  String get inventoryStockByColour => 'Stock por color';
 }

@@ -10,66 +10,8 @@
         android:layout_height="match_parent"
         android:orientation="vertical"
         android:padding="14dp">
+        <include layout="@layout/widget_card_header" />
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-            <include layout="@layout/widget_glyph" />
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginStart="12dp"
-                android:orientation="vertical">
-                <TextView
-                    android:id="@+id/widget_name"
-                    style="@style/WidgetText.Title"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="X1 Carbon" />
-                <TextView
-                    android:id="@+id/widget_sub"
-                    style="@style/WidgetText.Micro"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:visibility="gone"
-                    android:text="" />
-            </LinearLayout>
-            <FrameLayout
-                android:id="@+id/widget_scan"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_marginStart="8dp"
-                android:contentDescription="@string/widget_scan">
-                <ImageView
-                    android:id="@+id/widget_scan_ground"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:scaleType="fitXY"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/widget_tile"
-                    android:tint="@color/widget_row" />
-                <ImageView
-                    android:id="@+id/widget_scan_border"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:scaleType="fitXY"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/widget_tile_border"
-                    android:tint="@color/widget_row_border" />
-                <ImageView
-                    android:id="@+id/widget_scan_icon"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:layout_gravity="center"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/widget_ic_scan"
-                    android:tint="@color/widget_accent" />
-            </FrameLayout>
-        </LinearLayout>
-        <LinearLayout
-            android:id="@+id/widget_job"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
@@ -83,10 +25,9 @@
                 android:layout_marginEnd="12dp"
                 android:adjustViewBounds="true"
                 android:importantForAccessibility="no"
-                android:maxWidth="72dp"
-                android:maxHeight="72dp"
                 android:visibility="gone" />
             <LinearLayout
+                android:id="@+id/widget_job"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -140,16 +81,14 @@
                     <include layout="@layout/widget_pause_note" />
                 </LinearLayout>
             </LinearLayout>
+            <TextView
+                android:id="@+id/widget_text"
+                style="@style/WidgetText.Body"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:maxLines="3"
+                android:visibility="gone" />
         </LinearLayout>
-        <TextView
-            android:id="@+id/widget_text"
-            style="@style/WidgetText.Body"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_marginTop="8dp"
-            android:layout_weight="1"
-            android:gravity="center_vertical"
-            android:maxLines="3"
-            android:visibility="gone" />
     </LinearLayout>
 </FrameLayout>

@@ -3707,5 +3707,7 @@
   "serverNowOn": "Vybraný server: {name}",
   "serverAlreadyAdded": "Tento server už je přidaný",
   "serverOpenSaved": "Otevřít",
-  "serverAlertsDesc": "Upozornění z tohoto serveru"
+  "serverAlertsDesc": "Upozornění z tohoto serveru",
+  "inventoryGroupSpools": "Seskupit shodné cívky",
+  "inventoryStockByColour": "Zásoby podle barvy"
 }

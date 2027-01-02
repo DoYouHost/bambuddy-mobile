@@ -13610,4 +13610,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get serverAlertsDesc => 'Alerty z tego serwera';
+
+  @override
+  String get inventoryGroupSpools => 'Grupuj identyczne szpule';
+
+  @override
+  String get inventoryStockByColour => 'Stan wg koloru';
 }

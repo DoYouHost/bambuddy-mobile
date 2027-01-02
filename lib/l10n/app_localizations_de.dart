@@ -13519,4 +13519,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get serverAlertsDesc => 'Meldungen von diesem Server';
+
+  @override
+  String get inventoryGroupSpools => 'Gleiche Spulen gruppieren';
+
+  @override
+  String get inventoryStockByColour => 'Bestand nach Farbe';
 }

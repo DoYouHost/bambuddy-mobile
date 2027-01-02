@@ -5680,5 +5680,7 @@
   "serverNowOn": "Ahora en {name}",
   "serverAlreadyAdded": "Este servidor ya está añadido",
   "serverOpenSaved": "Abrir",
-  "serverAlertsDesc": "Alertas de este servidor"
+  "serverAlertsDesc": "Alertas de este servidor",
+  "inventoryGroupSpools": "Agrupar bobinas idénticas",
+  "inventoryStockByColour": "Stock por color"
 }

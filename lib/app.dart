@@ -23,7 +23,6 @@ import 'core/watch/watch_push.dart';
 import 'core/theme/dash_theme.dart';
 import 'core/widget/widget_publisher.dart';
 import 'features/archive/outcome_sheet.dart';
-import 'features/controller/controller_picker.dart';
 import 'features/dashboard/background_handover.dart';
 import 'features/dashboard/controls_providers.dart';
 import 'features/dashboard/providers.dart';
@@ -264,18 +263,20 @@ class _BambuddyAppState extends ConsumerState<BambuddyApp> {
     if (uri == null) return;
     if (uri.queryParameters['action'] == 'scan') {
       _triggerSpoolScan();
+    } else {
+      _showPrinters();
     }
-    final printer = int.tryParse(uri.queryParameters['printer'] ?? '');
-    if (printer != null) _showPrinter(printer);
   }
 
-  /// Opens the printer tapped on a widget.
-  void _showPrinter(int id) {
+  void _showPrinters() {
     if (ref.read(serverProfileProvider) == null) return;
     WidgetsBinding.instance
       ..addPostFrameCallback((_) {
         if (!mounted) return;
-        showController(ref.read(routerProvider), id);
+        showPrinters(
+          ref.read(routerProvider),
+          keys: ref.read(appNavigatorKeysProvider),
+        );
       })
       ..ensureVisualUpdate();
   }

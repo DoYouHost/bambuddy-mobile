@@ -345,9 +345,14 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
         PlateList.none;
     final copiesOffered = ref.watch(batchListingProvider).orFalse;
     final position = plates.plates.indexWhere((p) => p.index == _plate);
+    final estimate = plates.estimateFor(
+      _plate,
+      fileSeconds: _source.printTimeSeconds,
+      fileGrams: _source.filamentUsedGrams,
+    );
     final meta = [
-      if (_source.printTimeSeconds case final s?) formatSeconds(l10n, s),
-      if (_source.filamentUsedGrams case final g?) fmtGrams(g),
+      if (estimate.seconds case final s?) formatSeconds(l10n, s),
+      if (estimate.grams case final g?) fmtGrams(g),
     ];
     final top = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -367,10 +372,14 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
-              if (meta.isNotEmpty) ...[
+              // Kept empty until the plates are read: at a large text size the
+              // cards below would move when it fills.
+              if (meta.isNotEmpty ||
+                  _source.printTimeSeconds != null ||
+                  _source.filamentUsedGrams != null) ...[
                 const SizedBox(height: DashSpace.xs),
                 Text(
-                  meta.join(' · '),
+                  meta.isEmpty ? '\u00a0' : meta.join(' · '),
                   style: t.monoLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

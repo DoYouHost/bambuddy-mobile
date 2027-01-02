@@ -189,13 +189,19 @@ class _Card extends StatelessWidget {
               ],
             ),
             if (printer['active'] == true)
-              _job(t, big: big, error: error)
+              _withCover(
+                big: big,
+                child: _job(t, big: big, error: error),
+              )
             else if (rest.isNotEmpty)
-              Text(
-                rest,
-                style: t.body,
-                maxLines: big ? 2 : 3,
-                overflow: TextOverflow.ellipsis,
+              _withCover(
+                big: big,
+                child: Text(
+                  rest,
+                  style: t.body,
+                  maxLines: big ? 2 : 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
           ],
         ),
@@ -203,62 +209,66 @@ class _Card extends StatelessWidget {
     );
   }
 
-  Widget _job(DashTokens t, {required bool big, required String error}) {
+  Widget _withCover({required bool big, required Widget child}) {
     final cover = _text(printer['cover']);
-    final danger = t.microSoft.copyWith(color: t.dangerInk);
     return Row(
-      spacing: DashSpace.md,
       children: [
         if (!big && cover.isNotEmpty)
-          ClipRRect(
-            borderRadius: BorderRadius.circular(DashRadius.md),
-            child: ColoredBox(
-              color: _coverGround,
-              child: SizedBox.square(
-                dimension: DashSize.d72,
-                child: Transform.scale(
-                  scale: _coverZoom,
-                  child: Image.file(
-                    File(cover),
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          Image.file(
+            File(cover),
+            fit: BoxFit.cover,
+            // The ground and the gap come with the picture: without one the
+            // widget gives the words the whole row.
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            frameBuilder: (_, image, _, _) => Padding(
+              padding: const EdgeInsetsDirectional.only(end: DashSpace.md),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(DashRadius.md),
+                child: ColoredBox(
+                  color: _coverGround,
+                  child: SizedBox.square(
+                    dimension: DashSize.d72,
+                    child: Transform.scale(scale: _coverZoom, child: image),
                   ),
                 ),
               ),
             ),
           ),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: DashSpace.xs,
-            children: [
-              if (!big)
-                error.isEmpty
-                    ? _line(printer['file'], t.body)
-                    : _line(error, t.body.copyWith(color: t.dangerInk)),
-              Row(
-                spacing: DashSpace.sm,
-                children: [
-                  Expanded(child: _bar(t, printer)),
-                  _line(printer['percent'], t.monoValue),
-                ],
-              ),
-              Row(
-                spacing: DashSpace.sm,
-                children: [
-                  Expanded(
-                    child: big && error.isNotEmpty
-                        ? _line(error, danger)
-                        : _line(printer[big ? 'end' : 'time'], t.microSoft),
-                  ),
-                  if (_text(printer['pause']).isNotEmpty)
-                    _pause(t, printer)
-                  else if (!big)
-                    _line(printer['layers'], t.microSoft),
-                ],
-              ),
-            ],
-          ),
+        Expanded(child: child),
+      ],
+    );
+  }
+
+  Widget _job(DashTokens t, {required bool big, required String error}) {
+    final danger = t.microSoft.copyWith(color: t.dangerInk);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: DashSpace.xs,
+      children: [
+        if (!big)
+          error.isEmpty
+              ? _line(printer['file'], t.body)
+              : _line(error, t.body.copyWith(color: t.dangerInk)),
+        Row(
+          spacing: DashSpace.sm,
+          children: [
+            Expanded(child: _bar(t, printer)),
+            _line(printer['percent'], t.monoValue),
+          ],
+        ),
+        Row(
+          spacing: DashSpace.sm,
+          children: [
+            Expanded(
+              child: big && error.isNotEmpty
+                  ? _line(error, danger)
+                  : _line(printer[big ? 'end' : 'time'], t.microSoft),
+            ),
+            if (_text(printer['pause']).isNotEmpty)
+              _pause(t, printer)
+            else if (!big)
+              _line(printer['layers'], t.microSoft),
+          ],
         ),
       ],
     );

@@ -3669,5 +3669,7 @@
   "serverNowOn": "当前服务器：{name}",
   "serverAlreadyAdded": "此服务器已添加",
   "serverOpenSaved": "打开",
-  "serverAlertsDesc": "来自此服务器的提醒"
+  "serverAlertsDesc": "来自此服务器的提醒",
+  "inventoryGroupSpools": "合并相同料盘",
+  "inventoryStockByColour": "按颜色查看库存"
 }

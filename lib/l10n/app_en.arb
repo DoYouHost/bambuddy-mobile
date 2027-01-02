@@ -10358,5 +10358,7 @@
   "serverAlertsDesc": "Alerts from this server",
   "@serverAlertsDesc": {
     "description": "Under the \"Notifications\" switch on a server's page: whether this phone announces what happens on that server."
-  }
+  },
+  "inventoryGroupSpools": "Group identical spools",
+  "inventoryStockByColour": "Stock by color"
 }

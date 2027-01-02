@@ -4991,5 +4991,7 @@
   "serverNowOn": "Wybrany serwer: {name}",
   "serverAlreadyAdded": "Ten serwer jest już dodany",
   "serverOpenSaved": "Otwórz",
-  "serverAlertsDesc": "Alerty z tego serwera"
+  "serverAlertsDesc": "Alerty z tego serwera",
+  "inventoryGroupSpools": "Grupuj identyczne szpule",
+  "inventoryStockByColour": "Stan wg koloru"
 }

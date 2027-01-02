@@ -134,6 +134,26 @@ final inertCompactAmsOverrides = [
   printerCardLayoutProvider.overrideWith(_InertPrinterCardLayout.new),
 ];
 
+/// Whether the Filaments list folds identical spools, held in memory: the
+/// screen reads the choice from SharedPreferences while it renders.
+Override groupSpoolsOverride(bool grouped) =>
+    groupSpoolsProvider.overrideWith(() => _InertGroupSpools(grouped));
+
+/// Every spool a row of its own, which is how the list opens on a new install.
+final inertGroupSpoolsOverride = groupSpoolsOverride(false);
+
+class _InertGroupSpools extends GroupSpoolsNotifier {
+  _InertGroupSpools(this._grouped);
+
+  final bool _grouped;
+
+  @override
+  bool build() => _grouped;
+
+  @override
+  Future<void> toggle() async => state = !state;
+}
+
 /// The queue's sort a test asks for, held in memory: the Queue tab reads it
 /// from SharedPreferences, which a test that only draws the list has no use for.
 Override queueOrderOverride(QueuePendingOrder order) =>

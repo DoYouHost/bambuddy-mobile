@@ -79,6 +79,7 @@ void main() {
         tester,
         const InventoryScreen(),
         overrides: [
+          inertGroupSpoolsOverride,
           inventoryProvider.overrideWith(() => _Shelf([_alpha, _beta, _gamma])),
           noServerProfileOverride,
         ],
@@ -143,6 +144,7 @@ void main() {
           ),
         ),
         overrides: [
+          inertGroupSpoolsOverride,
           inventoryProvider.overrideWith(() => shelf),
           noServerProfileOverride,
           inventoryRepositoryOf(backend),

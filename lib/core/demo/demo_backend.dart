@@ -8723,6 +8723,10 @@ class DemoBackend {
         cost: 49.99,
         location: 'Dry box',
       ),
+      // A restock: new and alike, so "Group identical spools" has something to
+      // fold, and the first spool's colour adds up in "Stock by color".
+      for (final shelf in ['Shelf A', 'Shelf A', 'Shelf B'])
+        spool('PLA', 'Basic', 'Black', '000000FF', location: shelf),
     ];
     // Bought from the Bambu store with Filament24 as the alternative, bought
     // at Filament24, and nothing at all — the three states the spool card and
@@ -8739,6 +8743,9 @@ class DemoBackend {
     spools[1]['material_number'] = '15';
     spools[2]['material_number'] = '22';
     spools[3]['material_number'] = 'A-104';
+    for (final restock in spools.skip(9)) {
+      restock['material_number'] = '15';
+    }
     // The three ways a date arrives: an AMS run Bambuddy started (all three
     // figures), one started on the printer (hours only; it never echoes the
     // temperature), and one typed by hand (the date alone). The rest: never.

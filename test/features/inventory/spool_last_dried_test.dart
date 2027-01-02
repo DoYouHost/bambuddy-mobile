@@ -78,6 +78,7 @@ void main() {
         tester,
         const InventoryScreen(),
         overrides: [
+          inertGroupSpoolsOverride,
           inventoryProvider.overrideWith(() => _Shelf(shelf)),
           noServerProfileOverride,
           lastDriedSupportedProvider.overrideWithValue(AsyncData(supported)),
@@ -239,6 +240,7 @@ void main() {
           ),
         ),
         overrides: [
+          inertGroupSpoolsOverride,
           inventoryProvider.overrideWith(() => shelf),
           noServerProfileOverride,
           inventoryRepositoryOf(backend),

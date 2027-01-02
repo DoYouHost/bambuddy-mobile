@@ -49,6 +49,7 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
+          inertGroupSpoolsOverride,
           inventoryProvider.overrideWith(
             () => FixedInventory(
               InventoryState(spools: [spool], assignments: [assignment]),
@@ -171,6 +172,7 @@ void main() {
         ProviderScope(
           retry: neverRetry,
           overrides: [
+            inertGroupSpoolsOverride,
             inventoryProvider.overrideWith(
               () => FixedInventory(InventoryState(spools: [spool])),
             ),

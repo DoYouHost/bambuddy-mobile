@@ -12,12 +12,14 @@ import android.graphics.Paint
 import android.graphics.Shader
 import android.net.Uri
 import android.os.Build
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.util.SizeFCompat
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import page.codeberg.morganmlgman.bambuddy_mobile.WidgetRole.*
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /** Draws one placed widget: the shared pieces of `res/layout/widget_*.xml` and their colours. */
 internal class WidgetPainter(
@@ -48,12 +50,25 @@ internal class WidgetPainter(
         SizeFCompat(110f, tileHeight).takeIf { !big },
         SizeFCompat(WIDE, 48 + 38 * fontScale + max(48f, 20 * fontScale)),
         SizeFCompat(WIDE, cardHeight).takeIf { !big },
+        SizeFCompat(WIDE, tallHeight).takeIf { !big },
+        SizeFCompat(WIDE, tallHeight + 18 * fontScale).takeIf { !big },
+        SizeFCompat(ROOMY, tallHeight + 18 * fontScale).takeIf { !big },
+        SizeFCompat(ROOMY, tallHeight + 18 * fontScale + 40).takeIf { !big },
     ).distinct()
 
     /** The name over the progress bar, and two lines beside them. */
     private val barHeight get() = max(40f, if (big) 16 + 19 * fontScale else 34 * fontScale)
     private val tileHeight get() = 56 + max(40f, 39 * fontScale) + 40 * fontScale
     private val cardHeight get() = 48 + max(48f, 35 * fontScale) + 50 * fontScale
+
+    /** What a tall card holds above its cover: paddings, the header and a gap. */
+    private val tallTop get() = 36 + max(48f, 35 * fontScale)
+
+    /** The same with what stands under the cover, but for the file: two gaps and the bar. */
+    private val tallFrame get() = tallTop + 26
+
+    /** The card stacked, with one line for the file. */
+    private val tallHeight get() = tallFrame + max(84f, 77 * fontScale) + 18 * fontScale
 
     fun single(size: SizeFCompat, fleet: WidgetFleet): RemoteViews {
         val printer = fleet.shownBy(config) ?: return message(fleet.title, fleet.noPrinter)
@@ -66,7 +81,7 @@ internal class WidgetPainter(
                     tight = size.height < barHeight,
                 )
             }
-            size.width >= WIDE -> card(printer, fleet.stale, full = !big && size.height >= cardHeight)
+            size.width >= WIDE -> card(printer, fleet.stale, size)
             else -> tile(printer, fleet.stale, full = !big && size.height >= tileHeight)
         }
         return views.apply {
@@ -76,8 +91,11 @@ internal class WidgetPainter(
         }
     }
 
-    private fun card(printer: WidgetPrinter, stale: String?, full: Boolean) =
-        layout(R.layout.widget_card).apply {
+    private fun card(printer: WidgetPrinter, stale: String?, size: SizeFCompat): RemoteViews {
+        val full = !big && size.height >= cardHeight
+        val tall = !big && size.height >= tallHeight
+        val fileLines = if (size.height >= tallHeight + 18 * fontScale) 2 else 1
+        return layout(if (tall) R.layout.widget_card_tall else R.layout.widget_card).apply {
             val look = Look.of(printer, stale)
             val job = printer.active && stale == null
             glyph(look)
@@ -92,18 +110,30 @@ internal class WidgetPainter(
             tint(R.id.widget_scan_icon, ACCENT)
             setOnClickPendingIntent(R.id.widget_scan, open(SCAN_URI))
 
+            // Beside the cover: the paddings, and a column for the job or the file's name.
+            val coverSide = when {
+                !tall -> COVER_DP
+                job -> minOf(
+                    size.height - tallFrame - fileLines * 18 * fontScale,
+                    size.width - 40 - 66 * fontScale,
+                )
+                else -> max(COVER_DP, size.width - 40 - 90 * fontScale)
+            }
+            val cover = if (full && stale == null) cover(printer.cover, coverSide) else null
+            show(R.id.widget_cover, cover != null)
+            if (cover != null) setImageViewBitmap(R.id.widget_cover, cover)
+
             show(R.id.widget_job, job)
             show(R.id.widget_text, !job)
+            if (tall) show(R.id.widget_job_foot, job)
             if (job) {
-                val cover = if (full) cover(printer.cover) else null
-                show(R.id.widget_cover, cover != null)
-                if (cover != null) setImageViewBitmap(R.id.widget_cover, cover)
                 val fault = printer.error.isNotEmpty()
                 text(
                     R.id.widget_file,
                     if (!full) "" else printer.error.ifEmpty { printer.file },
                     if (fault) DANGER else TEXT,
                 )
+                if (tall) setInt(R.id.widget_file, "setMaxLines", fileLines)
                 progress(printer, look)
                 text(R.id.widget_percent, printer.percent, TEXT)
                 // Without the line above, the fault takes this one.
@@ -123,9 +153,18 @@ internal class WidgetPainter(
                     else -> quip()
                 }
                 text(R.id.widget_text, words, TEXT)
-                setInt(R.id.widget_text, "setMaxLines", if (full) 3 else 2)
+                if (tall) {
+                    // Alone on the card, the words are what there is to see.
+                    val textSize = if (cover == null) 18f else 13f
+                    setTextViewTextSize(R.id.widget_text, TypedValue.COMPLEX_UNIT_SP, textSize)
+                    val fits = (size.height - tallTop) / (textSize * LINE * fontScale)
+                    setInt(R.id.widget_text, "setMaxLines", fits.toInt())
+                } else {
+                    setInt(R.id.widget_text, "setMaxLines", if (full) 3 else 2)
+                }
             }
         }
+    }
 
     private fun tile(printer: WidgetPrinter, stale: String?, full: Boolean) =
         layout(R.layout.widget_tile).apply {
@@ -211,7 +250,7 @@ internal class WidgetPainter(
                 text(R.id.widget_idle, if (counts) fleet.idle else "", MUTED)
                 text(R.id.widget_offline, if (counts) fleet.offline else "", MUTED)
             }
-            setOnClickPendingIntent(R.id.widget_root, open(null))
+            setOnClickPendingIntent(R.id.widget_root, open(PRINTERS_URI))
         }
     }
 
@@ -229,7 +268,7 @@ internal class WidgetPainter(
         ground()
         text(R.id.widget_title, title, TEXT)
         text(R.id.widget_text, body, MUTED)
-        setOnClickPendingIntent(R.id.widget_root, open(null))
+        setOnClickPendingIntent(R.id.widget_root, open(PRINTERS_URI))
     }
 
     // --- Pieces ----------------------------------------------------------------------------
@@ -308,7 +347,7 @@ internal class WidgetPainter(
         }
     }
 
-    private fun open(uri: Uri?) =
+    private fun open(uri: Uri) =
         HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, uri)
 
     private fun printerUri(printer: WidgetPrinter) =
@@ -324,9 +363,16 @@ internal class WidgetPainter(
      * The print's cover with round corners: below Android 12 a widget cannot clip a view.
      * Its middle only, as the server's render leaves a wide margin around the model.
      */
-    private fun cover(path: String): Bitmap? {
+    private fun cover(path: String, sideDp: Float): Bitmap? {
         if (path.isEmpty()) return null
-        val side = (COVER_DP * context.resources.displayMetrics.density).toInt()
+        val side = (sideDp * context.resources.displayMetrics.density).roundToInt()
+        return covers.getOrPut(path to side) { drawCover(path, side) }
+    }
+
+    /** Several sizes of one widget share a cover, and `RemoteViews` sends a shared bitmap once. */
+    private val covers = mutableMapOf<Pair<String, Int>, Bitmap?>()
+
+    private fun drawCover(path: String, side: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(path, bounds)
         var sample = 1
@@ -336,7 +382,7 @@ internal class WidgetPainter(
         val scale = side * COVER_ZOOM / minOf(source.width, source.height)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         val rounded = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
-        val radius = side * COVER_RADIUS_DP / COVER_DP
+        val radius = COVER_RADIUS_DP * context.resources.displayMetrics.density
         val canvas = Canvas(rounded)
         paint.color = COVER_GROUND
         canvas.drawRoundRect(0f, 0f, side.toFloat(), side.toFloat(), radius, radius, paint)
@@ -354,7 +400,13 @@ internal class WidgetPainter(
         /** From here a widget is three cells wide or more. */
         const val WIDE = 190f
 
+        /** From here a tall card has room for a larger cover. */
+        const val ROOMY = 250f
+
         const val QUIP_MS = 15 * 60 * 1000L
+
+        /** Manrope's line, in text sizes. */
+        const val LINE = 1.37f
 
         const val COVER_DP = 72f
         const val COVER_RADIUS_DP = 12f
@@ -364,5 +416,6 @@ internal class WidgetPainter(
         const val COVER_GROUND = 0xFFDDE3DE.toInt()
 
         val SCAN_URI: Uri = Uri.parse("bambuddy://widget?action=scan")
+        val PRINTERS_URI: Uri = Uri.parse("bambuddy://widget")
     }
 }

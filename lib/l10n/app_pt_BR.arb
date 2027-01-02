@@ -3620,5 +3620,7 @@
   "serverNowOn": "Servidor selecionado: {name}",
   "serverAlreadyAdded": "Este servidor já foi adicionado",
   "serverOpenSaved": "Abrir",
-  "serverAlertsDesc": "Alertas deste servidor"
+  "serverAlertsDesc": "Alertas deste servidor",
+  "inventoryGroupSpools": "Agrupar bobinas idênticas",
+  "inventoryStockByColour": "Estoque por cor"
 }

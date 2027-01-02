@@ -80,6 +80,7 @@ void main() {
         ),
       ),
       overrides: [
+        inertGroupSpoolsOverride,
         inventoryProvider.overrideWith(() => inventory),
         noServerProfileOverride,
         suppliersRepositoryProvider.overrideWithValue(suppliers),
@@ -327,6 +328,7 @@ void main() {
         tester,
         const InventoryScreen(),
         overrides: [
+          inertGroupSpoolsOverride,
           inventoryProvider.overrideWith(() => _FakeInventory(spools)),
           noServerProfileOverride,
           suppliersRepositoryProvider.overrideWithValue(FakeSuppliers()),

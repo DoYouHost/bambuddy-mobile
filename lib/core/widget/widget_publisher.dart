@@ -137,12 +137,15 @@ abstract final class WidgetPublisher {
     }
     final covers = <int, String>{};
     DateTime? retryAt;
+    final drawn = await _drawnCovers(server);
     for (final s in statuses.values) {
       if (overtaken()) break;
       // The server keeps one address for "the current print", so a print that
       // ended must not lend its picture to the next. A calibration has none.
       if (!WidgetStatus.isActive(s) || s.isCalibration) {
         WidgetCoverCache.reset(s.id);
+        final kept = drawn[(s.id, activePrintLabel(s), s.gcodeFile)];
+        if (kept != null) covers[s.id] = kept;
       } else if (shown.contains(s.id) && s.coverPath() != null) {
         final path = await fetchCover(s);
         if (path != null) {
@@ -153,6 +156,29 @@ abstract final class WidgetPublisher {
       }
     }
     return (covers, retryAt);
+  }
+
+  /// The covers now on the widgets, by printer and print. The server names no
+  /// cover once a print ends, so a finished one keeps the picture it was printed
+  /// with. Read from the storage: the other isolate may have drawn it.
+  static Future<Map<(int, String, String?), String>> _drawnCovers(
+    String server,
+  ) async {
+    final fleet = await WidgetStore.loadFleet();
+    final printers = fleet?['printers'];
+    return {
+      // Another server numbers its printers from one too.
+      if (fleet?['server'] == server && printers is List)
+        for (final p in printers)
+          if (p case {
+            'id': final int id,
+            'file': final String file,
+            // Two plates of one project share the name.
+            'gcode': final String? gcode,
+            'cover': final String cover,
+          } when file.isNotEmpty)
+            (id, file, gcode): cover,
+    };
   }
 
   /// Writes down that the server answered, so an idle fleet that has nothing to

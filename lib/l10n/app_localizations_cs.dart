@@ -13512,4 +13512,10 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get serverAlertsDesc => 'Upozornění z tohoto serveru';
+
+  @override
+  String get inventoryGroupSpools => 'Seskupit shodné cívky';
+
+  @override
+  String get inventoryStockByColour => 'Zásoby podle barvy';
 }

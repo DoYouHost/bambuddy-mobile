@@ -12,6 +12,7 @@ import 'package:bambuddy_mobile/features/inventory/inventory_providers.dart';
 import 'package:bambuddy_mobile/features/inventory/inventory_screen.dart';
 import 'package:bambuddy_mobile/features/inventory/profile_defaults_screen.dart';
 import 'package:bambuddy_mobile/features/inventory/spool_scanner_screen.dart';
+import 'package:bambuddy_mobile/features/inventory/stock_by_colour_screen.dart';
 import 'package:bambuddy_mobile/features/label_printer/label_printer_providers.dart';
 import 'package:bambuddy_mobile/l10n/app_localizations.dart';
 import 'package:bambuddy_mobile/providers.dart';
@@ -109,6 +110,29 @@ void main() {
     overrides: [_failingShelf],
     home: () => const InventoryScreen(),
     shows: find.text(pl.retry),
+  );
+
+  a11ySurface(
+    'inventory, identical spools folded and one group open',
+    prefs: const {'inventory_group_spools': true},
+    home: () => const InventoryScreen(),
+    arrange: (tester) => a11yTap(tester, byLogId('inventory.group_expand')),
+    shows: byLogId('inventory.grouped_spool'),
+  );
+
+  a11ySurface(
+    'inventory, a folded group picked',
+    prefs: const {'inventory_group_spools': true},
+    home: () => const InventoryScreen(),
+    arrange: (tester) =>
+        a11yLongPress(tester, byLogId('inventory.spool_group')),
+    shows: find.text(pl.inventorySelectedCount(3)),
+  );
+
+  a11ySurface(
+    'stock by colour',
+    home: () => const StockByColourScreen(),
+    shows: find.text('Basic · Black'),
   );
 
   // --- Filters ---
@@ -559,7 +583,7 @@ void main() {
     'inventory, detail sheet of an unassigned spool',
     home: () => const InventoryScreen(),
     arrange: (tester) async {
-      await tester.tap(find.text(_loose));
+      await a11yTap(tester, find.text(_loose));
     },
     shows: byLogId('spool_actions.assign'),
   );
@@ -1044,7 +1068,7 @@ Future<void> _openLabelOptions(WidgetTester tester) async {
 }
 
 Future<void> _openAssign(WidgetTester tester) async {
-  await tester.tap(find.text(_loose));
+  await a11yTap(tester, find.text(_loose));
   await settle(tester);
   await tester.tap(byLogId('spool_actions.assign'));
   await settle(tester);

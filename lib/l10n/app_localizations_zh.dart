@@ -12798,4 +12798,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get serverAlertsDesc => '来自此服务器的提醒';
+
+  @override
+  String get inventoryGroupSpools => '合并相同料盘';
+
+  @override
+  String get inventoryStockByColour => '按颜色查看库存';
 }

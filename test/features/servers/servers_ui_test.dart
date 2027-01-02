@@ -369,6 +369,43 @@ void main() {
       expect(said(pl.serverNowOn('Work')), findsOneWidget);
       await end(tester);
     });
+
+    testWidgets('a tap on a home-screen widget reaches the printers of the '
+        'server moved to', (tester) async {
+      await start(tester, [_work, _home]);
+      void tapWidget() => showPrinters(
+        container.read(routerProvider),
+        keys: container.read(appNavigatorKeysProvider),
+      );
+      unawaited(
+        container
+            .read(serverProfileProvider.notifier)
+            .select(container.read(serversProvider).last.id),
+      );
+      // One more in the middle of the move.
+      await tester.pump();
+      await tester.pump();
+      tapWidget();
+      await settle(tester);
+      expect(selected(), 'Work');
+      expect(path(), '/');
+      expect(said(pl.serverNowOn('Work')), findsOneWidget);
+
+      final tab = container.read(appNavigatorKeysProvider).branches.first;
+      unawaited(
+        tab.currentState!.push(
+          MaterialPageRoute<void>(builder: (_) => const Text('cover')),
+        ),
+      );
+      await settle(tester);
+      expect(find.text('cover'), findsOneWidget);
+      tapWidget();
+      await settle(tester);
+      expect(find.text('cover'), findsNothing);
+      expect(path(), '/');
+      expect(tester.takeException(), isNull);
+      await end(tester);
+    });
   });
 
   group('the settings', () {

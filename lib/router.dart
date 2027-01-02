@@ -8,7 +8,7 @@ import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_usage/app_usage.dart' show UsageRouteTracker;
 import 'package:app_report_ui/app_report_ui.dart';
 import 'package:app_usage_ui/app_usage_ui.dart' show usageReporterProvider;
-import 'core/app_context.dart' show openPath;
+import 'core/app_context.dart' show isSigningIn, openPath;
 import 'core/kept_for_server.dart';
 import 'core/theme/dash_theme.dart';
 import 'features/announcements/announcements_screen.dart';
@@ -38,6 +38,7 @@ import 'features/maintenance/maintenance_settings.dart';
 import 'features/alarm/alarm_settings_screen.dart';
 import 'features/notifications/notification_settings_screen.dart';
 import 'features/inventory/profile_defaults_screen.dart';
+import 'features/inventory/stock_by_colour_screen.dart';
 import 'features/settings/archive_settings_screen.dart';
 import 'features/settings/pause_warning_screen.dart';
 import 'features/settings/queue_settings_screen.dart';
@@ -105,14 +106,52 @@ const _switchingPath = '/switching';
 /// Whether the screens of the server just left are still being taken down.
 bool isSwitchingServer(GoRouter router) => openPath(router) == _switchingPath;
 
-/// The server the last router was built for, and that router's tabs.
+/// The server the last router was built for, and that router's navigators.
 final _routedServerProvider = Provider((_) => _RoutedServer());
 
 class _RoutedServer {
   bool any = false;
   String? id;
-  List<GlobalKey<NavigatorState>> tabs = const [];
+  AppNavigatorKeys? keys;
 }
+
+/// The navigators of the router in use.
+final appNavigatorKeysProvider = Provider<AppNavigatorKeys>((ref) {
+  ref.watch(routerProvider);
+  return ref.read(_routedServerProvider).keys!;
+});
+
+/// Brings up the printers screen with nothing left open over it, for a tap from
+/// outside the app. `go` alone keeps the dialogs, sheets and plain
+/// `Navigator.push` screens: the router does not know them.
+///
+/// A window that cannot be dismissed stays, with what was over it closed: a new
+/// API key is shown only there, and the slice screen leaves by itself once its
+/// progress closes. Over the tabs it also keeps the user where they are, as `go`
+/// would drop the page it belongs to.
+void showPrinters(GoRouter router, {required AppNavigatorKeys keys}) {
+  // A move to another server ends on the printers screen by itself.
+  if (isSigningIn(router) || isSwitchingServer(router)) return;
+  final (:root, :branches) = keys;
+  if (!_closeWindows(root)) return;
+  _closeWindows(branches.first);
+  router.go('/');
+}
+
+/// Whether all of them closed.
+bool _closeWindows(GlobalKey<NavigatorState> navigator) {
+  var held = false;
+  navigator.currentState?.popUntil((route) {
+    held = route is PopupRoute && !_dismissible(route);
+    // An open drawer is no route: it is popped inside the screen's own.
+    return held || (route.isFirst && !route.willHandlePopInternally);
+  });
+  return !held;
+}
+
+bool _dismissible(PopupRoute<Object?> route) =>
+    route.barrierDismissible &&
+    route.popDisposition != RoutePopDisposition.doNotPop;
 
 /// App router with bottom navigation bar shell (Material 3).
 /// /setup route stays outside shell — shown without NavigationBar.
@@ -123,7 +162,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   // server gets a router of its own.
   final routed = ref.read(_routedServerProvider);
   final switching = hasProfile && routed.any && routed.id != server;
-  final left = routed.tabs;
+  final left = routed.keys?.branches ?? const [];
   final moved = routed.id != null;
   // The shell's own each time: the old one may still be going when the new one
   // comes.
@@ -131,7 +170,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   routed
     ..any |= hasProfile
     ..id = server
-    ..tabs = keys.branches;
+    ..keys = keys;
   // Diagnostic log: the probe follows the location, and a `ModalObserver` per
   // navigator catches what is pushed over a screen (a sheet opened inside a tab
   // goes on that tab's navigator). Both must exist before the router —
@@ -315,6 +354,12 @@ GoRouter buildAppRouter({
 
       // The server's sidebar links — full screen outside shell (pushed from drawer).
       GoRoute(path: '/links', builder: (_, _) => const ExternalLinksScreen()),
+
+      // Stock by colour — full screen outside shell (pushed from Filaments).
+      GoRoute(
+        path: '/inventory/stock',
+        builder: (_, _) => const StockByColourScreen(),
+      ),
 
       // Archive statistics — full screen outside shell (pushed from drawer).
       GoRoute(path: '/stats', builder: (_, _) => const StatisticsScreen()),

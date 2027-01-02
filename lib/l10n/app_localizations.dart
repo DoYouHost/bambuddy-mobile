@@ -21865,6 +21865,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Alerts from this server'**
   String get serverAlertsDesc;
+
+  /// No description provided for @inventoryGroupSpools.
+  ///
+  /// In en, this message translates to:
+  /// **'Group identical spools'**
+  String get inventoryGroupSpools;
+
+  /// No description provided for @inventoryStockByColour.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock by color'**
+  String get inventoryStockByColour;
 }
 
 class _AppLocalizationsDelegate
