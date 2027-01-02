@@ -3611,7 +3611,6 @@
   "oidcFailed": "Não foi possível iniciar sessão. Tente novamente.",
   "oidcNoExternalUrl": "O bambuddy não sabe o seu próprio endereço. Um administrador tem de definir o URL externo nas definições.",
   "serverPageTitle": "Servidor",
-  "serverPageSubtitle": "Endereços, certificados, terminar sessão",
   "addressOwnCertificate": "Certificado próprio",
   "addressNothingSet": "Nenhum",
   "serverKeptNote": "As impressoras, as impressões e os ficheiros ficam no servidor.",

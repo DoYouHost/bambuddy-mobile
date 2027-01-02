@@ -5671,7 +5671,6 @@
   "oidcFailed": "No se pudo iniciar sesión. Inténtalo de nuevo.",
   "oidcNoExternalUrl": "bambuddy no conoce su propia dirección. Un administrador tiene que definir la URL externa en los ajustes.",
   "serverPageTitle": "Servidor",
-  "serverPageSubtitle": "Direcciones, certificados, cierre de sesión",
   "addressOwnCertificate": "Certificado propio",
   "addressNothingSet": "Ninguno",
   "serverKeptNote": "Las impresoras, las impresiones y los archivos se quedan en el servidor.",

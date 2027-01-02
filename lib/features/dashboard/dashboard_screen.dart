@@ -13,7 +13,7 @@ import '../../core/api/ws_client.dart';
 import '../../core/auth/auth_headers.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_server_ui/app_server_ui.dart'
-    show ServerSwitcherChip, ServerSwitcherList;
+    show ServerLocalizations, ServerSwitcherList;
 import 'package:app_report_ui/app_report_ui.dart' show bugReportRoute;
 import 'package:app_usage_ui/app_usage_ui.dart' show askForUsageStats;
 import '../../core/format/duration_format.dart';
@@ -1048,36 +1048,21 @@ class _AppDrawerState extends ConsumerState<_AppDrawer> {
                               ),
                               const SizedBox(width: DashSpace.lg),
                               Expanded(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Bambuddy',
-                                      style: t.display.copyWith(
-                                        letterSpacing: DashTracking.label,
-                                      ),
-                                    ),
-                                    if (!several) ...[
-                                      const SizedBox(height: DashSpace.xs),
-                                      _ProfileChip(label: widget.profileLabel),
-                                    ],
-                                  ],
-                                ),
+                                child: several
+                                    ? _HeaderName(
+                                        server: servers
+                                            .firstWhere((s) => s.selected)
+                                            .name,
+                                        expanded: _switching,
+                                        onTap: () => setState(
+                                          () => _switching = !_switching,
+                                        ),
+                                      )
+                                    : _HeaderName(server: widget.profileLabel),
                               ),
                               const AnnouncementsHeaderButton(),
                             ],
                           ),
-                          if (several) ...[
-                            const SizedBox(height: DashSpace.md),
-                            ServerSwitcherChip(
-                              area: 'drawer',
-                              name: servers.firstWhere((s) => s.selected).name,
-                              expanded: _switching,
-                              onPressed: () =>
-                                  setState(() => _switching = !_switching),
-                            ),
-                          ],
                         ],
                       ),
                     ),
@@ -1108,7 +1093,7 @@ class _AppDrawerState extends ConsumerState<_AppDrawer> {
                       },
                       onManage: () {
                         Scaffold.of(context).closeDrawer();
-                        context.push('/settings/app');
+                        context.push('/settings/servers');
                       },
                     )
                   else ...[
@@ -1210,6 +1195,19 @@ class _AppDrawerState extends ConsumerState<_AppDrawer> {
                           context.push('/pipelines');
                         },
                         id: 'drawer.pipelines',
+                      ),
+                    // Signing out there would end the tour's demo.
+                    if (!inTour)
+                      _DrawerTile(
+                        icon: Icons.lan_outlined,
+                        label: several
+                            ? ServerLocalizations.of(context).serverServers
+                            : l10n.serverPageTitle,
+                        onTap: () {
+                          Navigator.pop(context);
+                          context.push('/settings/servers');
+                        },
+                        id: 'drawer.servers',
                       ),
                     _DrawerTile(
                       icon: Icons.settings_outlined,
@@ -1353,12 +1351,72 @@ class _DrawerVersions extends ConsumerWidget {
   }
 }
 
+/// The application's name over the server's. With [onTap] the two together open
+/// the switcher: a target tall enough without making the header any taller.
+class _HeaderName extends StatelessWidget {
+  const _HeaderName({required this.server, this.expanded = false, this.onTap});
+
+  final String? server;
+  final bool expanded;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = DashTokens.of(context);
+    final name = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Bambuddy',
+          style: t.display.copyWith(letterSpacing: DashTracking.label),
+        ),
+        const SizedBox(height: DashSpace.xs),
+        _ProfileChip(
+          label: server,
+          arrow: onTap == null
+              ? null
+              : expanded
+              ? Icons.expand_less_rounded
+              : Icons.expand_more_rounded,
+        ),
+      ],
+    );
+    if (onTap == null) return name;
+    return logTag(
+      'drawer.switcher',
+      expanded: expanded,
+      MergeSemantics(
+        child: Semantics(
+          button: true,
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(DashRadius.md),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: double.infinity,
+                  minHeight: DashSize.d48,
+                ),
+                child: name,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Profile label (server address) as gentle "chip" under app name.
 /// When no profile — hide to not leave blank space.
 class _ProfileChip extends StatelessWidget {
-  const _ProfileChip({required this.label});
+  const _ProfileChip({required this.label, this.arrow});
 
   final String? label;
+  final IconData? arrow;
 
   @override
   Widget build(BuildContext context) {
@@ -1383,6 +1441,10 @@ class _ProfileChip extends StatelessWidget {
               style: t.label.copyWith(color: t.textSecondary),
             ),
           ),
+          if (arrow != null) ...[
+            const SizedBox(width: DashSpace.xs),
+            Icon(arrow, size: DashIcon.xs, color: t.textSecondary),
+          ],
         ],
       ),
     );

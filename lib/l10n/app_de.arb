@@ -5671,7 +5671,6 @@
   "oidcFailed": "Die Anmeldung hat nicht geklappt. Versuche es erneut.",
   "oidcNoExternalUrl": "bambuddy kennt seine eigene Adresse nicht. Ein Administrator muss die externe URL in den Einstellungen festlegen.",
   "serverPageTitle": "Server",
-  "serverPageSubtitle": "Adressen, Zertifikate, Abmeldung",
   "addressOwnCertificate": "Eigenes Zertifikat",
   "addressNothingSet": "Keine",
   "serverKeptNote": "Drucker, Drucke und Dateien bleiben auf dem Server.",

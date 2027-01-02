@@ -13481,9 +13481,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get serverPageTitle => 'Servidor';
 
   @override
-  String get serverPageSubtitle => 'Endereços, certificados, terminar sessão';
-
-  @override
   String get addressOwnCertificate => 'Certificado próprio';
 
   @override
@@ -27003,9 +27000,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get serverPageTitle => 'Servidor';
-
-  @override
-  String get serverPageSubtitle => 'Endereços, certificados, sair da conta';
 
   @override
   String get addressOwnCertificate => 'Certificado próprio';

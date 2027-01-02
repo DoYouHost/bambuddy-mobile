@@ -3698,7 +3698,6 @@
   "oidcFailed": "Přihlášení se nezdařilo. Zkuste to znovu.",
   "oidcNoExternalUrl": "Bambuddy nezná svou adresu. Správce musí v nastavení zadat externí URL.",
   "serverPageTitle": "Server",
-  "serverPageSubtitle": "Adresy, certifikáty, odhlášení",
   "addressOwnCertificate": "Vlastní certifikát",
   "addressNothingSet": "Žádné",
   "serverKeptNote": "Tiskárny, tisky a soubory zůstanou na serveru.",

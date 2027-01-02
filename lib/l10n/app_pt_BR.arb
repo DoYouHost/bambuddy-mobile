@@ -3611,7 +3611,6 @@
   "oidcFailed": "Não foi possível entrar. Tente novamente.",
   "oidcNoExternalUrl": "O bambuddy não sabe o próprio endereço. Um administrador precisa definir a URL externa nas configurações.",
   "serverPageTitle": "Servidor",
-  "serverPageSubtitle": "Endereços, certificados, sair da conta",
   "addressOwnCertificate": "Certificado próprio",
   "addressNothingSet": "Nenhum",
   "serverKeptNote": "As impressoras, as impressões e os arquivos ficam no servidor.",

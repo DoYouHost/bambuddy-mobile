@@ -13352,9 +13352,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverPageTitle => 'Server';
 
   @override
-  String get serverPageSubtitle => 'Addresses, certificates, sign-out';
-
-  @override
   String get addressOwnCertificate => 'Own certificate';
 
   @override

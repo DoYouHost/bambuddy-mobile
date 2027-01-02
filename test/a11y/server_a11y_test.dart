@@ -1,6 +1,6 @@
 import 'package:app_server/app_server.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
-import 'package:bambuddy_mobile/features/settings/app_settings_screen.dart';
+import 'package:bambuddy_mobile/features/servers/servers_screen.dart';
 import 'package:bambuddy_mobile/features/settings/server_screen.dart';
 import 'package:bambuddy_mobile/features/setup/local_address_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
@@ -87,13 +87,13 @@ void main() {
   );
 
   a11ySurface(
-    'app settings, several servers',
+    'several servers',
     demo: false,
     overrides: [
       ..._on(const OnWifi('Home')),
       serversProvider.overrideWithValue(const [_profile, _other]),
     ],
-    home: () => const AppSettingsScreen(),
+    home: () => const ServersScreen(),
     shows: find.text('Workshop on the other side of town'),
   );
 

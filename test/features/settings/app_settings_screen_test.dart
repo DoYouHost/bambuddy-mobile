@@ -11,8 +11,6 @@ import 'package:bambuddy_mobile/features/dashboard/card_collapse_providers.dart'
 import 'package:bambuddy_mobile/features/news/news_providers.dart';
 import 'package:bambuddy_mobile/features/settings/demo_printers_provider.dart';
 import 'package:bambuddy_mobile/features/settings/app_settings_screen.dart';
-import 'package:bambuddy_mobile/features/settings/server_screen.dart';
-import 'package:bambuddy_mobile/features/tour/tour_beacon.dart';
 import 'package:bambuddy_mobile/features/wall/wall_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:bambuddy_mobile/features/usage/usage_wiring.dart';
@@ -92,30 +90,6 @@ void main() {
       container.read(settingsRepositoryProvider).loadPrinterCardsCollapsed(),
       isTrue,
     );
-  });
-
-  testWidgets('one entry leads to the server page', (tester) async {
-    await pumpScreen(
-      tester,
-      extra: [fakeServerProfileOverride(), inertBackgroundMonitorOverride],
-    );
-    expect(byLogId('app_settings.cert_import'), findsNothing);
-    await tester.tap(byLogId('app_settings.server'));
-    await tester.pumpAndSettle();
-    expect(find.byType(ServerScreen), findsOneWidget);
-    expect(byLogId('server.address_default'), findsOneWidget);
-    expect(byLogId('server.sign_out_remove'), findsOneWidget);
-  });
-
-  testWidgets('the tour shows no way to sign out of its demo', (tester) async {
-    await pumpScreen(
-      tester,
-      extra: [
-        fakeServerProfileOverride(),
-        tourBeaconProvider.overrideWithValue(TourBeacon((_) {})),
-      ],
-    );
-    expect(byLogId('app_settings.server'), findsNothing);
   });
 
   testWidgets(

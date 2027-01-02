@@ -13523,10 +13523,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get serverPageTitle => 'Servidor';
 
   @override
-  String get serverPageSubtitle =>
-      'Direcciones, certificados, cierre de sesión';
-
-  @override
   String get addressOwnCertificate => 'Certificado propio';
 
   @override

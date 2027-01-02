@@ -3660,7 +3660,6 @@
   "oidcFailed": "登录未成功，请重试。",
   "oidcNoExternalUrl": "bambuddy 不知道自己的地址。管理员需要在其设置中填写外部 URL。",
   "serverPageTitle": "服务器",
-  "serverPageSubtitle": "地址、证书、退出登录",
   "addressOwnCertificate": "自有证书",
   "addressNothingSet": "无",
   "serverKeptNote": "打印机、打印记录和文件会保留在服务器上。",

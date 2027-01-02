@@ -10323,7 +10323,6 @@
   "@serverPageTitle": {
     "description": "Title of the page with a server's addresses, and of the settings entry that opens it."
   },
-  "serverPageSubtitle": "Addresses, certificates, sign-out",
   "addressOwnCertificate": "Own certificate",
   "@addressOwnCertificate": {
     "description": "Under a server address: a certificate was imported for it."

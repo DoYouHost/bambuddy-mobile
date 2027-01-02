@@ -5671,7 +5671,6 @@
   "oidcFailed": "La connexion a échoué. Réessayez.",
   "oidcNoExternalUrl": "bambuddy ne connaît pas sa propre adresse. Un administrateur doit définir l’URL externe dans les paramètres.",
   "serverPageTitle": "Serveur",
-  "serverPageSubtitle": "Adresses, certificats, déconnexion",
   "addressOwnCertificate": "Certificat personnalisé",
   "addressNothingSet": "Aucun",
   "serverKeptNote": "Les imprimantes, les impressions et les fichiers restent sur le serveur.",

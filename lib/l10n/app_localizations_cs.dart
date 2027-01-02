@@ -13480,9 +13480,6 @@ class AppLocalizationsCs extends AppLocalizations {
   String get serverPageTitle => 'Server';
 
   @override
-  String get serverPageSubtitle => 'Adresy, certifikáty, odhlášení';
-
-  @override
   String get addressOwnCertificate => 'Vlastní certifikát';
 
   @override

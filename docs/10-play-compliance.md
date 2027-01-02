@@ -169,7 +169,7 @@ Drive). Android 11+, English UI, fresh install, the release build, a server whos
 default address does not answer, so that the alert can only come over the local one.
 The phone's own upright picture with one plain caption above it. No real SSID, address
 or credential that should not be public. Cut typing and waiting, never dialog text.
-Shots: App settings → Server → add the local address; "Add current network"; the first
+Shots: menu → Server → add the local address; "Add current network"; the first
 disclosure; Android's prompt; the second disclosure; "Allow all the time"; the app
 swiped away; the alert.
 

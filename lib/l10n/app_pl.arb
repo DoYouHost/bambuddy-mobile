@@ -4982,7 +4982,6 @@
   "oidcFailed": "Logowanie się nie powiodło. Spróbuj ponownie.",
   "oidcNoExternalUrl": "Bambuddy nie zna swojego adresu. Administrator musi podać zewnętrzny adres URL w ustawieniach bambuddy.",
   "serverPageTitle": "Serwer",
-  "serverPageSubtitle": "Adresy, certyfikaty, wylogowanie",
   "addressOwnCertificate": "Własny certyfikat",
   "addressNothingSet": "Brak",
   "serverKeptNote": "Drukarki, wydruki i pliki zostają na serwerze.",

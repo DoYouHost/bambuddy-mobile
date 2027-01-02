@@ -43,6 +43,7 @@ import 'features/settings/pause_warning_screen.dart';
 import 'features/settings/queue_settings_screen.dart';
 import 'features/settings/server_label_printer_screen.dart';
 import 'features/label_printer/label_printer_screen.dart';
+import 'features/servers/servers_screen.dart';
 import 'features/settings/app_settings_screen.dart';
 import 'features/settings/server_settings_screen.dart';
 import 'features/settings/wled_settings_screen.dart';
@@ -205,6 +206,11 @@ GoRouter buildAppRouter({
       GoRoute(
         path: '/settings/app',
         builder: (_, _) => const AppSettingsScreen(),
+      ),
+
+      GoRoute(
+        path: '/settings/servers',
+        builder: (_, _) => const ServersScreen(),
       ),
 
       GoRoute(path: '/settings/tips', builder: (_, _) => const TipsScreen()),

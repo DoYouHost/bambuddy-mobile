@@ -8,7 +8,8 @@ import 'package:bambuddy_mobile/data/server_settings_repository.dart';
 import 'package:bambuddy_mobile/features/dashboard/background_handover.dart';
 import 'package:bambuddy_mobile/features/dashboard/dashboard_screen.dart';
 import 'package:bambuddy_mobile/features/servers/add_server.dart';
-import 'package:bambuddy_mobile/features/settings/app_settings_screen.dart';
+import 'package:bambuddy_mobile/features/servers/servers_screen.dart';
+import 'package:bambuddy_mobile/features/tour/tour_beacon.dart';
 import 'package:bambuddy_mobile/features/settings/server_screen.dart';
 import 'package:bambuddy_mobile/features/setup/setup_screen.dart';
 import 'package:bambuddy_mobile/features/tour/tour_screen.dart';
@@ -193,6 +194,46 @@ void main() {
       },
     );
 
+    for (final scale in [1.0, ...testTextScales]) {
+      testWidgets('takes the place and the room of the label of one server, '
+          'text $scale', (tester) async {
+        Future<(Rect, double)> measure(List<ServerProfile> servers) async {
+          await start(tester, servers, scale: scale);
+          await openDrawer(tester);
+          final at = (
+            tester.getRect(
+              find.descendant(
+                of: find.byType(Drawer),
+                matching: find.text(servers.last.label!),
+              ),
+            ),
+            tester.getTopLeft(byLogId('drawer.files')).dy,
+          );
+          await end(tester);
+          return at;
+        }
+
+        final (label, list) = await measure([_home]);
+        final (switcher, listUnder) = await measure([_work, _home]);
+        expect(switcher.topLeft, label.topLeft);
+        expect(listUnder, list);
+      });
+    }
+
+    testWidgets('a long name is cut, not wrapped', (tester) async {
+      await start(tester, [
+        _home,
+        _saved(1, label: 'Workshop on the other side of town'),
+      ], scale: testTextScales.last);
+      await openDrawer(tester);
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(byLogId('drawer.switcher')).height,
+        greaterThanOrEqualTo(kMinInteractiveDimension),
+      );
+      await end(tester);
+    });
+
     testWidgets('the one in use only closes the drawer', (tester) async {
       await start(tester, [_work, _home]);
       await openSwitcher(tester);
@@ -250,8 +291,8 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       await tap(tester, byLogId('drawer.manage_servers'));
-      expect(path(), '/settings/app');
-      expect(byLogId('app_settings.server_open'), findsNWidgets(10));
+      expect(path(), '/settings/servers');
+      expect(byLogId('servers.server_open'), findsNWidgets(10));
       expect(tester.takeException(), isNull);
       await end(tester);
     });
@@ -302,8 +343,8 @@ void main() {
         'snack that could undo', (tester) async {
       await start(tester, [_work, _home]);
       await openDrawer(tester);
-      await tap(tester, byLogId('drawer.app_settings'));
-      await tap(tester, byLogId('app_settings.server_open').first);
+      await tap(tester, byLogId('drawer.servers'));
+      await tap(tester, byLogId('servers.server_open').first);
       expect(find.byType(ServerScreen), findsOneWidget);
       await tap(tester, byLogId('server.address_default'));
       expect(byLogId('server.address_save'), findsOneWidget);
@@ -322,7 +363,7 @@ void main() {
       expect(selected(), 'Work');
       expect(byLogId('server.address_save'), findsNothing);
       expect(find.byType(ServerScreen), findsNothing);
-      expect(find.byType(AppSettingsScreen), findsNothing);
+      expect(find.byType(ServersScreen), findsNothing);
       expect(find.text('Undo'), findsNothing);
       expect(undone, isFalse);
       expect(said(pl.serverNowOn('Work')), findsOneWidget);
@@ -331,18 +372,64 @@ void main() {
   });
 
   group('the settings', () {
-    testWidgets('one server has its entry, and its page starts a second one', (
+    for (final scale in [1.0, ...testTextScales]) {
+      testWidgets('the drawer leads straight to the page of the one server, '
+          'text $scale', (tester) async {
+        await start(tester, [_home], scale: scale);
+        await openDrawer(tester);
+        expect(row('drawer.servers', pl.serverPageTitle), findsOneWidget);
+        await tap(tester, byLogId('drawer.servers'));
+        expect(byLogId('servers.server_open'), findsNothing);
+        expect(byLogId('server.address_default'), findsOneWidget);
+        expect(byLogId('server.sign_out_remove'), findsOneWidget);
+        expect(byLogId('server.name'), findsNothing);
+        expect(tester.takeException(), isNull);
+
+        await tap(tester, byLogId('server.add_server'));
+        expect(find.byType(SetupScreen), findsOneWidget);
+        await end(tester);
+      });
+
+      testWidgets('with several it leads to the list, text $scale', (
+        tester,
+      ) async {
+        await start(tester, [_work, _home], scale: scale);
+        await openDrawer(tester);
+        await tap(tester, byLogId('drawer.servers'));
+        expect(byLogId('servers.server_open'), findsNWidgets(2));
+        expect(byLogId('server.address_default'), findsNothing);
+        expect(tester.takeException(), isNull);
+        await end(tester);
+      });
+    }
+
+    testWidgets(
+      'with the other one removed, the page of the one left is there',
+      (tester) async {
+        await start(tester, [_work, _home]);
+        unawaited(container.read(routerProvider).push('/settings/servers'));
+        await settle(tester);
+        await tap(tester, row('servers.server_open', 'Work'));
+        await tap(tester, byLogId('server.sign_out_remove'));
+        await tap(tester, byLogId('server.remove_confirm.confirm'));
+        expect(selected(), 'Home');
+        expect(byLogId('servers.server_open'), findsNothing);
+        expect(find.text(_home.baseUrl), findsOneWidget);
+        await end(tester);
+      },
+    );
+
+    testWidgets('the tour shows no way to sign out of its demo', (
       tester,
     ) async {
-      await start(tester, [_home]);
-      unawaited(container.read(routerProvider).push('/settings/app'));
-      await settle(tester);
-      expect(byLogId('app_settings.server_open'), findsNothing);
-      await tap(tester, byLogId('app_settings.server'));
-      expect(find.text(pl.serverPageTitle), findsWidgets);
-      expect(byLogId('server.name'), findsNothing);
-      await tap(tester, byLogId('server.add_server'));
-      expect(find.byType(SetupScreen), findsOneWidget);
+      await start(
+        tester,
+        [_home],
+        extra: [tourBeaconProvider.overrideWithValue(TourBeacon((_) {}))],
+      );
+      await openDrawer(tester);
+      expect(byLogId('drawer.app_settings'), findsOneWidget);
+      expect(byLogId('drawer.servers'), findsNothing);
       await end(tester);
     });
 
@@ -351,11 +438,11 @@ void main() {
           'list shows it (text x$scale)', (tester) async {
         await start(tester, [_saved(1, label: 'Attic'), _home], scale: scale);
         final attic = settings.loadServers().last.id;
-        unawaited(container.read(routerProvider).push('/settings/app'));
+        unawaited(container.read(routerProvider).push('/settings/servers'));
         await settle(tester);
         expect(find.byIcon(Icons.notifications_off_outlined), findsNothing);
 
-        await tap(tester, row('app_settings.server_open', 'Attic'));
+        await tap(tester, row('servers.server_open', 'Attic'));
         await tap(tester, byLogId('server.alerts'));
         expect(settings.loadAlertsMuted(attic), isTrue);
         expect(settings.loadAlertsMuted(settings.loadProfile()!.id), isFalse);
@@ -365,7 +452,7 @@ void main() {
         await settle(tester);
         expect(find.byIcon(Icons.notifications_off_outlined), findsOneWidget);
 
-        await tap(tester, row('app_settings.server_open', 'Attic'));
+        await tap(tester, row('servers.server_open', 'Attic'));
         await tap(tester, byLogId('server.alerts'));
         expect(settings.loadAlertsMuted(attic), isFalse);
         await end(tester);
@@ -374,13 +461,13 @@ void main() {
 
     testWidgets('removing another server keeps the one in use', (tester) async {
       await start(tester, [_saved(1, label: 'Attic'), _work, _home]);
-      unawaited(container.read(routerProvider).push('/settings/app'));
+      unawaited(container.read(routerProvider).push('/settings/servers'));
       await settle(tester);
-      await tap(tester, row('app_settings.server_open', 'Attic'));
+      await tap(tester, row('servers.server_open', 'Attic'));
       await tap(tester, byLogId('server.sign_out_remove'));
       await tap(tester, byLogId('server.remove_confirm.confirm'));
       expect(find.byType(ServerScreen), findsNothing);
-      expect(find.byType(AppSettingsScreen), findsOneWidget);
+      expect(find.byType(ServersScreen), findsOneWidget);
       expect(find.text('Attic'), findsNothing);
       expect(selected(), 'Home');
       expect(container.read(serversProvider), hasLength(2));
@@ -395,18 +482,17 @@ void main() {
         await tap(tester, byLogId('server.remove_confirm.confirm'));
       }
 
-      unawaited(container.read(routerProvider).push('/settings/app'));
+      unawaited(container.read(routerProvider).push('/settings/servers'));
       await settle(tester);
-      await tap(tester, row('app_settings.server_open', 'Home'));
+      await tap(tester, row('servers.server_open', 'Home'));
       await remove();
       expect(selected(), 'Work');
       expect(path(), '/');
       // One is left: nothing to tell apart any more, but the move is told.
       expect(said(pl.serverNowOn('Work')), findsOneWidget);
 
-      unawaited(container.read(routerProvider).push('/settings/app'));
+      unawaited(container.read(routerProvider).push('/settings/servers'));
       await settle(tester);
-      await tap(tester, byLogId('app_settings.server'));
       await remove();
       expect(container.read(serversProvider), isEmpty);
       expect(path(), '/setup');
@@ -472,9 +558,8 @@ void main() {
       tester,
     ) async {
       await start(tester, [_home]);
-      unawaited(container.read(routerProvider).push('/settings/app'));
+      unawaited(container.read(routerProvider).push('/settings/servers'));
       await settle(tester);
-      await tap(tester, byLogId('app_settings.server'));
       await tap(tester, byLogId('server.add_server'));
       await tap(tester, byLogId('setup.demo'));
       await tap(tester, byLogId('setup.demo_printbuddy'));

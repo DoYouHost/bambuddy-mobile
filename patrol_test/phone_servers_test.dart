@@ -159,9 +159,8 @@ void main() {
       expect(await allowed, isTrue);
 
       await $(byLogId('chrome.drawer')).tap();
-      await $(byLogId('drawer.app_settings')).tap();
       // With one server saved, adding another is on that server's page.
-      await $(byLogId('app_settings.server')).scrollTo().tap();
+      await $(byLogId('drawer.servers')).scrollTo().tap();
       await $(byLogId('server.add_server')).scrollTo().tap();
       await _connect($, office);
       await _until($, 'both are watched', () async {

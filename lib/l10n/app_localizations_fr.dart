@@ -13618,9 +13618,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get serverPageTitle => 'Serveur';
 
   @override
-  String get serverPageSubtitle => 'Adresses, certificats, déconnexion';
-
-  @override
   String get addressOwnCertificate => 'Certificat personnalisé';
 
   @override

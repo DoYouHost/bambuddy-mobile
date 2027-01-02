@@ -21806,12 +21806,6 @@ abstract class AppLocalizations {
   /// **'Server'**
   String get serverPageTitle;
 
-  /// No description provided for @serverPageSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Addresses, certificates, sign-out'**
-  String get serverPageSubtitle;
-
   /// Under a server address: a certificate was imported for it.
   ///
   /// In en, this message translates to:

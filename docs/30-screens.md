@@ -440,8 +440,9 @@ Recordings: `maintenance_log_cleanup` and `maintenance_log_delete_entry`, replay
 
 ## Server page
 
-App settings > "Server", or the server's row under "Servers" when several are saved
-(`lib/features/settings/server_screen.dart`, the widgets from `app_server_ui`). It
+The drawer's "Server", or the server's row behind its "Servers" when several are saved
+(`ServersScreen`, `lib/features/settings/server_screen.dart`, the widgets from
+`app_server_ui`). Nothing of it is in App settings. It
 takes a server id and edits that one without selecting it. It took over the certificate card, the gateway tile and the
 drawer's "Change server"; the tour does not show it, as signing out would end the
 tour's demo.
@@ -474,7 +475,7 @@ tour's demo.
 
 ## Several servers
 
-One is selected; `lib/features/servers/` holds what the drawer and the settings share.
+One is selected; `lib/features/servers/` holds the switcher's and the list's side of it.
 
 - **With one server nothing of this shows**: no chip, no list, no name. A server
   without a name is called by its host; equal hosts are told apart by the port, then

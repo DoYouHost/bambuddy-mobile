@@ -12768,9 +12768,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serverPageTitle => '服务器';
 
   @override
-  String get serverPageSubtitle => '地址、证书、退出登录';
-
-  @override
   String get addressOwnCertificate => '自有证书';
 
   @override
