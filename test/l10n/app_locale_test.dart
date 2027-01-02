@@ -14,6 +14,7 @@ void main() {
     expect(resolveAppLocale([const Locale('de', 'AT')]), const Locale('de'));
     expect(resolveAppLocale([const Locale('fr', 'CA')]), const Locale('fr'));
     expect(resolveAppLocale([const Locale('es', 'MX')]), const Locale('es'));
+    expect(resolveAppLocale([const Locale('cs', 'CZ')]), const Locale('cs'));
   });
 
   test('Portuguese keeps Brazil apart from every other region', () {
@@ -36,7 +37,7 @@ void main() {
 
   test('an untranslated language falls back to English, not German', () {
     expect(resolveAppLocale([const Locale('it', 'IT')]), const Locale('en'));
-    expect(resolveAppLocale([const Locale('cs')]), const Locale('en'));
+    expect(resolveAppLocale([const Locale('sv')]), const Locale('en'));
   });
 
   test('no reported locale falls back to English', () {

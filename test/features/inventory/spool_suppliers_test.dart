@@ -80,6 +80,7 @@ void main() {
         ),
       ),
       overrides: [
+        inertGroupSpoolsOverride,
         inventoryProvider.overrideWith(() => inventory),
         noServerProfileOverride,
         suppliersRepositoryProvider.overrideWithValue(suppliers),
@@ -327,6 +328,7 @@ void main() {
         tester,
         const InventoryScreen(),
         overrides: [
+          inertGroupSpoolsOverride,
           inventoryProvider.overrideWith(() => _FakeInventory(spools)),
           noServerProfileOverride,
           suppliersRepositoryProvider.overrideWithValue(FakeSuppliers()),
@@ -369,7 +371,7 @@ void main() {
       tester,
     ) async {
       usePhoneWindow(tester);
-      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      tester.platformDispatcher.textScaleFactorTestValue = testTextScales.first;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await pumpShelf(tester, const [
         Spool(

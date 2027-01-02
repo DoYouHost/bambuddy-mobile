@@ -164,8 +164,13 @@ class WatchQueueGateway {
   /// fails keeps what is known, as the phone's settings do; null while nothing
   /// is, which is not a "no".
   Future<bool?> plateGate() async {
-    final settings = await _settings();
-    if (settings.isNotEmpty) {
+    var settings = await _settings();
+    // The phone's order: a session without `settings:read` reads the UI
+    // preferences.
+    if (!settings.containsKey('require_plate_clear')) {
+      settings = await ServerSettingsRepository(_dio).fetchUiPreferences();
+    }
+    if (settings.containsKey('require_plate_clear')) {
       _plateGate = settings.settingBool('require_plate_clear');
     }
     return _plateGate;
@@ -237,7 +242,7 @@ class WatchQueueGateway {
     final mayDuplicate =
         (me?.can(Permissions.queueCreate) ?? true) &&
         await _queue.duplicateCapability.supported;
-    final settings = await _settings();
+    final plate = await plateGate();
 
     return {
       'items': [for (final row in rows) _trim(row)],
@@ -263,7 +268,7 @@ class WatchQueueGateway {
       ],
       'mayDuplicate': mayDuplicate,
       'awaitingReview': awaiting,
-      'plateGate': settings.settingBool('require_plate_clear'),
+      'plateGate': plate ?? false,
       'blocked': [
         for (final p in blocked)
           {'printerId': p.printerId, 'name': p.name, 'skipped': p.skipped},

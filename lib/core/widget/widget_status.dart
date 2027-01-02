@@ -1,18 +1,6 @@
-import 'package:home_widget/home_widget.dart';
-
 import '../../l10n/app_localizations.dart';
 import '../models/printer_status.dart';
 import '../printers/printer_bucket.dart';
-
-/// Asks the launcher to redraw [androidProvider] with the data just saved. The
-/// qualified name must carry the applicationId, or the update goes nowhere.
-Future<void> refreshWidgetProvider(String androidProvider) async {
-  await HomeWidget.updateWidget(
-    androidName: androidProvider,
-    qualifiedAndroidName:
-        'page.codeberg.morganmlgman.bambuddy_mobile.$androidProvider',
-  );
-}
 
 /// The file being printed, or the prep stage while the server has no file name
 /// yet; empty when neither is known. A blank `currentPrint` does not fall back to

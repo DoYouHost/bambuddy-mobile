@@ -4,17 +4,19 @@ import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/endpoints.dart';
+import '../../core/api/gateway_check.dart';
 import '../../core/api/ws_client.dart';
 import '../../core/api/cached_token_service.dart';
 import '../../core/auth/auth_headers.dart';
 import '../../core/demo/demo_ws.dart';
+import '../../core/models/liveview_camera.dart';
 import '../../core/models/printer_status.dart';
 import '../../core/notifications/hms_catalog.dart';
 import '../../core/notifications/launch_relay.dart';
+import '../../core/network/server_address.dart';
 import '../../core/settings/server_profile.dart';
-import '../../core/widget/home_widget_publisher.dart';
-import '../../core/widget/multi_widget_publisher.dart';
 import '../../core/widget/widget_cover_cache.dart';
+import '../../core/widget/widget_publisher.dart';
 import '../../data/printers_repository.dart';
 import '../../core/app_context.dart';
 import '../../providers.dart';
@@ -36,9 +38,11 @@ final wsTokenServiceProvider = Provider<WsTokenService>(
 );
 
 /// Single [WsClient] for active profile. Rebuilt on profile change (old client
-/// then closed). Throws without profile — routes without profile go to /setup anyway.
+/// then closed), but not for the server's other address: it moves there with its
+/// listeners. Throws without profile — routes without profile go to /setup anyway.
 final wsClientProvider = Provider<WsClient>((ref) {
-  final profile = ref.watch(serverProfileProvider);
+  ref.watch(clientKeyProvider);
+  final profile = ref.read(serverProfileProvider);
   if (profile == null) {
     throw StateError('wsClientProvider used without server profile');
   }
@@ -52,22 +56,35 @@ final wsClientProvider = Provider<WsClient>((ref) {
     ref.onDispose(client.dispose);
     return client;
   }
-  final creds = ref.watch(credentialsStoreProvider);
+  final creds = ref.watch(credentialsStoreProvider).forServer(profile.id);
   final auth = ref.watch(authServiceProvider);
   final wsToken = ref.watch(wsTokenServiceProvider);
+  final selector = ref.watch(addressSelectorProvider)!;
   final client = WsClient(
-    url: wsUrlFor(profile.baseUrl),
+    url: wsUrlFor(selector.current.url),
     authHeaders: () => authHeaders(profile.authMode, creds),
     // `?token=` for the handshake (new server); null → header-only fallback.
     queryToken: wsToken.token,
     invalidateQueryToken: wsToken.invalidate,
+    whoAnswered: (presented) => whoAnswered(selector.current.url, presented),
+    onUnreachable: (url) => selector.reportSocketFailure(url, wsUrlFor),
     // Only JWT can refresh via silent re-login; API key is static,
     // server without auth doesn't reject. silentReLogin saves fresh JWT,
     // which authHeaders reads on reconnect.
     refreshAuth: profile.authMode == AuthMode.jwt
-        ? () async => await auth.silentReLogin(profile.baseUrl) != null
+        ? () async =>
+              await auth.silentReLogin(
+                await selector.settledUrl(),
+                serverId: profile.id,
+              ) !=
+              null
         : null,
   );
+  // The stream itself: a provider's listener waits while no screen shows it.
+  final moves = selector.changes.listen(
+    (address) => client.moveTo(wsUrlFor(address.url)),
+  );
+  ref.onDispose(moves.cancel);
   ref.onDispose(client.dispose);
   return client;
 });
@@ -109,6 +126,15 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
 
   DateTime? get inTouchSince => _inTouchSince;
 
+  /// Whether a printer's status came since the app was last in the background.
+  /// A roster alone keeps the line in touch, yet leaves the statuses as old as
+  /// they were, and the background service has drawn newer ones.
+  bool _statusesCurrent = false;
+
+  /// When each printer's live view was last seen to switch, here or in a frame,
+  /// so a poll asked before it cannot put the old camera back.
+  final _cameraSwitchedAt = <int, DateTime>{};
+
   /// Anything that arrived from the server is contact. The first one after a
   /// gap starts the clock; the rest leave it where it is, because what matters
   /// is how long the line has been up, not when it last carried something.
@@ -130,7 +156,10 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
     // The notifier outlives a rebuild, and a rebuild is a new server or a new
     // socket: the old line's start time is not this one's.
     _inTouchSince = null;
-    final profile = ref.watch(serverProfileProvider);
+    _statusesCurrent = false;
+    _cameraSwitchedAt.clear();
+    ref.watch(clientKeyProvider);
+    final profile = ref.read(serverProfileProvider);
     if (profile == null) return const {};
 
     final client = ref.watch(wsClientProvider);
@@ -138,8 +167,12 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
       // Merge on previous state so WS frame doesn't erase fields WS doesn't
       // carry (e.g. chamber mode `airduct_mode` from REST) — see mergedWith.
       _sawServer();
+      _statusesCurrent = true;
       final prev = state[status.id];
       final merged = status.mergedWith(prev);
+      if (merged.activeCamera != prev?.activeCamera) {
+        _cameraSwitchedAt[status.id] = clock.now();
+      }
       state = {...state, status.id: merged};
       _publishWidget();
       // Fallback trigger: a print just ended (active → not active). Queue
@@ -206,41 +239,36 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
     });
   }
 
-  /// Refresh native home screen widget with state of selected printer. Called
-  /// after each [state] change (WS and poll). Localization from system — app
-  /// follows system setting anyway. Publish error can't break stream.
+  /// Hands the fleet to the home-screen widgets after each [state] change (WS
+  /// and poll). A failed publish cannot break the stream.
   void _publishWidget() {
     // The home-screen widget shows the user's printers, never the tour's demo.
     if (ref.read(tourBeaconProvider) != null) return;
-    final l10n = systemAppLocalizations();
+    final profile = ref.read(serverProfileProvider);
+    if (profile == null) return;
     unawaited(
-      HomeWidgetPublisher.publish(
+      WidgetPublisher.publish(
         state,
-        l10n,
+        systemAppLocalizations(),
+        server: profile.id,
         describeHms: HmsCatalog.instance.describe,
         fetchCover: _fetchCover,
-        resetCover: WidgetCoverCache.reset,
-      ).catchError((_) {}),
-    );
-    unawaited(
-      MultiWidgetPublisher.publish(
-        state,
-        l10n,
-        describeHms: HmsCatalog.instance.describe,
       ).catchError((_) {}),
     );
   }
 
   /// Fetch cover of current print to file (auth via the media credential). Raw
-  /// Dio + [mediaAuthServiceProvider]; cache by `cover_url` in
+  /// Dio + [mediaAuthServiceProvider]; cache by its address in
   /// [WidgetCoverCache].
   Future<String?> _fetchCover(PrinterStatus picked) {
     final profile = ref.read(serverProfileProvider);
-    final cover = picked.coverUrl;
+    final cover = picked.coverPath();
     if (profile == null || cover == null) return Future.value(null);
     final media = ref.read(mediaAuthServiceProvider);
     return WidgetCoverCache.fetch(
-      baseUrl: profile.baseUrl,
+      serverId: profile.id,
+      printerId: picked.id,
+      baseUrl: ref.read(serverUrlProvider) ?? profile.baseUrl,
       coverPath: cover,
       dio: ref.read(bareDioProvider),
       auth: media.auth,
@@ -253,7 +281,7 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
   /// Last-write-wins is safe: poll returns CURRENT server state (not old job),
   /// so doesn't generate false edges in monitor, and alerts have fixed id per
   /// printer, so duplicate from two lanes overwrites, not duplicates.
-  void ingestPoll(List<PrinterWithStatus> polled) {
+  void ingestPoll(List<PrinterWithStatus> polled, {DateTime? askedAt}) {
     // Poll carries full roster, so authoritative source of composition — trim
     // statuses of printers gone from list (otherwise would grow unbounded; WS
     // doesn't report deletes). Entries with null-status stay in roster.
@@ -261,12 +289,23 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
     final rosterIds = {for (final p in polled) p.printer.id};
     final next = {...state}..removeWhere((id, _) => !rosterIds.contains(id));
     var changed = next.length != state.length;
+    final heard = polled.any((p) => p.status != null);
+    // With no printers there is no status to wait for.
+    if (heard || polled.isEmpty) _statusesCurrent = true;
     for (final p in polled) {
       final s = p.status;
       if (s == null) continue;
       // Merge on current state (might come from WS) so poll doesn't erase
       // fields REST doesn't carry (model/vt_tray/cover_url…) — see mergedWith.
-      final merged = s.mergedWith(next[p.printer.id]);
+      final prev = next[p.printer.id];
+      var merged = s.mergedWith(prev);
+      final switchedAt = _cameraSwitchedAt[p.printer.id];
+      if (prev != null &&
+          askedAt != null &&
+          switchedAt != null &&
+          askedAt.isBefore(switchedAt)) {
+        merged = merged.withActiveCamera(prev.activeCamera);
+      }
       // Skip the write when nothing actually changed — every poll tick
       // otherwise replaces the whole map (mergedWith always builds a fresh
       // instance), rebuilding every `printerStatusesProvider` consumer even
@@ -275,8 +314,11 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
       next[p.printer.id] = merged;
       changed = true;
     }
-    if (changed) {
-      state = next;
+    if (changed) state = next;
+    // Also when nothing changed: the widgets count how old their data is.
+    // Printers with no status to any of them are no news, unless one of those
+    // drawn is gone.
+    if (heard || polled.isEmpty || (changed && _statusesCurrent)) {
       _publishWidget();
     }
   }
@@ -298,9 +340,26 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
     state = {...state, printerId: prev.plateGateCleared()};
   }
 
+  /// Writes a confirmed live-view switch without waiting for the server's next
+  /// status.
+  void liveviewSwitched(int printerId, LiveviewCamera camera) {
+    _cameraSwitchedAt[printerId] = clock.now();
+    final prev = state[printerId];
+    if (prev == null) return;
+    state = {...state, printerId: prev.withActiveCamera(camera)};
+  }
+
+  /// Draws the widgets over whatever the background service left on them.
+  void retakeWidgets() {
+    WidgetPublisher.forget();
+    // Until then the service's are the newer ones.
+    if (_statusesCurrent) _publishWidget();
+  }
+
   /// Called by lifecycle: background → close socket.
   void suspend() {
     lostContact();
+    _statusesCurrent = false;
     final profile = ref.read(serverProfileProvider);
     if (profile == null) return;
     ref.read(wsClientProvider).suspend();
@@ -310,6 +369,8 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
   void resume() {
     final profile = ref.read(serverProfileProvider);
     if (profile == null) return;
+    // The service has drawn the widgets since.
+    WidgetPublisher.forget();
     ref.read(wsClientProvider).resume();
   }
 }

@@ -353,6 +353,15 @@ void main() {
     expect(await gateway.plateGate(), isTrue);
   });
 
+  test('without settings:read the plate setting comes from the UI '
+      'preferences', () async {
+    final (gateway, _) = _gateway({
+      'GET /api/v1/settings/ui-preferences': {'require_plate_clear': true},
+    });
+
+    expect(await gateway.plateGate(), isTrue);
+  });
+
   test('an argument that is missing is refused before any request', () async {
     final (gateway, server) = _gateway({});
 

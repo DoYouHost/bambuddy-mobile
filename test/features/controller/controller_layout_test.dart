@@ -103,7 +103,7 @@ void main() {
       testWidgets('the job stays inside its card, at any font size', (
         tester,
       ) async {
-        for (final scale in [1.0, 1.5]) {
+        for (final scale in testTextScales) {
           await pump(tester, size, textScale: scale);
 
           // A FittedBox never reports an overflow, so look at where things sit.
@@ -131,7 +131,7 @@ void main() {
       testWidgets('survives a larger system font without overflowing', (
         tester,
       ) async {
-        await pump(tester, size, textScale: 1.5);
+        await pump(tester, size, textScale: testTextScales.first);
 
         // The overview is a page from here (`ControllerPage`): a scroll view
         // that scrolls only where the window is too short for the cards.

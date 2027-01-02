@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Bambuddy</string>
+    <string name="widget_description">État de l\'imprimante avec raccourci pour scanner le filament</string>
+    <string name="widget_scan">Scanner le filament</string>
+    <string name="widget_multi_name">Bambuddy · Imprimantes</string>
+    <string name="widget_multi_description">Toutes les imprimantes en un coup d\'œil</string>
+    <string name="widget_open_app">Ouvrez Bambuddy pour voir vos imprimantes ici.</string>
+
+    <!-- A set of its own, not a translation: lines French speakers know from films,
+         television and books. Keep PEGI 16. -->
+    <string-array name="widget_idle_quips">
+        <item>C\'est trop calme. J\'aime pas trop beaucoup ça.</item>
+        <item>Vous savez, moi, je ne crois pas qu\'il y ait de bonne ou de mauvaise impression.</item>
+        <item>Rien à imprimer ? C\'est pas faux.</item>
+        <item>Pas de filament ? On en a gros !</item>
+        <item>Comment est votre filament ?</item>
+        <item>Jusqu\'ici, tout va bien. L\'important, c\'est la première couche.</item>
+        <item>Non, rien de rien, je n\'imprime rien.</item>
+        <item>Ça dépend, ça dépasse. Surtout sans supports.</item>
+        <item>C\'est cela, oui... On imprimera demain.</item>
+        <item>Non mais allô quoi. T\'es une imprimante et t\'as pas de filament ?</item>
+    </string-array>
+</resources>

@@ -1,4 +1,5 @@
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -41,7 +42,7 @@ class ArchiveCalendar extends ConsumerStatefulWidget {
 }
 
 class _ArchiveCalendarState extends ConsumerState<ArchiveCalendar> {
-  late final DateTime _today = widget.today ?? DateTime.now();
+  late final DateTime _today = widget.today ?? clock.now();
   late DateTime _month = DateTime(_today.year, _today.month);
   int? _selectedDay;
 

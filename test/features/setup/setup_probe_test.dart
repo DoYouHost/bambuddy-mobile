@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
+import 'package:bambuddy_mobile/core/api/capabilities/server_flavor.dart';
 import 'package:bambuddy_mobile/core/auth/two_factor.dart';
 import 'package:bambuddy_mobile/core/app_context.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
@@ -512,6 +513,96 @@ void main() {
     });
   });
 
+  group('the flavor the probe observed reaches the saved profile', () {
+    const printbuddy = {
+      'version': '0.2.5.7b1',
+      'display_version': '0.2.5.7b1 (6df5941)',
+      'repo': 'vmhomelab/Printbuddy',
+    };
+
+    void serverIs(Map<String, Object?> version) => adapter.onGet(
+      '$_baseUrl/api/v1/updates/version',
+      (s) => s.reply(200, version),
+    );
+
+    test('a Printbuddy without sign-in connects as one', () async {
+      serverIs(printbuddy);
+      mockAuthStatus('auth_status_disabled.json');
+
+      await controller().probe(_baseUrl);
+
+      expect(state().error, isNull);
+      expect(savedProfile()?.flavor, ServerFlavor.printbuddy);
+    });
+
+    test('a Printbuddy with a password keeps it through the sign-in', () async {
+      serverIs(printbuddy);
+      mockAuthStatus('auth_status_enabled.json');
+      adapter.onPost(
+        '$_baseUrl/api/v1/auth/login',
+        (s) => s.reply(200, readFixture('login_response_ok.json')),
+        data: {'username': 'tester', 'password': 'sekret'},
+      );
+      await controller().probe(_baseUrl);
+
+      await controller().connectWithLogin(
+        username: 'tester',
+        password: 'sekret',
+        remember: false,
+      );
+
+      expect(savedProfile()?.authMode, AuthMode.jwt);
+      expect(savedProfile()?.flavor, ServerFlavor.printbuddy);
+    });
+
+    test('a Printbuddy with an API key keeps it too', () async {
+      serverIs(printbuddy);
+      mockAuthStatus('auth_status_enabled.json');
+      adapter.onGet(
+        '$_baseUrl/api/v1/printers/',
+        (s) => s.reply(200, readFixture('printers_list.json')),
+        headers: {'X-API-Key': 'bb_key'},
+      );
+      await controller().probe(_baseUrl);
+
+      await controller().connectWithApiKey('bb_key');
+
+      expect(savedProfile()?.authMode, AuthMode.apiKey);
+      expect(savedProfile()?.flavor, ServerFlavor.printbuddy);
+    });
+
+    test('a bambuddy is saved as one', () async {
+      mockAuthStatus('auth_status_disabled.json');
+
+      await controller().probe(_baseUrl);
+
+      expect(savedProfile()?.flavor, ServerFlavor.bambuddy);
+    });
+
+    test('a gated version route writes no flavor at all', () async {
+      adapter.onGet(
+        '$_baseUrl/api/v1/updates/version',
+        (s) => s.reply(401, {'detail': 'login'}),
+      );
+      mockAuthStatus('auth_status_disabled.json');
+
+      await controller().probe(_baseUrl);
+
+      expect(savedProfile()?.flavor, isNull);
+      expect(savedProfile()?.effectiveFlavor, ServerFlavor.bambuddy);
+    });
+
+    test('a third fork is accepted and saved as `other`', () async {
+      serverIs({'version': '3.1', 'repo': 'acme/farmhand'});
+      mockAuthStatus('auth_status_disabled.json');
+
+      await controller().probe(_baseUrl);
+
+      expect(state().error, isNull);
+      expect(savedProfile()?.flavor, ServerFlavor.other);
+    });
+  });
+
   group('SetupController.enterDemo', () {
     test('lands on the demo profile without a request or a keystroke', () async {
       // No adapter route is mocked here on purpose: demo is recognized before
@@ -525,6 +616,53 @@ void main() {
       expect(profile?.authMode, AuthMode.none);
       expect(state().error, isNull);
     });
+
+    test(
+      'the Printbuddy demo is its own address, saved as it was typed',
+      () async {
+        await controller().probe('demo-printbuddy');
+        expect(state().baseUrl, DemoConfig.printbuddyBaseUrl);
+
+        await controller().connectWithLogin(
+          username: DemoConfig.username,
+          password: DemoConfig.password,
+          remember: true,
+        );
+
+        final profile = savedProfile();
+        expect(profile?.baseUrl, DemoConfig.printbuddyBaseUrl);
+        expect(profile?.isDemo, isTrue);
+        expect(DemoConfig.isPrintbuddyDemoUrl(profile!.baseUrl), isTrue);
+      },
+    );
+
+    test('the address a reviewer types is still the Bambuddy demo', () async {
+      // Play Console's instructions: address `demo`, `demo` / `demo1234`.
+      await controller().probe('demo');
+      await controller().connectWithLogin(
+        username: 'demo',
+        password: 'demo1234',
+        remember: true,
+      );
+
+      expect(savedProfile()?.baseUrl, DemoConfig.baseUrl);
+      expect(DemoConfig.isPrintbuddyDemoUrl(savedProfile()!.baseUrl), isFalse);
+    });
+
+    test(
+      'a wrong password on the Printbuddy demo is refused like any',
+      () async {
+        await controller().probe('demo-printbuddy');
+        await controller().connectWithLogin(
+          username: DemoConfig.username,
+          password: 'not-it',
+          remember: false,
+        );
+
+        expect(await failedAction(), 'setup.connect_login');
+        expect(savedProfile(), isNull);
+      },
+    );
 
     test('a wrong demo password is recorded like a real one', () async {
       await controller().probe(DemoConfig.baseUrl);

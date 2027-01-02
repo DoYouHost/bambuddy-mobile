@@ -231,4 +231,131 @@ void main() {
     expect((a.slotId, a.usedGrams, a.usedInPlate), (2, 12.5, false));
     expect((b.slotId, b.usedGrams, b.usedInPlate), (3, 0.0, true));
   });
+
+  group('the settings the file changed per filament (#3878)', () {
+    test('are read per project slot, as text', () {
+      final list = PlateList.fromJson({
+        'plates': const [],
+        'design_filament_setting_overrides': [
+          <String, Object?>{},
+          {'nozzle_temperature': '245', 'filament_flow_ratio': 0.95},
+        ],
+      });
+      expect(list.answered, isTrue);
+      expect(list.designSettingsOf(0), isNull, reason: 'nothing changed');
+      expect(list.designSettingsOf(1), {
+        'nozzle_temperature': '245',
+        'filament_flow_ratio': '0.95',
+      });
+      expect(list.designSettingsOf(2), isNull, reason: 'no such slot');
+      expect(list.designSettingsOf(-1), isNull);
+    });
+
+    test('a key that is there with nothing in it still says the server has the '
+        'feature', () {
+      final list = PlateList.fromJson({
+        'plates': const [],
+        'design_filament_setting_overrides': const [],
+      });
+      expect(list.designFilamentSettings, isEmpty);
+      expect(list.designFilamentSettings, isNotNull);
+    });
+
+    test('a payload without the key reads as a server that does not know', () {
+      final list = PlateList.fromJson({'plates': const []});
+      expect(list.answered, isTrue);
+      expect(list.designFilamentSettings, isNull);
+    });
+
+    test('odd rows degrade to nothing instead of throwing', () {
+      final list = PlateList.fromJson({
+        'plates': const [],
+        'design_filament_setting_overrides': [
+          'x',
+          null,
+          {'nozzle_temperature': null, 'filament_flow_ratio': '0.9'},
+        ],
+      });
+      expect(list.designSettingsOf(0), isNull);
+      expect(list.designSettingsOf(1), isNull);
+      expect(list.designSettingsOf(2), {'filament_flow_ratio': '0.9'});
+      expect(
+        PlateList.fromJson({
+          'plates': const [],
+          'design_filament_setting_overrides': 'nope',
+        }).designFilamentSettings,
+        isNull,
+      );
+    });
+
+    test('a blank value is no value, so a tick never carries one', () {
+      final list = PlateList.fromJson({
+        'plates': const [],
+        'design_filament_setting_overrides': [
+          {'nozzle_temperature': '', 'filament_flow_ratio': '  '},
+        ],
+      });
+      expect(list.designFilamentSettings, [<String, String>{}]);
+      expect(list.designSettingsOf(0), isNull);
+    });
+
+    test('a failure says nothing, and is not an answer', () {
+      expect(PlateList.none.answered, isFalse);
+      expect(PlateList.none.designFilamentSettings, isNull);
+    });
+  });
+
+  group('estimateFor', () {
+    PlateList plates(List<Map<String, Object?>> rows) =>
+        PlateList.fromJson({'plates': rows});
+
+    test('of several plates is the plate\'s own, never the file\'s sum', () {
+      final two = plates([
+        {'index': 1, 'print_time_seconds': 7500, 'filament_used_grams': 62},
+        {'index': 2, 'print_time_seconds': 0},
+      ]);
+      expect(two.estimateFor(1, fileSeconds: 11700, fileGrams: 100), (
+        seconds: 7500,
+        grams: 62.0,
+      ));
+      for (final unknown in [2, 3]) {
+        expect(two.estimateFor(unknown, fileSeconds: 11700, fileGrams: 100), (
+          seconds: null,
+          grams: null,
+        ));
+      }
+    });
+
+    test('of one plate is the plate\'s, then the file\'s', () {
+      final one = plates([
+        {'index': 2, 'print_time_seconds': 4200, 'filament_used_grams': 38},
+      ]);
+      expect(one.estimateFor(1, fileSeconds: 5040, fileGrams: 40), (
+        seconds: 4200,
+        grams: 38.0,
+      ));
+      expect(plates([]).estimateFor(1, fileSeconds: 5040), (
+        seconds: 5040,
+        grams: null,
+      ));
+    });
+
+    test('of the one plate left of several is never the file\'s sum', () {
+      final left = PlateList.fromJson({
+        'plates': [
+          {'index': 0, 'print_time_seconds': 4200},
+          {'index': 1, 'print_time_seconds': null},
+        ],
+      });
+      expect(left.plates, hasLength(1));
+      expect(left.estimateFor(1, fileSeconds: 11700).seconds, isNull);
+    });
+
+    test('is unknown when the server did not answer', () {
+      expect(PlateList.none.estimateFor(1, fileSeconds: 11700, fileGrams: 9), (
+        seconds: null,
+        grams: null,
+      ));
+    });
+  });
 }

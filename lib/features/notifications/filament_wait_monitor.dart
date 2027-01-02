@@ -3,6 +3,7 @@ import 'package:app_util/app_util.dart';
 import '../../core/app_context.dart';
 import '../../core/diagnostics/notif_probe.dart';
 import '../../core/models/queue_todo.dart';
+import '../../core/notifications/background_api.dart' show taggedPayload;
 import '../../core/notifications/notification_prefs.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../data/queue_repository.dart';
@@ -28,6 +29,7 @@ class FilamentWaitMonitor {
     this._notifications, {
     required this._repo,
     required this._prefs,
+    required this._serverId,
     Set<String>? initialNotified,
     this.persist,
     AppLocalizations Function()? l10n,
@@ -37,6 +39,7 @@ class FilamentWaitMonitor {
   final NotificationService _notifications;
   final QueueRepository _repo;
   final NotificationPrefs _prefs;
+  final String _serverId;
 
   /// `<job id>:load` or `<job id>:stock`, one per job; the second covers the
   /// first.
@@ -194,6 +197,7 @@ class FilamentWaitMonitor {
           ? l.notifFilamentOutOfStockTitle
           : l.notifEvtFilamentWait,
       body: body,
+      payload: taggedPayload('filament_wait', const [], serverId: _serverId),
     );
   }
 }

@@ -13,7 +13,7 @@ part of 'printer_card.dart';
 /// - the filament, always shown as compact tiles;
 /// - Wi-Fi, the door and the smart plug in the last line.
 ///
-/// The decisions and the sizes are in docs/screens.md ("The dense card").
+/// The decisions and the sizes are in docs/30-screens.md ("The dense card").
 class _DenseCard extends ConsumerWidget {
   const _DenseCard({
     required this.item,
@@ -41,8 +41,10 @@ class _DenseCard extends ConsumerWidget {
     final printerId = item.printer.id;
     final name = item.printer.name;
     final status = this.status;
-    final model = item.printer.model ?? status?.model;
+    final traits = traitsOf(item.printer, status);
+    final model = traits.bambuModel;
     const gap = SizedBox(height: DashSpace.md);
+    final preheat = status?.shownPreheat;
     final refused = ref.watch(
       controlRefusedProvider(ControlPermission.control),
     );
@@ -72,21 +74,40 @@ class _DenseCard extends ConsumerWidget {
             plateOverride: item.printer.requirePlateClear,
           ),
         _PlateChangerBanner(printer: item.printer),
-        if (hmsErrors.isNotEmpty) ...[
-          gap,
-          _HmsErrorsPanel(
-            printerId: printerId,
-            printerName: name,
-            errors: hmsErrors,
-          ),
-        ],
-        if (printing && status != null) ...[
-          gap,
-          _DensePrintStrip(printerId: printerId, status: status),
-        ] else if (status?.shownPreheat case final preheat?) ...[
-          gap,
-          PreheatPanel(preheat: preheat, temperatures: status!.temperatures),
-        ],
+        // Sections that come and go with the printer's state grow in and
+        // out of the card rather than popping. Keyed, because the widgets
+        // around them come and go too (the plate-clear banner above, the
+        // temperatures and everything from the tools down) when a frame has no
+        // status, and a section matched by place would be built again at once
+        // instead of leaving.
+        DashSectionReveal(
+          key: const ValueKey('section.hms'),
+          gap: DashSpace.md,
+          child: hmsErrors.isEmpty
+              ? null
+              : _HmsErrorsPanel(
+                  printerId: printerId,
+                  printerName: name,
+                  errors: hmsErrors,
+                ),
+        ),
+        DashSectionReveal(
+          key: const ValueKey('section.print'),
+          gap: DashSpace.md,
+          child: printing && status != null
+              ? _DensePrintStrip(printerId: printerId, status: status)
+              : null,
+        ),
+        DashSectionReveal(
+          key: const ValueKey('section.preheat'),
+          gap: DashSpace.md,
+          child: !printing && preheat != null
+              ? PreheatPanel(
+                  preheat: preheat,
+                  temperatures: status!.temperatures,
+                )
+              : null,
+        ),
         if (readings.isNotEmpty || status?.pandaBreath != null) ...[
           gap,
           _TempGrid(
@@ -94,7 +115,7 @@ class _DenseCard extends ConsumerWidget {
             panda: status?.pandaBreath,
             printerId: printerId,
             model: model,
-            chamberHeater: status?.supportsChamberHeater == true,
+            traits: traits,
             activeExtruder: status?.activeExtruder,
             printing: printing,
             nozzles: status?.nozzleRack,
@@ -104,20 +125,24 @@ class _DenseCard extends ConsumerWidget {
         if (status != null) ...[
           // Each of these owns its gap, so a row with nothing in it leaves none.
           _DenseTools(
-            printerId: printerId,
-            printerName: name,
+            printer: item.printer,
             model: model,
             status: status,
             printing: printing,
             canMove: canMove,
             hasFans: hasFans,
+            traits: traits,
           ),
           // The reason there is no light or move, as on the standard card. While
           // printing the strip says it, in place of Pause and Stop.
           if (refused && !printing && (status.connected ?? false))
             const _ForbiddenNote(),
           _DenseFilament(item: item, status: status),
-          _DenseFooter(printerId: printerId, status: status),
+          _DenseFooter(
+            printerId: printerId,
+            status: status,
+            doorSensor: traits.hasDoorSensor,
+          ),
         ],
       ],
     );
@@ -158,41 +183,88 @@ class _DenseGlyph extends StatelessWidget {
         : null;
     final ringColor = tokens.accentGreenInk;
     final progress = status?.progress;
+    final fraction = printing && progress != null
+        ? (progress / 100).clamp(0.0, 1.0)
+        : 0.0;
     return Semantics(
       container: true,
       label: _stateChipLabel(l10n, status),
       child: ExcludeSemantics(
-        child: CustomPaint(
-          foregroundPainter: printing && progress != null
-              ? _ProgressRing(
-                  fraction: (progress / 100).clamp(0.0, 1.0),
-                  color: ringColor,
-                )
-              : null,
+        // `begin` is what a card meeting a running print for the first time
+        // grows the ring from; after that the ring follows the progress, and
+        // shrinks away when the print ends.
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: fraction),
+          duration: DashMotion.of(context, DashMotion.value),
+          curve: DashMotion.curve,
           child: _IconSquare(tokens: tokens, offline: offline, tint: tint),
+          builder: (context, shown, square) => CustomPaint(
+            foregroundPainter: shown > 0
+                ? _ProgressRing(fraction: shown, color: ringColor)
+                : null,
+            child: square,
+          ),
         ),
       ),
     );
   }
 }
 
-/// An arc round the glyph square, from the top, as long as the print is done.
+/// An arc round the glyph square, from the top centre and counterclockwise, as
+/// long as the print is done.
 class _ProgressRing extends CustomPainter {
   const _ProgressRing({required this.fraction, required this.color});
 
   final double fraction;
   final Color color;
 
-  /// How far the ring stands off the square.
+  /// How far the ring stands off the square. Its corner radius grows by the
+  /// same amount, so the ring stays concentric with the square's corners.
   static const _outset = 3.0;
+
+  /// `addRRect` always starts on the left edge, so the path is built by hand to
+  /// start at the top centre.
+  static Path _path(Rect rect, double r) {
+    const quarter = -pi / 2;
+    return Path()
+      ..moveTo(rect.center.dx, rect.top)
+      ..lineTo(rect.left + r, rect.top)
+      ..arcTo(
+        Rect.fromLTWH(rect.left, rect.top, 2 * r, 2 * r),
+        -pi / 2,
+        quarter,
+        false,
+      )
+      ..lineTo(rect.left, rect.bottom - r)
+      ..arcTo(
+        Rect.fromLTWH(rect.left, rect.bottom - 2 * r, 2 * r, 2 * r),
+        pi,
+        quarter,
+        false,
+      )
+      ..lineTo(rect.right - r, rect.bottom)
+      ..arcTo(
+        Rect.fromLTWH(rect.right - 2 * r, rect.bottom - 2 * r, 2 * r, 2 * r),
+        pi / 2,
+        quarter,
+        false,
+      )
+      ..lineTo(rect.right, rect.top + r)
+      ..arcTo(
+        Rect.fromLTWH(rect.right - 2 * r, rect.top, 2 * r, 2 * r),
+        0,
+        quarter,
+        false,
+      )
+      ..lineTo(rect.center.dx, rect.top);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = (Offset.zero & size).inflate(_outset);
-    final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(DashRadius.md)),
-      );
+    final path = _path(
+      (Offset.zero & size).inflate(_outset),
+      DashRadius.md + _outset,
+    );
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = DashStroke.regular
@@ -318,7 +390,7 @@ class _DensePrintStrip extends ConsumerWidget {
             ),
             if (progress != null && stage == null) ...[
               const SizedBox(width: DashSpace.sm),
-              Text('${status.progressPercent}%', style: t.monoValue),
+              DashRollingText('${status.progressPercent}%', style: t.monoValue),
             ],
           ],
         ),
@@ -346,7 +418,9 @@ class _DensePrintStrip extends ConsumerWidget {
                       bottom: DashSpace.xs,
                     ),
                     child: _CoverThumbnail(
-                      coverUrl: status.isCalibration ? null : status.coverUrl,
+                      coverUrl: status.isCalibration
+                          ? null
+                          : status.coverPath(),
                       size: DashSize.d48,
                     ),
                   ),
@@ -398,18 +472,52 @@ class _AiBadge extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final detection = ref.watch(aiDetectionForProvider(printerId));
+    final pause = ref.watch(detectionPauseProvider(printerId));
     final item = aiDetectionMetaItem(context, l10n, detection);
     if (item == null) return const SizedBox.shrink();
     final t = DashTokens.of(context);
-    final colour = item.color ?? t.textSecondary;
+    final colour = pause != null ? t.warningInk : item.color ?? t.textSecondary;
     // Colour must not be the only difference between "Safe" and "Failure": the
     // two that ask for a look have an icon of their own.
     final icon = switch (detection?.cls) {
+      _ when pause != null => Icons.visibility_off_outlined,
       AiDetectionClass.warning => Icons.warning_amber_rounded,
       AiDetectionClass.failure => Icons.error_outline,
       _ => item.icon,
     };
     final sentence = item.semanticLabel ?? item.text;
+    // A 48 dp target over the cover's corner, with the 24 dp badge in its own
+    // corner: the sentence behind the badge (an error's reason, a score) is only
+    // read by a tap, so the tap is a touch target.
+    final badge = SizedBox.square(
+      dimension: kMinInteractiveDimension,
+      child: Align(
+        alignment: AlignmentDirectional.bottomEnd,
+        child: Container(
+          width: _size,
+          height: _size,
+          decoration: BoxDecoration(
+            color: t.overlaySurface,
+            shape: BoxShape.circle,
+            border: Border.all(color: colour, width: DashStroke.regular),
+          ),
+          child: Icon(icon, size: DashIcon.xs, color: colour),
+        ),
+      ),
+    );
+    if (pause != null) {
+      return Semantics(
+        button: true,
+        label: l10n.aiDetectionPaused,
+        excludeSemantics: true,
+        onTap: () => openDetectionPause(context, printerId, pause),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => openDetectionPause(context, printerId, pause),
+          child: badge,
+        ),
+      ).tagged('detection.paused');
+    }
     return Semantics(
       label: sentence,
       excludeSemantics: true,
@@ -417,25 +525,7 @@ class _AiBadge extends ConsumerWidget {
         message: item.tooltip ?? sentence,
         triggerMode: TooltipTriggerMode.tap,
         excludeFromSemantics: true,
-        // A 48 dp target over the cover's corner, with the 24 dp badge in its
-        // own corner: the sentence behind the badge (an error's reason, a score)
-        // is only read by a tap, so the tap is a touch target.
-        child: SizedBox.square(
-          dimension: kMinInteractiveDimension,
-          child: Align(
-            alignment: AlignmentDirectional.bottomEnd,
-            child: Container(
-              width: _size,
-              height: _size,
-              decoration: BoxDecoration(
-                color: t.overlaySurface,
-                shape: BoxShape.circle,
-                border: Border.all(color: colour, width: DashStroke.regular),
-              ),
-              child: Icon(icon, size: DashIcon.xs, color: colour),
-            ),
-          ),
-        ),
+        child: badge,
       ),
     );
   }
@@ -446,30 +536,35 @@ class _AiBadge extends ConsumerWidget {
 ///
 /// - light: switches it (state in the icon);
 /// - fans: a sheet with the fan cells;
+/// - air purifier, where one is attached: its sheet;
 /// - move while idle, speed while printing (the card's own locks apply);
-/// - files and camera: their screens;
-/// - skip objects, while printing.
+/// - camera: its screen;
+/// - skip objects, while printing;
+/// - the menu: plate check, files and edit, or a button for the files alone.
 ///
-/// At most six, which a 294 dp card (a 360 dp phone) holds at 48 dp each; a
-/// narrower card wraps the last onto a second row rather than shrinking a target.
+/// At most six without a purifier, which a 294 dp card (a 360 dp phone) holds at
+/// 48 dp each; one more, or a narrower card, wraps the last onto a second row
+/// rather than shrinking a target.
 class _DenseTools extends ConsumerWidget {
   const _DenseTools({
-    required this.printerId,
-    required this.printerName,
+    required this.printer,
     required this.model,
     required this.status,
     required this.printing,
     required this.canMove,
     required this.hasFans,
+    required this.traits,
   });
 
-  final int printerId;
-  final String printerName;
+  final Printer printer;
   final String? model;
   final PrinterStatus status;
   final bool printing;
   final bool canMove;
   final bool hasFans;
+
+  /// What the machine has and what its server can do for it.
+  final PrinterTraits traits;
 
   /// From this many tools the row is spread over the card's width.
   static const _spreadFrom = 5;
@@ -477,6 +572,7 @@ class _DenseTools extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final Printer(id: printerId, name: printerName) = printer;
     final refused = ref.watch(
       controlRefusedProvider(ControlPermission.control),
     );
@@ -491,7 +587,7 @@ class _DenseTools extends ConsumerWidget {
     ).push(MaterialPageRoute<void>(builder: (_) => screen));
 
     final tools = <Widget>[
-      if (connected && !refused)
+      if (connected && !refused && traits.hasChamberLight)
         _ToolButton(
           id: 'controls.light',
           icon: lightOn ? Icons.lightbulb : Icons.lightbulb_outline,
@@ -510,10 +606,16 @@ class _DenseTools extends ConsumerWidget {
           tooltip: l10n.ctrlFans,
           onPressed: () => dashSurfaceSheet<void>(
             context,
-            builder: (_) => _FansSheet(status: status, printerId: printerId),
+            builder: (_) => _FansSheet(
+              status: status,
+              printerId: printerId,
+              traits: traits,
+            ),
           ),
         ),
-      if (connected && !refused && printing)
+      if (status.airPurifier case final purifier?)
+        _PurifierToolButton(printerId: printerId, purifier: purifier),
+      if (connected && !refused && printing && traits.canSetSpeed)
         _SpeedToolButton(printerId: printerId, status: status)
       else if (canMove && !refused)
         _ToolButton(
@@ -525,44 +627,26 @@ class _DenseTools extends ConsumerWidget {
             builder: (_) => _MovementSheet(
               printerId: printerId,
               printerName: printerName,
-              model: model,
+              traits: traits,
             ),
           ),
         ),
       if (connected) ...[
-        _ToolButton(
-          id: 'printer.files',
-          icon: Icons.folder_outlined,
-          tooltip: l10n.pfmTooltip,
-          onPressed: () => push(
-            PrinterFileManagerScreen(
-              printerId: printerId,
-              printerName: printerName,
-            ),
+        CameraGate(
+          printerId: printerId,
+          hasCamera: traits.hasCamera,
+          builder: (context, refusal) => _ToolButton(
+            id: 'printer.camera',
+            icon: Icons.videocam_outlined,
+            tooltip: refusal ?? l10n.cameraTooltip,
+            onPressed: refusal != null
+                ? null
+                : () => push(
+                    CameraView(printerId: printerId, printerName: printerName),
+                  ),
           ),
         ),
-        Consumer(
-          builder: (context, ref, _) {
-            final refusal = cameraRefusal(
-              l10n,
-              ref.watch(cameraAccessProvider(printerId)),
-            );
-            return _ToolButton(
-              id: 'printer.camera',
-              icon: Icons.videocam_outlined,
-              tooltip: refusal ?? l10n.cameraTooltip,
-              onPressed: refusal != null
-                  ? null
-                  : () => push(
-                      CameraView(
-                        printerId: printerId,
-                        printerName: printerName,
-                      ),
-                    ),
-            );
-          },
-        ),
-        if (printing)
+        if (printing && traits.canSkipObjects)
           _ToolButton(
             id: 'printer.skip_objects',
             icon: Icons.layers_clear_outlined,
@@ -572,6 +656,13 @@ class _DenseTools extends ConsumerWidget {
             ),
           ),
       ],
+      if (_CardMenu.offers(ref, traits, offline: !connected))
+        _CardMenu(
+          printer: printer,
+          traits: traits,
+          offline: !connected,
+          dense: true,
+        ),
     ];
     if (tools.isEmpty) return const SizedBox.shrink();
 
@@ -615,6 +706,7 @@ class _ToolButton extends StatelessWidget {
     required this.tooltip,
     required this.onPressed,
     this.active = false,
+    this.colours,
     this.busy = false,
     this.toggled,
   });
@@ -629,12 +721,17 @@ class _ToolButton extends StatelessWidget {
   final String tooltip;
   final VoidCallback? onPressed;
   final bool active;
+
+  /// The tint and ink of a tool whose state is more than on or off.
+  final (Color, Color)? colours;
   final bool busy;
 
   @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
-    final fg = active ? t.accentGreenInk : t.textPrimary;
+    final (tint, fg) =
+        colours ??
+        (active ? (t.accentGreen, t.accentGreenInk) : (null, t.textPrimary));
     return logTag(
       id,
       Semantics(
@@ -643,35 +740,28 @@ class _ToolButton extends StatelessWidget {
           tooltip: tooltip,
           onPressed: onPressed,
           icon: busy ? _btnSpinner : Icon(icon, size: DashIcon.md),
-          style: _toolStyle(t, fg: fg, active: active),
+          style: _toolStyle(t, fg: fg, tint: tint),
         ),
       ),
     );
   }
 }
 
-ButtonStyle _toolStyle(
-  DashTokens t, {
-  required Color fg,
-  bool active = false,
-}) => IconButton.styleFrom(
-  backgroundColor: active
-      ? t.accentGreen.withValues(alpha: DashAlpha.wash)
-      : t.subCard,
-  foregroundColor: fg,
-  disabledForegroundColor: t.textTertiary,
-  fixedSize: const Size.square(kMinInteractiveDimension),
-  minimumSize: const Size.square(kMinInteractiveDimension),
-  padding: EdgeInsets.zero,
-  shape: RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(DashRadius.lg),
-    side: BorderSide(
-      color: active
-          ? t.accentGreen.withValues(alpha: DashAlpha.scrim)
-          : t.subCardBorder,
-    ),
-  ),
-);
+ButtonStyle _toolStyle(DashTokens t, {required Color fg, Color? tint}) =>
+    IconButton.styleFrom(
+      backgroundColor: tint?.withValues(alpha: DashAlpha.wash) ?? t.subCard,
+      foregroundColor: fg,
+      disabledForegroundColor: t.textTertiary,
+      fixedSize: const Size.square(kMinInteractiveDimension),
+      minimumSize: const Size.square(kMinInteractiveDimension),
+      padding: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(DashRadius.lg),
+        side: BorderSide(
+          color: tint?.withValues(alpha: DashAlpha.scrim) ?? t.subCardBorder,
+        ),
+      ),
+    );
 
 /// Speed, as the standard card's picker but as a tool: the same four-item menu.
 class _SpeedToolButton extends ConsumerWidget {
@@ -694,11 +784,11 @@ class _SpeedToolButton extends ConsumerWidget {
       tooltip: l10n.ctrlSpeed,
       itemBuilder: (_) => _speedMenuItems(l10n, level),
       onSelected: (mode) async {
+        final messenger = ScaffoldMessenger.of(context);
         final result = await ref
             .read(controlsProvider.notifier)
             .setSpeed(printerId, mode);
-        if (!context.mounted) return;
-        snackOutcome(ScaffoldMessenger.of(context), result, l10n);
+        snackOutcome(messenger, result, l10n);
       },
       style: _toolStyle(t, fg: t.textPrimary),
       icon: busy ? _btnSpinner : const Icon(Icons.speed, size: DashIcon.md),
@@ -709,12 +799,17 @@ class _SpeedToolButton extends ConsumerWidget {
 /// The fans as a sheet: the cells the standard card lists under "Details", each
 /// opening its own speed sheet as it does there.
 class _FansSheet extends ConsumerWidget {
-  const _FansSheet({required this.status, required this.printerId});
+  const _FansSheet({
+    required this.status,
+    required this.printerId,
+    required this.traits,
+  });
 
   /// The status the sheet was opened with, for the moment the live map has no
   /// entry for this printer.
   final PrinterStatus status;
   final int printerId;
+  final PrinterTraits traits;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -750,7 +845,11 @@ class _FansSheet extends ConsumerWidget {
                       ),
                     )
                   else
-                    _FansGrid(status: live ?? status, printerId: printerId),
+                    _FansGrid(
+                      status: live ?? status,
+                      printerId: printerId,
+                      traits: traits,
+                    ),
                 ],
               ),
             ),
@@ -783,14 +882,19 @@ class _DenseFilament extends StatelessWidget {
 /// dp button here with its power draw, and not an icon among the header's, so
 /// the tools stay one row on any printer.
 class _DenseFooter extends ConsumerWidget {
-  const _DenseFooter({required this.printerId, required this.status});
+  const _DenseFooter({
+    required this.printerId,
+    required this.status,
+    required this.doorSensor,
+  });
 
   final int printerId;
   final PrinterStatus status;
+  final bool doorSensor;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final figures = _infoFigures(context, status);
+    final figures = _infoFigures(context, status, doorSensor: doorSensor);
     final hasPlug = ref.watch(
       smartPlugsProvider.select((s) => s.plugForPrinterCard(printerId) != null),
     );
@@ -837,7 +941,12 @@ class _DenseFooter extends ConsumerWidget {
 
 /// The smart plug as a footer button: its icon, and the power draw while it is
 /// on. The tooltip carries the state and the reason a dead button is dead.
-class _PlugPill extends StatelessWidget {
+///
+/// Switching moves: the label grows out of the button (and shrinks away again,
+/// still showing the last reading while it does) over [DashMotion.value]; the
+/// icon cross-fades and the ink, the border and the dimming of a locked button
+/// change over [DashMotion.tint]. The reading itself rolls its changed digits.
+class _PlugPill extends StatefulWidget {
   const _PlugPill({
     required this.tooltip,
     required this.icon,
@@ -855,34 +964,63 @@ class _PlugPill extends StatelessWidget {
   final VoidCallback? onPressed;
 
   @override
+  State<_PlugPill> createState() => _PlugPillState();
+}
+
+class _PlugPillState extends State<_PlugPill> {
+  /// The last reading there was, kept on screen while the label shrinks away.
+  String? _lastLabel;
+
+  /// A pill that appeared without a reading builds its label's growth only when
+  /// the first one arrives, and that growth has to start from nothing: a tween
+  /// built with only an end starts there.
+  late final bool _startedOff;
+
+  @override
+  void initState() {
+    super.initState();
+    _startedOff = widget.label == null;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
     final radius = BorderRadius.circular(DashRadius.lg);
+    final onPressed = widget.onPressed;
+    _lastLabel = widget.label ?? _lastLabel;
+    final tint = DashMotion.of(context, DashMotion.tint);
     // While it cannot be switched (a print, a key that may not, a monitor-only
     // plug) the icon and the border are dimmed, as the header's icon button is;
     // the power draw is a reading, and stays as readable as it was.
     final locked = onPressed == null;
-    final iconInk = locked ? color.withValues(alpha: DashAlpha.outline) : color;
     final edge = locked
-        ? borderColor.withValues(alpha: borderColor.a * DashAlpha.outline)
-        : borderColor;
+        ? widget.borderColor.withValues(
+            alpha: widget.borderColor.a * DashAlpha.outline,
+          )
+        : widget.borderColor;
     return logTag(
       'printer.smart_plug',
       Semantics(
         button: true,
         enabled: onPressed != null,
-        label: tooltip,
+        label: widget.tooltip,
         // The `InkWell` is excluded with the rest, so the tap is named here.
         onTap: onPressed,
         excludeSemantics: true,
         child: Tooltip(
-          message: tooltip,
+          message: widget.tooltip,
           excludeFromSemantics: true,
-          child: Material(
-            color: t.subCard,
-            shape: RoundedRectangleBorder(
-              borderRadius: radius,
-              side: BorderSide(color: edge),
+          child: TweenAnimationBuilder<Color?>(
+            tween: ColorTween(end: edge),
+            duration: tint,
+            curve: DashMotion.curve,
+            builder: (context, shownEdge, child) => Material(
+              color: t.subCard,
+              shape: RoundedRectangleBorder(
+                borderRadius: radius,
+                side: BorderSide(color: shownEdge!),
+              ),
+              child: child,
             ),
             child: InkWell(
               borderRadius: radius,
@@ -894,16 +1032,33 @@ class _PlugPill extends StatelessWidget {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: DashSpace.md),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(icon, size: DashIcon.md, color: iconInk),
-                      if (label case final text?) ...[
-                        const SizedBox(width: DashSpace.sm),
-                        Text(text, style: t.monoValue.copyWith(color: color)),
+                  child: TweenAnimationBuilder<Color?>(
+                    tween: ColorTween(end: widget.color),
+                    duration: tint,
+                    curve: DashMotion.curve,
+                    builder: (context, ink, _) => Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        // Dimmed with the border, over the same tint, when the
+                        // button locks.
+                        TweenAnimationBuilder<double>(
+                          tween: Tween(end: locked ? DashAlpha.outline : 1),
+                          duration: tint,
+                          curve: DashMotion.curve,
+                          builder: (context, alpha, _) => AnimatedSwitcher(
+                            duration: tint,
+                            child: Icon(
+                              widget.icon,
+                              key: ValueKey(widget.icon),
+                              size: DashIcon.md,
+                              color: ink!.withValues(alpha: ink.a * alpha),
+                            ),
+                          ),
+                        ),
+                        _label(t, ink!),
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -911,6 +1066,41 @@ class _PlugPill extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  /// The reading, which grows out of the button's width as the plug comes on
+  /// and shrinks back into it as it goes off. At zero width it is not in the
+  /// tree at all, so a plug that is off has no text for a finder to match (a
+  /// reader hears the tooltip, the button's semantics excluding what is inside).
+  Widget _label(DashTokens t, Color ink) {
+    final text = _lastLabel;
+    if (text == null) return const SizedBox.shrink();
+    final reading = Padding(
+      padding: const EdgeInsetsDirectional.only(start: DashSpace.sm),
+      child: DashRollingText(text, style: t.monoValue.copyWith(color: ink)),
+    );
+    return TweenAnimationBuilder<double>(
+      tween: Tween(
+        begin: _startedOff ? 0 : 1,
+        end: widget.label == null ? 0 : 1,
+      ),
+      duration: DashMotion.of(context, DashMotion.value),
+      curve: DashMotion.enterCurve,
+      child: reading,
+      builder: (context, grown, child) {
+        if (grown == 0) return const SizedBox.shrink();
+        // Always an `Opacity` (it paints straight through at 1): a different
+        // widget type under the `Align` at the end of the growth would build
+        // the rolling text again and cut a roll that is still running.
+        return ClipRect(
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: grown,
+            child: Opacity(opacity: grown, child: child),
+          ),
+        );
+      },
     );
   }
 }

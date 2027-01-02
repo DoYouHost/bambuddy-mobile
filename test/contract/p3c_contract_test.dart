@@ -185,9 +185,7 @@ void main() {
 
     test('Unload all lists only the slots in their hotends', () async {
       if (!sendsInHotend ||
-          !(await contractServerVersion()).supports(
-            ServerFeature.ams3hUnloadAll,
-          )) {
+          !await contractServes(ServerFeature.ams3hUnloadAll)) {
         return markTestSkipped('server predates the AMS 3P commands (#3737)');
       }
       // The write of the card's Unload all, the same route for both rack AMS.

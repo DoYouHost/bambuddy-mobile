@@ -71,6 +71,7 @@ class SliceResult {
     this.printTimeSeconds,
     this.filamentUsedG,
     this.externalWriteFallback,
+    this.fileCount = 1,
   });
 
   factory SliceResult.fromJson(Map<String, dynamic> json) => SliceResult(
@@ -79,7 +80,15 @@ class SliceResult {
     printTimeSeconds: (json['print_time_seconds'] as num?)?.toInt(),
     filamentUsedG: (json['filament_used_g'] as num?)?.toDouble(),
     externalWriteFallback: toStringOrNull(json['external_write_fallback']),
+    fileCount: switch (json['library_file_ids'] ?? json['archive_ids']) {
+      final List ids when ids.isNotEmpty => ids.length,
+      _ => 1,
+    },
   );
+
+  /// How many files the slice made. Above 1 only with one file per plate, and
+  /// the other fields then describe the first plate alone.
+  final int fileCount;
 
   final int? libraryFileId;
   final String? name;

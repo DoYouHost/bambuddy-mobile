@@ -62,6 +62,15 @@ void main() {
   });
 
   group('fromJson', () {
+    test('reads the queue job behind a run, null where there is none', () {
+      PrintLogEntry parse(Map<String, dynamic> extra) =>
+          PrintLogEntry.fromJson({'id': 9, 'status': 'completed', ...extra});
+
+      expect(parse({'queue_item_id': 42}).queueItemId, 42);
+      expect(parse({'queue_item_id': null}).queueItemId, isNull);
+      expect(parse({}).queueItemId, isNull);
+    });
+
     test('a run whose archive is gone is an orphan, not a broken row', () {
       final entry = PrintLogEntry.fromJson(const {
         'id': 9,

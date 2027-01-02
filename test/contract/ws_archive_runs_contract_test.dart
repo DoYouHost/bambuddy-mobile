@@ -36,11 +36,10 @@ void main() {
       dio = await authenticatedDio();
       archives = ArchiveRepository(dio);
       log = PrintLogRepository(dio);
-      served = (await contractServerVersion()).supports(
-        ServerFeature.archiveRuns,
-      );
+      served = await contractServes(ServerFeature.archiveRuns);
       final printers = (await dio.get<List<dynamic>>(Endpoints.printers)).data!;
-      final serial = (printers.first as Map)['serial_number'] as String;
+      final serial =
+          (printers.firstWhere(isSeededRow) as Map)['serial_number'] as String;
 
       // Off the seeded job first: a print only starts from an idle printer.
       await publishReport(serial, {'gcode_state': 'FINISH', 'mc_percent': 100});

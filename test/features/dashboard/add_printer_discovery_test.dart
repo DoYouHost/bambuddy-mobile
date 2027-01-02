@@ -66,7 +66,9 @@ class _StubDiscovery extends DiscoveryRepository {
   Future<void> stopSsdp() async {}
 
   @override
-  Future<List<DiscoveredPrinter>> discoveredPrinters() async => const [
+  Future<List<DiscoveredPrinter>> discoveredPrinters({
+    DiscoveryKind kind = DiscoveryKind.bambu,
+  }) async => const [
     DiscoveredPrinter(
       serial: '00M09A000000032',
       name: 'Workshop H3C',

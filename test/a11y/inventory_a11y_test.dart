@@ -12,7 +12,9 @@ import 'package:bambuddy_mobile/features/inventory/inventory_providers.dart';
 import 'package:bambuddy_mobile/features/inventory/inventory_screen.dart';
 import 'package:bambuddy_mobile/features/inventory/profile_defaults_screen.dart';
 import 'package:bambuddy_mobile/features/inventory/spool_scanner_screen.dart';
+import 'package:bambuddy_mobile/features/inventory/stock_by_colour_screen.dart';
 import 'package:bambuddy_mobile/features/label_printer/label_printer_providers.dart';
+import 'package:bambuddy_mobile/l10n/app_localizations.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -20,6 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers.dart';
+import '../helpers/memory_label_prefs.dart';
 import 'a11y_harness.dart';
 
 /// Rendered contrast and touch targets of the Filaments tab, both backends. The
@@ -107,6 +110,29 @@ void main() {
     overrides: [_failingShelf],
     home: () => const InventoryScreen(),
     shows: find.text(pl.retry),
+  );
+
+  a11ySurface(
+    'inventory, identical spools folded and one group open',
+    prefs: const {'inventory_group_spools': true},
+    home: () => const InventoryScreen(),
+    arrange: (tester) => a11yTap(tester, byLogId('inventory.group_expand')),
+    shows: byLogId('inventory.grouped_spool'),
+  );
+
+  a11ySurface(
+    'inventory, a folded group picked',
+    prefs: const {'inventory_group_spools': true},
+    home: () => const InventoryScreen(),
+    arrange: (tester) =>
+        a11yLongPress(tester, byLogId('inventory.spool_group')),
+    shows: find.text(pl.inventorySelectedCount(3)),
+  );
+
+  a11ySurface(
+    'stock by colour',
+    home: () => const StockByColourScreen(),
+    shows: find.text('Basic · Black'),
   );
 
   // --- Filters ---
@@ -518,18 +544,34 @@ void main() {
 
   a11ySurface(
     'inventory, label options sheet for PNG',
+    alsoIn: const ['fr'],
     overrides: [_pngPrefs],
     home: () => const InventoryScreen(),
-    arrange: _openLabelOptions,
+    arrange: (tester) async {
+      await _openLabelOptions(tester);
+      await a11yTap(tester, byLogId('label_options.more'));
+    },
     shows: byLogId('label_options.dpi'),
   );
 
   a11ySurface(
     'inventory, label options sheet with a label printer set up',
-    overrides: [_labelPrinterChosen],
+    // Picked by hand: the demo's server has a printer, so it is not the default.
+    overrides: [
+      _labelPrinterChosen,
+      memoryLabelPrefs(
+        const LabelPrintPrefs(destination: LabelDestination.labelPrinter),
+      ),
+    ],
     home: () => const InventoryScreen(),
     arrange: (tester) async {
       await _openLabelOptions(tester);
+      await tester.scrollUntilVisible(
+        byLogId('label_options.more').hitTestable(),
+        120,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await a11yTap(tester, byLogId('label_options.more'));
       await scrollSheetDown(tester);
     },
     shows: byLogId('label_options.cut_at_end'),
@@ -541,7 +583,7 @@ void main() {
     'inventory, detail sheet of an unassigned spool',
     home: () => const InventoryScreen(),
     arrange: (tester) async {
-      await tester.tap(find.text(_loose));
+      await a11yTap(tester, find.text(_loose));
     },
     shows: byLogId('spool_actions.assign'),
   );
@@ -950,6 +992,7 @@ void main() {
 
   a11ySurface(
     'inventory, Spoolman edit spool form with a brand it cannot clear',
+    alsoIn: const ['fr'],
     overrides: _spoolman,
     home: () => const InventoryScreen(),
     arrange: (tester) async {
@@ -1018,12 +1061,14 @@ Future<void> _openCustomSheet(WidgetTester tester) async {
 
 Future<void> _openLabelOptions(WidgetTester tester) async {
   await _openLabelTemplates(tester);
-  await tester.tap(find.text(pl.inventoryLabelsBox62));
+  // Read off the screen: the label-options surface also runs in French.
+  final l10n = AppLocalizations.of(tester.element(find.byType(Scaffold).first));
+  await tester.tap(find.text(l10n.inventoryLabelsBox62));
   await a11ySettle(tester, const Duration(seconds: 1));
 }
 
 Future<void> _openAssign(WidgetTester tester) async {
-  await tester.tap(find.text(_loose));
+  await a11yTap(tester, find.text(_loose));
   await settle(tester);
   await tester.tap(byLogId('spool_actions.assign'));
   await settle(tester);
@@ -1133,16 +1178,9 @@ final _spoolman = [
   inventoryRepositoryOf(InventoryBackend.spoolman),
 ];
 
-class _PngPrefsNotifier extends LabelPrintPrefsNotifier {
-  @override
-  LabelPrintPrefs build() =>
-      const LabelPrintPrefs(format: SpoolLabelFormat.png);
-
-  @override
-  Future<void> set(LabelPrintPrefs prefs) async => state = prefs;
-}
-
-final _pngPrefs = labelPrintPrefsProvider.overrideWith(_PngPrefsNotifier.new);
+final _pngPrefs = memoryLabelPrefs(
+  const LabelPrintPrefs(format: SpoolLabelFormat.png),
+);
 
 class _DemoLabelPrinterUrl extends LabelPrinterUrlNotifier {
   @override

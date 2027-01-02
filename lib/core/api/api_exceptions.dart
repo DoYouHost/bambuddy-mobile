@@ -1,8 +1,10 @@
 import 'dart:io' show HandshakeException;
 
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:app_gateway/app_gateway.dart';
 import 'package:app_util/app_util.dart';
 import 'package:dio/dio.dart';
+import 'tls_failure.dart';
 
 /// Error codes for the API/auth layer. The core layer is UI-independent:
 /// translation to text happens at display time (see
@@ -21,12 +23,12 @@ enum AppErrorCode {
   /// does not accept (#65). The remedy is the certificate, not the address.
   clientCertRefused,
 
-  /// A request ended on a Cloudflare Access sign-in page (#72): the server sits
-  /// behind Cloudflare Access and the app has no credential it accepts. The
+  /// A request ended on a login gateway's sign-in page (#72): the server sits
+  /// behind a login gateway and the app has no credential it accepts. The
   /// remedy is the credential, not the address.
   edgeAccessRequired,
 
-  /// As [edgeAccessRequired], with a credential saved: Cloudflare did not
+  /// As [edgeAccessRequired], with a credential saved: the gateway did not
   /// accept it. A service token revoked or outside its policy, or a browser
   /// session that has ended.
   edgeAccessRejected,
@@ -90,9 +92,10 @@ sealed class AppApiException implements Exception {
   final String? path;
 
   /// What the server wrote: the `detail` of a FastAPI error, or
-  /// `DioException.message` for a failure that never reached one. Shown to the
-  /// user only where a code alone cannot say why, and framed rather than bare —
-  /// it is the server's own English.
+  /// `DioException.message` for a failure that never reached one. A 403's is
+  /// framed (`errForbiddenDetail`) and a 400's is quoted bare, both in the
+  /// server's own English; for any other status it is shown only where a
+  /// feature opts in through `serverRefusal`.
   final String? detail;
 
   /// Whether this is the 403 that means the API key's owner account is gone,
@@ -117,10 +120,10 @@ sealed class AppApiException implements Exception {
       '${detail == null ? '' : ', detail=$detail'})';
 }
 
-/// A request that was sent on to Cloudflare Access (#72): [AppErrorCode.edgeAccessRequired]
+/// A request that was sent on to a login gateway (#72): [AppErrorCode.edgeAccessRequired]
 /// or [AppErrorCode.edgeAccessRejected].
 ///
-/// [host] is the one Cloudflare is in front of: the host that redirected the
+/// [host] is the one the gateway is in front of: the host that redirected the
 /// request to its sign-in page, which is not always the one the address named
 /// (an alias, or an address that moved to its canonical host first). It is what
 /// a credential has to be bound to, and why it is a field of its own and not in
@@ -130,16 +133,44 @@ class EdgeAccessException extends AppApiException {
     super.code, {
     required this.host,
     this.httpsPort = 443,
+    this.cloudflare = false,
     super.method,
     super.path,
   });
 
   final String host;
 
-  /// The `https` port of [host]: the one of the hop that went to Cloudflare when
+  /// The `https` port of [host]: the one of the hop that went to the gateway when
   /// that hop was `https`, 443 when it was plain http.
   final int httpsPort;
+
+  /// Whether the gateway is known to be Cloudflare Access, whose kind the
+  /// form then starts on.
+  final bool cloudflare;
 }
+
+/// What the gateway probe found, as the exception the app shows.
+EdgeAccessException edgeAccessError(GatewayRefusal refusal) =>
+    EdgeAccessException(
+      refusal.rejected
+          ? AppErrorCode.edgeAccessRejected
+          : AppErrorCode.edgeAccessRequired,
+      host: refusal.host,
+      httpsPort: refusal.httpsPort,
+      cloudflare: refusal.cloudflare,
+      method: refusal.request.method,
+      path: loggablePath(refusal.request.uri.path),
+    );
+
+/// An answer that may be the gateway's, while the server could not be asked
+/// whether it is: worth no more than no answer. No status on it, so nobody reads
+/// a 401 that may not be the server's.
+NetworkException gatewayNoAnswerError(RequestOptions request) =>
+    NetworkException(
+      AppErrorCode.serverUnreachable,
+      method: request.method,
+      path: loggablePath(request.uri.path),
+    );
 
 /// 4xx/5xx other than 401/403, or a response of unexpected shape.
 class ApiException extends AppApiException {
@@ -159,7 +190,16 @@ class AuthException extends AppApiException {
 
 /// Timeout, connection refused, or no network.
 class NetworkException extends AppApiException {
-  const NetworkException(super.code, {super.detail, super.method, super.path});
+  const NetworkException(
+    super.code, {
+    super.detail,
+    super.method,
+    super.path,
+    this.tlsFailure,
+  });
+
+  /// Why the certificate was refused, set for [AppErrorCode.badCertificate].
+  final TlsFailure? tlsFailure;
 }
 
 /// The `on DioException catch (e) { throw mapDioException(e); }` every
@@ -196,14 +236,17 @@ Future<T> guardAbsent<T>(
 /// route.
 const absentOrRefused = {404, 403};
 
-/// [guard] for a route that enforces a rule the app does not re-implement, so
-/// the 400 or 422 keeps the sentence explaining it — see
-/// [mapDioExceptionKeepingDetail].
-Future<T> guardKeepingDetail<T>(Future<T> Function() body) async {
+/// [guard] for a route whose 422 (or, with [anyStatus], any status) carries the
+/// sentence explaining the refusal — see
+/// [mapDioExceptionKeepingDetail], and [anyStatus] there.
+Future<T> guardKeepingDetail<T>(
+  Future<T> Function() body, {
+  bool anyStatus = false,
+}) async {
   try {
     return await body();
   } on DioException catch (e) {
-    throw mapDioExceptionKeepingDetail(e);
+    throw mapDioExceptionKeepingDetail(e, anyStatus: anyStatus);
   }
 }
 
@@ -250,7 +293,7 @@ Future<T?> guardOrNullAllowingForbidden<T>(Future<T?> Function() body) async {
 /// no printer" reaches a report as a screenshot of a working app. The `http`
 /// record shows the failed request but not the decision to carry on without it,
 /// and a `TypeError` from an unreadable response never reaches the probe at all.
-/// Field list: `docs/diagnostics-log.md`.
+/// Field list: `docs/10-diagnostics-log.md`.
 void _logDegraded(String cause, AppApiException? failure) =>
     DiagnosticRecorder.active?.add(
       LogSource.http,
@@ -266,21 +309,26 @@ void _logDegraded(String cause, AppApiException? failure) =>
       },
     );
 
-/// [mapDioException] keeping what the server wrote in a 400 or 422, where the
-/// reason for a rule the app does not re-implement ("Cannot delete the last
-/// admin user") exists only in `detail`. A 403 needs no help: the base mapper
-/// keeps its detail for every caller.
-AppApiException mapDioExceptionKeepingDetail(DioException e) {
+/// [mapDioException] keeping what the server wrote in a 422 too. A 400's and a
+/// 403's detail are kept by the base mapper for every caller.
+///
+/// [anyStatus] keeps the sentence whatever the status, for the routes that
+/// answer 409, 502, 503 and 504 with what is wrong at a device behind them.
+AppApiException mapDioExceptionKeepingDetail(
+  DioException e, {
+  bool anyStatus = false,
+}) {
   final mapped = mapDioException(e);
   final status = e.response?.statusCode;
-  if (mapped is! ApiException || (status != 400 && status != 422)) {
+  if (mapped is! ApiException ||
+      (!anyStatus && status != 400 && status != 422)) {
     return mapped;
   }
   final detail = serverDetailOf(e.response?.data);
   if (detail == null) return mapped;
   return ApiException(
     mapped.code,
-    statusCode: status,
+    statusCode: mapped.statusCode,
     detail: detail,
     method: mapped.method,
     path: mapped.path,
@@ -333,11 +381,12 @@ const _nginxClientCertPages = [
 bool _clientCertRefused(DioException e) {
   final error = '${e.error}';
   if (_clientCertAlerts.any(error.contains)) return true;
-  final body = e.response?.data;
-  return e.response?.statusCode == 400 &&
-      body is String &&
-      _nginxClientCertPages.any(body.contains);
+  return isClientCertPage(e.response?.statusCode, e.response?.data);
 }
+
+/// Whether an answer is nginx's own page about a client certificate.
+bool isClientCertPage(int? status, Object? body) =>
+    status == 400 && body is String && _nginxClientCertPages.any(body.contains);
 
 /// Maps [DioException] to a typed application exception.
 AppApiException mapDioException(DioException e) {
@@ -348,10 +397,6 @@ AppApiException mapDioException(DioException e) {
   // The same reduction `HttpProbe` records with: no host, no query, and no
   // segment the user named.
   final path = loggablePath(e.requestOptions.uri.path);
-  // Dio files an untrusted certificate under a connection error (it names one
-  // only for its own `validateCertificate`), and the remedy is not the address
-  // but the CA (#62). Other handshake failures — plain http on an https port —
-  // stay connection errors.
   final error = e.error;
   if (_clientCertRefused(e)) {
     return NetworkException(
@@ -360,12 +405,7 @@ AppApiException mapDioException(DioException e) {
       path: path,
     );
   }
-  final untrusted =
-      error is HandshakeException &&
-      (error.osError?.message.contains('CERTIFICATE_VERIFY_FAILED') ?? false);
-  return switch (untrusted
-      ? DioFailure.badCertificate
-      : classifyDioException(e)) {
+  return switch (classifyDioException(e)) {
     DioFailure.unreachable => NetworkException(
       AppErrorCode.serverUnreachable,
       detail: e.message,
@@ -397,6 +437,11 @@ AppApiException mapDioException(DioException e) {
     DioFailure.badResponse => ApiException(
       AppErrorCode.badResponse,
       statusCode: e.response?.statusCode,
+      // A 400 is the server refusing on a rule, and its sentence is the only
+      // thing that says which one (`AppApiExceptionL10n.localized` quotes it).
+      detail: e.response?.statusCode == 400
+          ? serverDetailOf(e.response?.data)
+          : null,
       method: method,
       path: path,
     ),
@@ -404,6 +449,9 @@ AppApiException mapDioException(DioException e) {
       AppErrorCode.badCertificate,
       method: method,
       path: path,
+      tlsFailure: classifyTlsFailure(
+        error is HandshakeException ? error.osError?.message : null,
+      ),
     ),
     // A cancel maps as it always has. The one caller that cancels, the printer
     // download job, reports it as a cancellation itself.

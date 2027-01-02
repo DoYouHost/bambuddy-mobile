@@ -1,7 +1,7 @@
 /// Watch↔phone RPC contract over the Wear Data Layer (`MessageClient`). The watch
 /// sends a [WearRpcRequest]; the phone replies with a [WearRpcResponse] carrying the
 /// raw server JSON. Requests and responses share one stream, told apart by `kind`;
-/// correlation is by `id`, and delivery is not guaranteed (docs/wear-relay.md, "The RPC contract").
+/// correlation is by `id`, and delivery is not guaranteed (docs/10-wear-relay.md, "The RPC contract").
 library;
 
 import 'dart:math';
@@ -101,7 +101,7 @@ extension WearRpcActionRetry on WearRpcAction {
 
   /// Whether the **watch** may serve this over its own REST connection after the relay
   /// timed out. Only a read: a timed-out command may have run with the reply lost on the
-  /// way back (docs/wear-relay.md, "The RPC contract").
+  /// way back (docs/10-wear-relay.md, "The RPC contract").
   bool get mayRepeatOverRest => retry == WearRpcRetry.read;
 
   /// Whether the **phone** may execute this for a sender that has already
@@ -123,6 +123,7 @@ const _kHmsAction = 'hmsAction';
 const _kJobId = 'jobId';
 const _kPlugId = 'plugId';
 const _kArgs = 'args';
+const _kServer = 'server';
 const _kOk = 'ok';
 const _kState = 'state';
 const _kData = 'data';
@@ -135,7 +136,7 @@ const _kindAck = 'ack';
 
 /// Contract version, bumped on incompatible changes; a decoder seeing a newer one
 /// still tries to parse, since fields are additive. v2 = the sender understands
-/// [WearRpcAck] (docs/wear-relay.md, "The RPC contract").
+/// [WearRpcAck] (docs/10-wear-relay.md, "The RPC contract").
 const wearRpcVersion = 2;
 
 /// First version whose sender waits for a woken phone. Mirrored natively in
@@ -155,6 +156,7 @@ const wearRpcAckWaking = 'waking';
 final _rng = Random();
 
 /// Correlation id: time-ordered, collision-safe enough for a single watch.
+// Real time: ids stay in time order under a fixed test clock.
 String _newRpcId() =>
     '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}'
     '-${_rng.nextInt(1 << 32).toRadixString(36)}';
@@ -184,6 +186,7 @@ class WearRpcRequest {
     this.jobId,
     this.plugId,
     this.args,
+    this.server,
   });
 
   /// New request with a fresh correlation id.
@@ -195,6 +198,7 @@ class WearRpcRequest {
     this.jobId,
     this.plugId,
     this.args,
+    this.server,
   }) : id = _newRpcId(),
        version = wearRpcVersion;
 
@@ -228,6 +232,10 @@ class WearRpcRequest {
   /// The queue actions' `op` and arguments.
   final Map<String, dynamic>? args;
 
+  /// `ServerProfile.id` of the server the watch is on, null for a watch with none of
+  /// its own. The phone refuses a request for another server than its own.
+  final String? server;
+
   /// Whether a phone woken *by this request* may execute it there and then.
   ///
   /// A sender older than [wearRpcWakeAwareVersion] gave up long before a cold
@@ -252,6 +260,7 @@ class WearRpcRequest {
     if (jobId != null) _kJobId: jobId,
     if (plugId != null) _kPlugId: plugId,
     if (args != null) _kArgs: deepSanitize(args),
+    if (server != null) _kServer: server,
   };
 
   /// Returns null for foreign/malformed maps and for responses — the shared
@@ -281,6 +290,7 @@ class WearRpcRequest {
       jobId: toStringOrNull(map[_kJobId]),
       plugId: plugId is int ? plugId : null,
       args: args is Map ? deepSanitize(args) as Map<String, dynamic> : null,
+      server: toStringOrNull(map[_kServer]),
     );
   }
 }
@@ -303,7 +313,8 @@ class WearRpcResponse {
   /// failures and for command actions that return nothing.
   final Map<String, dynamic>? data;
 
-  /// Short machine-readable reason (e.g. `phone-unconfigured`, `empty-queue`).
+  /// Short machine-readable reason (e.g. `phone-unconfigured`,
+  /// `other-server`, `empty-queue`).
   final String? error;
 
   /// What the *server* said, when the failure came from it — the sentence naming
@@ -346,7 +357,7 @@ class WearRpcResponse {
 /// Phone→watch "hold on": the phone had no relay listening, the message woke its
 /// process, and an answer to [id] is coming later than the watch's normal deadline.
 /// A separate `kind`, so a watch built before it existed ignores it
-/// (docs/wear-relay.md, "The RPC contract").
+/// (docs/10-wear-relay.md, "The RPC contract").
 class WearRpcAck {
   const WearRpcAck(this.id, {this.state = wearRpcAckWaking});
 

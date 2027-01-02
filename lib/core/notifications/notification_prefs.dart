@@ -38,7 +38,7 @@ enum NotifEvent {
   /// no route and works with an API key.
   pauseUpcoming,
 
-  /// Cloudflare stopped accepting the credential the app presents (#72), a
+  /// The gateway stopped accepting the credential the app presents (#72), a
   /// browser session or a service token, so every request, alert and widget
   /// behind it stops until the user signs in again or replaces the token. Source:
   /// the probe on the app's own requests, not a server frame.

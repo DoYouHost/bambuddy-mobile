@@ -51,6 +51,33 @@ void main() {
   });
 
   group('a filament', () {
+    test('reads the rack hotend it was sliced for', () {
+      final f = TodoFilament.fromJson({
+        'type': 'PETG',
+        'hotend_diameter': '0.6',
+        'hotend_volume_type': 'High Flow',
+      });
+
+      expect((f.hotendDiameter, f.hotendVolumeType), ('0.6', 'High Flow'));
+    });
+
+    test('has no hotend where the server sends none, null or no flow', () {
+      for (final (json, diameter) in [
+        (<String, dynamic>{'type': 'PLA'}, ''),
+        ({'hotend_diameter': null, 'hotend_volume_type': null}, ''),
+        ({'hotend_diameter': '0.4'}, '0.4'),
+      ]) {
+        final f = TodoFilament.fromJson(json);
+        expect((f.hotendDiameter, f.hotendVolumeType), (diameter, ''));
+      }
+    });
+
+    test('a hotend sent as a number is read, not thrown on', () {
+      final f = TodoFilament.fromJson({'hotend_diameter': 0.6});
+
+      expect(f.hotendDiameter, '0.6');
+    });
+
     test('reads the swatch, the nozzle and the stock flag', () {
       final f = parse([
         entry({

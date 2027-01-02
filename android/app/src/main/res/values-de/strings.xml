@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Bambuddy</string>
+    <string name="widget_description">Druckerstatus mit Schnellzugriff auf den Filament-Scan</string>
+    <string name="widget_scan">Filament scannen</string>
+    <string name="widget_multi_name">Bambuddy · Drucker</string>
+    <string name="widget_multi_description">Alle Drucker auf einen Blick</string>
+    <string name="widget_open_app">Öffne Bambuddy, um deine Drucker hier zu sehen.</string>
+
+    <!-- A set of its own, not a translation: lines German speakers know from films,
+         television and books. Keep PEGI 16. -->
+    <string-array name="widget_idle_quips">
+        <item>Früher war mehr Filament.</item>
+        <item>Ich mache nichts. Ich möchte hier nur sitzen.</item>
+        <item>Ein Druck! Ein Druck!</item>
+        <item>Ich habe fertig. Spule leer.</item>
+        <item>The same procedure as every year: Druckbett leer.</item>
+        <item>Harry, hol schon mal das Filament.</item>
+        <item>Lass das mal den Drucker machen. Morgen.</item>
+        <item>Es gibt PLA, Baby.</item>
+        <item>Ich bin dann mal weg. Weckt mich zum Slicen.</item>
+        <item>Ich drucke. Nicht immer, aber immer öfter.</item>
+        <item>Gute Düsen muss man haben. Gute Düsen!</item>
+    </string-array>
+</resources>

@@ -4,8 +4,10 @@ import '../../l10n/app_localizations.dart';
 import '../api/ws_messages.dart';
 import '../app_context.dart';
 import '../diagnostics/notif_probe.dart';
+import 'background_api.dart' show taggedPayload;
 import 'notification_prefs.dart';
 import 'notification_service.dart';
+import 'ongoing_text.dart';
 
 /// What the foreground service posts when the server says billing went wrong on
 /// a printer: the kill switch stopped a print nobody was authorised to start, or
@@ -35,6 +37,7 @@ StreamSubscription<WsBillingAlert> listenForBillingAlerts(
   Stream<WsBillingAlert> alerts, {
   required NotificationService notifications,
   required NotificationPrefs prefs,
+  required String serverId,
   AppLocalizations Function() l10n = systemAppLocalizations,
 }) => alerts.listen((alert) {
   if (!prefs.isOn(NotifEvent.billingAlert)) {
@@ -46,9 +49,7 @@ StreamSubscription<WsBillingAlert> listenForBillingAlerts(
     return;
   }
   final l = l10n();
-  final printer = (alert.printerName?.trim().isNotEmpty ?? false)
-      ? alert.printerName!.trim()
-      : l.printersTitle;
+  final printer = printerNameOr(l, alert.printerName, alert.printerId);
   // The server writes the English word itself when it has no name to give
   // (`main.py`: `... or "Unknown"`), so a missing name arrives as that.
   final file = _serverName(alert.filename) ?? l.notifBillingUnknownFile;
@@ -62,7 +63,7 @@ StreamSubscription<WsBillingAlert> listenForBillingAlerts(
       body: killed
           ? l.notifBillingKillBody(printer, file)
           : l.notifBillingChargeBody(printer, file),
-      payload: 'printer:${alert.printerId}',
+      payload: taggedPayload('printer', [alert.printerId], serverId: serverId),
     ),
   );
 });

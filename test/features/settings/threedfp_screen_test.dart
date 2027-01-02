@@ -221,7 +221,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('pairing and account fit (×$scale)', (tester) async {
       await pump(tester, textScale: scale);
       await tap(tester, 'threedfp.connect');

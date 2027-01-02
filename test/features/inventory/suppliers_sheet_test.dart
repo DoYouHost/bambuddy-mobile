@@ -27,6 +27,7 @@ void main() {
       tester,
       const InventoryScreen(),
       overrides: [
+        inertGroupSpoolsOverride,
         inventoryProvider.overrideWith(
           () => spools == null ? _Shelf() : _Shelf(spools),
         ),

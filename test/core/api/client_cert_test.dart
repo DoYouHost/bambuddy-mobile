@@ -2,10 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:app_util/app_util.dart' show CustomCa;
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/api/api_client.dart';
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/client_cert.dart';
-import 'package:bambuddy_mobile/core/api/custom_ca.dart';
 import 'package:bambuddy_mobile/core/api/tls_overrides.dart';
 import 'package:bambuddy_mobile/core/auth/auth_service.dart';
 import 'package:bambuddy_mobile/core/auth/credentials_store.dart';
@@ -281,9 +282,7 @@ void main() {
     },
   );
 
-  test('signing out clears the sign-in and keeps the certificate', () async {
-    // The certificate belongs to the proxy, not the account, so "change
-    // server" must not cost the user a re-import.
+  test('signing out forgets the certificate with the sign-in', () async {
     final storage = NamespacedSecureStorage.install();
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -293,13 +292,32 @@ void main() {
     addTearDown(container.dispose);
     addTearDown(() => useTls(null, null));
     await container.read(tlsIdentityProvider.notifier).setCert(_cert());
-    await container.read(credentialsStoreProvider).writeApiKey('bb_secret');
+    await container
+        .read(serverProfileProvider.notifier)
+        .save(
+          const ServerProfile(
+            baseUrl: 'http://a:8000',
+            authMode: AuthMode.apiKey,
+            id: 'srv',
+          ),
+        );
+    expect(await loadClientCert(SettingsRepository(prefs)), _cert());
+    await container
+        .read(credentialsStoreProvider)
+        .forServer('srv')
+        .writeApiKey('bb_secret');
 
     await container.read(serverProfileProvider.notifier).clear();
 
-    expect(await container.read(credentialsStoreProvider).readApiKey(), isNull);
-    expect(await loadClientCert(SettingsRepository(prefs)), _cert());
-    expect(storage.namespaces.keys, containsAll(['', 'client_cert']));
+    expect(
+      await container
+          .read(credentialsStoreProvider)
+          .forServer('srv')
+          .readApiKey(),
+      isNull,
+    );
+    expect(await loadClientCert(SettingsRepository(prefs)), isNull);
+    expect(storage.namespaces.values.expand((entries) => entries.keys), []);
   });
 
   group('a refusal', () {
@@ -472,6 +490,7 @@ void main() {
       await container
           .read(tlsIdentityProvider.notifier)
           .setBoth(_rootCa(), _cert());
+      await pumpEventQueue();
 
       expect(heard, [(ca: _rootCa(), cert: _cert(), edge: null)]);
       expect(SettingsRepository(prefs).loadCustomCa(), _rootCa());
@@ -531,8 +550,10 @@ void main() {
 /// Secure storage refusing to delete, as a Keystore that is not ready does.
 class _FailingStore extends ClientCertStore {
   @override
-  Future<void> write(ClientCert? cert) async =>
-      throw PlatformException(code: 'keystore');
+  Future<void> write(
+    ClientCert? cert, [
+    String name = ClientCertStore.key,
+  ]) async => throw PlatformException(code: 'keystore');
 }
 
 /// Secure storage whose writes of a certificate wait for [open].
@@ -544,8 +565,11 @@ class _GatedStore extends ClientCertStore {
   }
 
   @override
-  Future<void> write(ClientCert? cert) async {
+  Future<void> write(
+    ClientCert? cert, [
+    String name = ClientCertStore.key,
+  ]) async {
     if (cert != null) await _gate.future;
-    await super.write(cert);
+    await super.write(cert, name);
   }
 }

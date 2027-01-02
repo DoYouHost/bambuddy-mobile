@@ -1,0 +1,16 @@
+api:
+  key: ci-octoprint-key
+server:
+  firstRun: false
+  onlineCheck:
+    enabled: false
+  pluginBlacklist:
+    enabled: false
+accessControl:
+  enabled: false
+serial:
+  port: VIRTUAL
+  autoconnect: true
+plugins:
+  virtual_printer:
+    enabled: true

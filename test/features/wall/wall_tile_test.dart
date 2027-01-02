@@ -1,120 +1,44 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
+import 'package:bambuddy_mobile/features/camera/camera_access.dart';
 import 'package:bambuddy_mobile/features/camera/camera_view.dart';
 import 'package:bambuddy_mobile/features/wall/wall_camera.dart';
+import 'package:bambuddy_mobile/features/wall/wall_halo.dart';
 import 'package:bambuddy_mobile/features/wall/wall_tile.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../fixtures/tiny_jpeg.dart';
 import '../../helpers.dart';
+import '../../helpers/scripted_camera.dart';
+import '../controller/controller_harness.dart' show rolling, rollingChars;
 
 const _printer = Printer(id: 1, name: 'X1C-01');
 
-/// A camera server scripted per route: the stream and the snapshot each answer
-/// with their own status, and a snapshot that succeeds carries a real JPEG.
-///
-/// One instance for the whole file, re-scripted per test: `NetworkImage` keeps a
-/// single shared `HttpClient` for the process, so a server installed by a later
-/// test would never be asked for a snapshot.
-class _CameraServer extends HttpOverrides {
-  int stream = 404;
-  int snapshot = 404;
-
-  /// Every URL asked for, in order.
-  final asked = <Uri>[];
-
+/// Whether the account may watch the camera, which a test flips under a tile.
+class _Access extends Notifier<CameraAccess> {
   @override
-  HttpClient createHttpClient(SecurityContext? context) => _Client(this);
+  CameraAccess build() => CameraAccess.notOwnPrint;
+
+  void allow() => state = CameraAccess.allowed;
 }
 
-class _Client implements HttpClient {
-  _Client(this._server);
+final _accessProvider = NotifierProvider<_Access, CameraAccess>(_Access.new);
 
-  final _CameraServer _server;
-
-  @override
-  set connectionTimeout(Duration? value) {}
-
-  @override
-  set autoUncompress(bool value) {}
-
-  @override
-  Future<HttpClientRequest> getUrl(Uri url) async {
-    _server.asked.add(url);
-    final snapshot = url.path.endsWith('/snapshot');
-    final status = snapshot ? _server.snapshot : _server.stream;
-    return _Request(
-      _Response(status, snapshot && status == 200 ? tinyJpeg() : const []),
-    );
-  }
-
-  @override
-  void close({bool force = false}) {}
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _Request implements HttpClientRequest {
-  _Request(this._response);
-
-  final HttpClientResponse _response;
-
-  @override
-  Future<HttpClientResponse> close() async => _response;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _Response extends Stream<List<int>> implements HttpClientResponse {
-  _Response(this.statusCode, this._body);
-
-  @override
-  final int statusCode;
-
-  final List<int> _body;
-
-  @override
-  int get contentLength => _body.length;
-
-  @override
-  HttpClientResponseCompressionState get compressionState =>
-      HttpClientResponseCompressionState.notCompressed;
-
-  @override
-  StreamSubscription<List<int>> listen(
-    void Function(List<int> event)? onData, {
-    Function? onError,
-    void Function()? onDone,
-    bool? cancelOnError,
-  }) =>
-      (_body.isEmpty
-              ? const Stream<List<int>>.empty()
-              : Stream<List<int>>.value(_body))
-          .listen(onData, onError: onError, onDone: onDone);
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-final _server = _CameraServer();
+final _server = ScriptedCamera();
 
 /// Scripts the camera server's answers for the rest of the test.
-_CameraServer _serve({required int stream, int snapshot = 404}) {
+ScriptedCamera _serve({required int stream, int snapshot = 404}) {
   final previous = HttpOverrides.current;
   HttpOverrides.global = _server
     ..stream = stream
     ..snapshot = snapshot
-    ..asked.clear();
+    ..urls.clear();
   addTearDown(() => HttpOverrides.global = previous);
   return _server;
 }
@@ -158,13 +82,14 @@ Future<void> pumpTile(
   ),
   overrides: [
     fakeServerProfileOverride(),
+    inertStatusesOverride,
     cameraTokenProvider.overrideWith((ref) async => 'tok'),
   ],
   builder: textScaled(textScale),
 );
 
 void main() {
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('a printing tile keeps its caption inside it at text $scale', (
       tester,
     ) async {
@@ -309,6 +234,59 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a print that reads no layers shows no L 0/0', (tester) async {
+    await pumpTile(
+      tester,
+      const PrinterStatus(
+        id: 1,
+        connected: true,
+        state: 'RUNNING',
+        progress: 12,
+        layerNum: 0,
+        totalLayers: 0,
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('L 0/0'), findsNothing);
+    expect(find.text('12%'), findsOneWidget);
+  });
+
+  group('a machine with no camera set up', () {
+    Printer klipper({bool camera = false}) => Printer.fromJson({
+      'id': 1,
+      'name': 'X1C-01',
+      'provider': 'klipper',
+      if (camera) ...{
+        'external_camera_enabled': true,
+        'external_camera_url': 'http://cam.local/stream',
+      },
+    });
+
+    testWidgets('gets the tile without a picture, camera wall or not', (
+      tester,
+    ) async {
+      await pumpTile(tester, _printing, camera: true, printer: klipper());
+      await tester.pump();
+
+      expect(find.byType(WallCamera), findsNothing);
+      expect(find.text('X1C-01'), findsOneWidget);
+      expect(find.text('64%'), findsOneWidget);
+    });
+
+    testWidgets('gets its picture once one is set up', (tester) async {
+      await pumpTile(
+        tester,
+        _printing,
+        camera: true,
+        printer: klipper(camera: true),
+      );
+      await tester.pump();
+
+      expect(find.byType(WallCamera), findsOneWidget);
+    });
+  });
+
   group('with a camera', () {
     testWidgets('keeps the status on the picture, without the big percent', (
       tester,
@@ -410,6 +388,7 @@ void main() {
         ),
         overrides: [
           fakeServerProfileOverride(),
+          inertStatusesOverride,
           cameraTokenProvider.overrideWith((ref) async => 'tok${++mints}'),
         ],
       );
@@ -443,6 +422,7 @@ void main() {
         ),
         overrides: [
           fakeServerProfileOverride(),
+          inertStatusesOverride,
           cameraTokenProvider.overrideWith((ref) async => 'tok'),
         ],
       );
@@ -462,7 +442,7 @@ void main() {
     ) async {
       final server = _serve(stream: 503);
       int streams() =>
-          server.asked.where((u) => u.path.endsWith('/stream')).length;
+          server.urls.where((u) => u.path.endsWith('/stream')).length;
 
       await pumpTile(tester, _printing, camera: true);
       await tester.pump();
@@ -479,6 +459,14 @@ void main() {
     ) async {
       _serve(stream: 404, snapshot: 401);
       var mints = 0;
+      // The server takes the fresh token, as it would an expired one's
+      // replacement: a 401 for every token ends in a chain of re-mints, which
+      // is nothing a real server does.
+      Future<String> mint() async {
+        final n = ++mints;
+        if (n == 2) _server.snapshot = 200;
+        return 'tok$n';
+      }
 
       await pumpPhone(
         tester,
@@ -494,7 +482,8 @@ void main() {
         ),
         overrides: [
           fakeServerProfileOverride(),
-          cameraTokenProvider.overrideWith((ref) async => 'tok${++mints}'),
+          inertStatusesOverride,
+          cameraTokenProvider.overrideWith((ref) => mint()),
         ],
       );
       await tester.pump();
@@ -507,6 +496,15 @@ void main() {
       }
 
       expect(mints, 2);
+      expect(
+        _server.urls.any(
+          (u) =>
+              u.path.endsWith('/snapshot') &&
+              u.queryParameters['token'] == 'tok2',
+        ),
+        isTrue,
+        reason: 'the snapshot is asked for again with the fresh token',
+      );
     });
 
     testWidgets('opens the full-screen camera on a tap', (tester) async {
@@ -524,13 +522,13 @@ void main() {
       /// asked for once the camera was on screen.
       Future<int> openCamera(
         WidgetTester tester,
-        _CameraServer server,
+        ScriptedCamera server,
         String path,
       ) async {
         await tester.tap(byLogId('wall.tile'));
         await tester.pumpAndSettle();
         expect(find.byType(CameraView), findsOneWidget);
-        return server.asked.where((u) => u.path.endsWith(path)).length;
+        return server.urls.where((u) => u.path.endsWith(path)).length;
       }
 
       testWidgets('does not ask for a refused stream again', (tester) async {
@@ -546,7 +544,7 @@ void main() {
         // The camera on top asked once; a tile restreaming behind it would be
         // one more per minute, each one an upstream started on the server.
         expect(
-          server.asked.where((u) => u.path.endsWith('/stream')).length,
+          server.urls.where((u) => u.path.endsWith('/stream')).length,
           asked,
         );
       });
@@ -556,7 +554,7 @@ void main() {
       ) async {
         final server = _serve(stream: 503, snapshot: 200);
         int shots() =>
-            server.asked.where((u) => u.path.endsWith('/snapshot')).length;
+            server.urls.where((u) => u.path.endsWith('/snapshot')).length;
         await pumpTile(tester, _printing, camera: true);
         await tester.pump();
         await tester.pump();
@@ -630,6 +628,7 @@ void main() {
       ),
       overrides: [
         fakeServerProfileOverride(),
+        inertStatusesOverride,
         cameraTokenProvider.overrideWith((ref) async => 'tok'),
       ],
     );
@@ -639,5 +638,587 @@ void main() {
     final t = DashTokens.of(tester.element(find.text('X1C-01')));
     expect(t.brightness, Brightness.dark);
     expect(t.brand, blue);
+  });
+
+  group('what moves', () {
+    PrinterStatus at(
+      double progress, {
+      String state = 'RUNNING',
+      List<HmsError> faults = const [],
+      bool connected = true,
+    }) => PrinterStatus(
+      id: 1,
+      connected: connected,
+      state: state,
+      progress: progress,
+      remainingTime: 72,
+      layerNum: 142,
+      totalLayers: 220,
+      hmsErrors: faults,
+    );
+
+    /// The shadow the tile's halo is drawing now; empty when it is at rest.
+    List<BoxShadow> halo(WidgetTester tester) {
+      final box = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: find.byType(WallHalo),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      return (box.decoration as BoxDecoration).boxShadow ?? const [];
+    }
+
+    Future<void> reduceMotion(WidgetTester tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+    }
+
+    Future<void> next(
+      WidgetTester tester,
+      PrinterStatus status, {
+      bool camera = false,
+    }) async {
+      await pumpTile(tester, status, camera: camera);
+      await tester.pump();
+    }
+
+    testWidgets('the percentage rolls to the new figure and then stands', (
+      tester,
+    ) async {
+      await pumpTile(tester, at(64));
+      expect(rolling(tester), isFalse, reason: 'a first draw does not roll');
+
+      await next(tester, at(65));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(rollingChars(tester).keys, contains('65%'));
+      await tester.pumpAndSettle();
+      expect(rolling(tester), isFalse);
+      expect(find.text('65%'), findsOneWidget);
+    });
+
+    testWidgets('with animations off the percentage just changes', (
+      tester,
+    ) async {
+      await reduceMotion(tester);
+      await pumpTile(tester, at(64));
+
+      await next(tester, at(65));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(rolling(tester), isFalse);
+      expect(find.text('65%'), findsOneWidget);
+    });
+
+    group('a print that ends while the wall is watching', () {
+      testWidgets('flashes green once, draws the tick on and settles', (
+        tester,
+      ) async {
+        await pumpTile(tester, at(100));
+        expect(halo(tester), isEmpty);
+
+        await next(tester, at(100, state: 'FINISH'));
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(halo(tester), isNotEmpty);
+        final colour = halo(tester).single.color;
+        expect(colour.g, greaterThan(colour.r), reason: 'green, not red');
+        final tick = tester.widget<Align>(
+          find
+              .ancestor(
+                of: find.byIcon(Icons.check_rounded),
+                matching: find.byType(Align),
+              )
+              .first,
+        );
+        expect(tick.widthFactor, lessThan(1), reason: 'being drawn on');
+
+        await tester.pump(const Duration(milliseconds: 1500));
+        expect(halo(tester), isEmpty, reason: 'one flash, then still');
+        expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+        await tester.pumpAndSettle();
+      });
+
+      testWidgets('is not flashed at by a tile built already finished', (
+        tester,
+      ) async {
+        await pumpTile(tester, at(100, state: 'FINISH'));
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(halo(tester), isEmpty);
+        final tick = tester.widget<Align>(
+          find
+              .ancestor(
+                of: find.byIcon(Icons.check_rounded),
+                matching: find.byType(Align),
+              )
+              .first,
+        );
+        expect(tick.widthFactor, 1, reason: 'there at once, not drawn on');
+      });
+
+      testWidgets('is not flashed at again by the frames that follow', (
+        tester,
+      ) async {
+        await pumpTile(tester, at(100));
+        await next(tester, at(100, state: 'FINISH'));
+        await tester.pumpAndSettle();
+
+        await next(tester, at(100, state: 'FINISH'));
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(halo(tester), isEmpty);
+      });
+
+      testWidgets('is not drawn on again when the printer reconnects', (
+        tester,
+      ) async {
+        await pumpTile(tester, at(100));
+        await next(tester, at(100, state: 'FINISH'));
+        await tester.pumpAndSettle();
+
+        await next(tester, at(100, state: 'FINISH', connected: false));
+        await tester.pump(const Duration(seconds: 15));
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.cloud_off_rounded), findsOneWidget);
+
+        await next(tester, at(100, state: 'FINISH'));
+        await tester.pump(const Duration(milliseconds: 100));
+
+        final tick = tester.widget<Align>(
+          find
+              .ancestor(
+                of: find.byIcon(Icons.check_rounded),
+                matching: find.byType(Align),
+              )
+              .first,
+        );
+        expect(tick.widthFactor, 1);
+        expect(halo(tester), isEmpty);
+      });
+
+      testWidgets('is not drawn on later, when a camera that hid it goes', (
+        tester,
+      ) async {
+        _serve(stream: 503);
+        await pumpTile(tester, at(100), camera: true);
+        await tester.pump();
+        await next(tester, at(100, state: 'FINISH'), camera: true);
+        await tester.pump(const Duration(seconds: 2));
+
+        await next(tester, at(100, state: 'FINISH'));
+        await tester.pump(const Duration(milliseconds: 100));
+
+        final tick = tester.widget<Align>(
+          find
+              .ancestor(
+                of: find.byIcon(Icons.check_rounded),
+                matching: find.byType(Align),
+              )
+              .first,
+        );
+        expect(tick.widthFactor, 1);
+      });
+
+      testWidgets('is not drawn on again when the tile is built again', (
+        tester,
+      ) async {
+        _serve(stream: 503);
+        await pumpTile(tester, at(100));
+        await next(tester, at(100, state: 'FINISH'));
+        await tester.pumpAndSettle();
+
+        await next(tester, at(100, state: 'FINISH'), camera: true);
+        await tester.pump();
+        await next(tester, at(100, state: 'FINISH'));
+        await tester.pump(const Duration(milliseconds: 100));
+
+        final tick = tester.widget<Align>(
+          find
+              .ancestor(
+                of: find.byIcon(Icons.check_rounded),
+                matching: find.byType(Align),
+              )
+              .first,
+        );
+        expect(tick.widthFactor, 1);
+      });
+
+      testWidgets('is not flashed at when the print failed', (tester) async {
+        await pumpTile(tester, at(40));
+
+        await next(tester, at(40, state: 'FAILED'));
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(halo(tester), isEmpty);
+        expect(find.byIcon(Icons.check_rounded), findsNothing);
+      });
+
+      testWidgets('crossfades the state pill instead of cutting', (
+        tester,
+      ) async {
+        await pumpTile(tester, at(100));
+
+        await next(tester, at(100, state: 'FINISH'));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.text('RUNNING'), findsOneWidget);
+        expect(find.text('FINISH'), findsOneWidget);
+
+        await tester.pumpAndSettle();
+        expect(find.text('RUNNING'), findsNothing);
+      });
+
+      testWidgets('stays quiet with animations off', (tester) async {
+        await reduceMotion(tester);
+        await pumpTile(tester, at(100));
+
+        await next(tester, at(100, state: 'FINISH'));
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(halo(tester), isEmpty);
+        expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      });
+    });
+
+    group('a fault that appears while the wall is watching', () {
+      testWidgets('pulses twice in red, pops its pill in, then stops', (
+        tester,
+      ) async {
+        await pumpTile(tester, at(40));
+
+        await next(tester, at(40, faults: [_fault]));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(halo(tester), isNotEmpty);
+        final colour = halo(tester).single.color;
+        expect(colour.r, greaterThan(colour.g), reason: 'red, not green');
+        final pill = tester.widget<Opacity>(
+          find
+              .ancestor(
+                of: find.text('0300_8004'),
+                matching: find.byType(Opacity),
+              )
+              .first,
+        );
+        expect(pill.opacity, lessThan(1), reason: 'popping in');
+
+        await tester.pump(DashMotion.enter);
+        expect(halo(tester), isNotEmpty, reason: 'a second pulse');
+
+        await tester.pump(DashMotion.enter);
+        expect(halo(tester), isEmpty, reason: 'two pulses, then still');
+      });
+
+      testWidgets('is not pulsed at when it was there from the start', (
+        tester,
+      ) async {
+        await pumpTile(tester, at(40, faults: [_fault]));
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(halo(tester), isEmpty);
+        final pill = tester.widget<Opacity>(
+          find
+              .ancestor(
+                of: find.text('0300_8004'),
+                matching: find.byType(Opacity),
+              )
+              .first,
+        );
+        expect(pill.opacity, 1);
+      });
+
+      testWidgets('is not pulsed at again by the frames that follow', (
+        tester,
+      ) async {
+        await pumpTile(tester, at(40));
+        await next(tester, at(40, faults: [_fault]));
+        await tester.pumpAndSettle();
+
+        await next(tester, at(41, faults: [_fault]));
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(halo(tester), isEmpty);
+      });
+
+      testWidgets('is not pulsed at on an offline printer', (tester) async {
+        await pumpTile(tester, at(40, connected: false));
+
+        await next(tester, at(40, connected: false, faults: [_fault]));
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(halo(tester), isEmpty);
+      });
+
+      testWidgets('is not pulsed at by a frame that says nothing of the line', (
+        tester,
+      ) async {
+        await pumpTile(tester, at(40, connected: false));
+
+        // A partial frame: no `connected`, so the tile stays offline.
+        await next(
+          tester,
+          const PrinterStatus(id: 1, state: 'RUNNING', hmsErrors: [_fault]),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(find.byIcon(Icons.cloud_off_rounded), findsOneWidget);
+        expect(halo(tester), isEmpty);
+      });
+
+      testWidgets('is not pulsed at by the first frame a tile ever shows', (
+        tester,
+      ) async {
+        await pumpTile(tester, null);
+
+        await next(tester, at(40, faults: [_fault]));
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(halo(tester), isEmpty);
+        final pill = tester.widget<Opacity>(
+          find
+              .ancestor(
+                of: find.text('0300_8004'),
+                matching: find.byType(Opacity),
+              )
+              .first,
+        );
+        expect(pill.opacity, 1, reason: 'the fault was there, not new');
+      });
+
+      testWidgets('is not pulsed at again when the printer comes back', (
+        tester,
+      ) async {
+        await pumpTile(tester, at(40, faults: [_fault]));
+        await next(tester, at(40, connected: false, faults: [_fault]));
+        await tester.pump(const Duration(seconds: 15));
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.cloud_off_rounded), findsOneWidget);
+
+        await next(tester, at(40, faults: [_fault]));
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(halo(tester), isEmpty);
+        final pill = tester.widget<Opacity>(
+          find
+              .ancestor(
+                of: find.text('0300_8004'),
+                matching: find.byType(Opacity),
+              )
+              .first,
+        );
+        expect(pill.opacity, 1);
+      });
+
+      testWidgets('brings the border in over a tint, not at once', (
+        tester,
+      ) async {
+        await pumpTile(tester, at(40));
+
+        await next(tester, at(40, faults: [_fault]));
+        await tester.pump(const Duration(milliseconds: 100));
+
+        final border = tester
+            .widget<AnimatedContainer>(find.byType(AnimatedContainer))
+            .decoration;
+        expect(border, isNotNull);
+        await tester.pumpAndSettle();
+        final danger = DashTokens.of(
+          tester.element(find.text('X1C-01')),
+        ).danger;
+        final box = tester.widget<DecoratedBox>(
+          find
+              .descendant(
+                of: find.byType(AnimatedContainer),
+                matching: find.byType(DecoratedBox),
+              )
+              .first,
+        );
+        expect(
+          ((box.decoration as BoxDecoration).border! as Border).top.color,
+          danger,
+        );
+      });
+
+      testWidgets('stays quiet with animations off', (tester) async {
+        await reduceMotion(tester);
+        await pumpTile(tester, at(40));
+
+        await next(tester, at(40, faults: [_fault]));
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(halo(tester), isEmpty);
+        expect(find.text('0300_8004'), findsOneWidget);
+      });
+    });
+
+    testWidgets('an offline printer dims over a tint and its cloud fades in', (
+      tester,
+    ) async {
+      await pumpTile(tester, at(40));
+
+      await next(tester, at(40, connected: false));
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final dimming = tester.widget<FadeTransition>(
+        find
+            .descendant(
+              of: find.byType(AnimatedOpacity),
+              matching: find.byType(FadeTransition),
+            )
+            .first,
+      );
+      expect(dimming.opacity.value, inExclusiveRange(0.55, 1));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.cloud_off_rounded), findsOneWidget);
+      final settled = tester.widget<FadeTransition>(
+        find
+            .descendant(
+              of: find.byType(AnimatedOpacity),
+              matching: find.byType(FadeTransition),
+            )
+            .first,
+      );
+      expect(settled.opacity.value, 0.55);
+    });
+
+    group('with a camera', () {
+      testWidgets('a fault brings the red ring in over a tint', (tester) async {
+        _serve(stream: 503);
+        await pumpTile(tester, at(40), camera: true);
+        await tester.pump();
+
+        await next(tester, at(40, faults: [_fault]), camera: true);
+        await tester.pump(const Duration(milliseconds: 100));
+
+        final ring = find.byWidgetPredicate((w) {
+          if (w is! DecoratedBox) return false;
+          final d = w.decoration;
+          final b = d is BoxDecoration ? d.border : null;
+          return b is Border &&
+              b.top.width == DashStroke.regular &&
+              b.top.color.a > 0 &&
+              b.top.color.a < 1;
+        });
+        expect(ring, findsOneWidget, reason: 'mid-tint, neither bare nor full');
+        await tester.pump(const Duration(seconds: 2));
+      });
+
+      testWidgets('decodes the picture at a stepped width', (tester) async {
+        _serve(stream: 503);
+        await pumpTile(tester, at(40), camera: true);
+        await tester.pump();
+
+        // The tile is 260 logical px wide: its pixels, rounded up to a step.
+        final pixels = 260 * tester.view.devicePixelRatio;
+        final decoded = tester
+            .widget<WallCamera>(find.byType(WallCamera))
+            .cacheWidth;
+        expect(decoded % 128, 0);
+        expect(decoded, inInclusiveRange(pixels, pixels + 127));
+        expect(decodeWidth(0), 0, reason: 'a tile not laid out yet');
+        expect(decodeWidth(128), 128);
+        expect(decodeWidth(129), 256);
+      });
+
+      testWidgets('a pill is not popped in twice when the camera is let in', (
+        tester,
+      ) async {
+        _serve(stream: 503);
+        late ProviderContainer container;
+        Future<void> show(PrinterStatus status) => pumpPhone(
+          tester,
+          Consumer(
+            builder: (context, ref, _) {
+              container = ProviderScope.containerOf(context);
+              return Center(
+                child: SizedBox(
+                  width: 260,
+                  height: 170,
+                  child: WallTile(
+                    item: PrinterWithStatus(printer: _printer, status: status),
+                    camera: true,
+                  ),
+                ),
+              );
+            },
+          ),
+          overrides: [
+            fakeServerProfileOverride(),
+            inertStatusesOverride,
+            cameraTokenProvider.overrideWith((ref) async => 'tok'),
+            cameraAccessProvider.overrideWith(
+              (ref, id) => ref.watch(_accessProvider),
+            ),
+          ],
+        );
+        await show(at(40));
+        await tester.pump();
+        await show(at(40, faults: [_fault]));
+        await tester.pump(const Duration(seconds: 1));
+        expect(
+          find.text('0300_8004'),
+          findsOneWidget,
+          reason: 'the status card',
+        );
+
+        container.read(_accessProvider.notifier).allow();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        final pill = tester.widget<Opacity>(
+          find
+              .ancestor(
+                of: find.text('0300_8004'),
+                matching: find.byType(Opacity),
+              )
+              .first,
+        );
+        expect(pill.opacity, 1, reason: 'a pill built again is simply drawn');
+        await tester.pump(const Duration(seconds: 2));
+      });
+
+      testWidgets('the caption keeps its own state when a fault comes', (
+        tester,
+      ) async {
+        _serve(stream: 503);
+        await pumpTile(tester, at(40), camera: true);
+        await tester.pump();
+        final pill = tester.state(find.byType(AnimatedSwitcher));
+
+        await next(tester, at(40, faults: [_fault]), camera: true);
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(
+          tester.state(find.byType(AnimatedSwitcher)),
+          same(pill),
+          reason:
+              'built again, its crossfade and rolling figures would restart',
+        );
+        await tester.pump(const Duration(seconds: 2));
+      });
+
+      testWidgets('the stream is not restarted when a fault comes and goes', (
+        tester,
+      ) async {
+        final server = _serve(stream: 503);
+        await pumpTile(tester, at(40), camera: true);
+        await tester.pump();
+        await tester.pump();
+        final camera = tester.state(find.byType(WallCamera));
+        final asked = server.urls.length;
+
+        await next(tester, at(40, faults: [_fault]), camera: true);
+        await tester.pump(const Duration(seconds: 1));
+        await next(tester, at(40), camera: true);
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(tester.state(find.byType(WallCamera)), same(camera));
+        expect(server.urls.length, asked);
+      });
+    });
   });
 }

@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -95,7 +96,7 @@ class StatsFilterNotifier extends Notifier<StatsFilter> {
 
 /// Fetched statistics for active [statsFilterProvider]. We compute `from`/`to`
 /// dates from chosen range and delegate to repository. Relative dates anchored to
-/// [now] computed once per build (no clock in state).
+/// `now` computed once per build (no clock in state).
 final statsProvider =
     AsyncNotifierProvider.autoDispose<StatsNotifier, ArchiveStats>(
       StatsNotifier.new,
@@ -114,6 +115,7 @@ class StatsNotifier extends AsyncNotifier<ArchiveStats> {
 
   /// Pull-to-refresh: refetch for current filter.
   Future<void> refresh() async {
+    final ref = this.ref;
     state = const AsyncLoading<ArchiveStats>();
     final filter = ref.read(statsFilterProvider);
     final (from, to) = _resolveDates(filter);
@@ -129,7 +131,7 @@ class StatsNotifier extends AsyncNotifier<ArchiveStats> {
   /// Convert [StatsRange] to concrete `from`/`to`. `allTime` → both `null`
   /// (server returns all). Relative ranges computed backward from today.
   static (DateTime?, DateTime?) _resolveDates(StatsFilter f) {
-    final now = DateTime.now();
+    final now = clock.now();
     final today = DateTime(now.year, now.month, now.day);
     return switch (f.range) {
       StatsRange.allTime => (null, null),
@@ -215,7 +217,7 @@ final archiveSlimProvider = FutureProvider.autoDispose<List<ArchiveSlim>>((
 /// gating without the app needing its own permission model.
 ///
 /// Which identities get a non-empty answer is up to the server: the repository
-/// asks `/users/slim` first and falls back to the full listing, so on 1.2.6+
+/// asks `/users/slim` first and falls back to the full listing, so on 1.2.5.3+
 /// the picker also appears for API-key sessions holding the Read Status scope,
 /// where before it never could.
 /// Stock and spend per purchase-source supplier, over the screen's date range.
@@ -274,17 +276,39 @@ final statsUsersProvider = FutureProvider.autoDispose<List<UserSummary>>((
 });
 
 /// Computed aggregates from slim list (pure calculation, no I/O).
+///
+/// Holds the aggregates of the previous list while a new one loads: `whenData`
+/// would hand back a bare loading state, and the cards would vanish into a
+/// spinner and be built again instead of moving to the new range.
 final statsComputedProvider = Provider.autoDispose<AsyncValue<StatsComputed>>((
   ref,
 ) {
-  return ref
-      .watch(archiveSlimProvider)
-      .whenData((items) => StatsComputed.from(items));
+  final slim = ref.watch(archiveSlimProvider);
+  if (slim.hasError) {
+    // A load after a failure carries the failure along (a new range reloads, a
+    // pull refreshes): it is a load, not the old error again.
+    if (slim.isLoading) return const AsyncLoading();
+    return AsyncError(slim.error!, slim.stackTrace ?? StackTrace.empty);
+  }
+  // Computed once per list: `select` ignores the loading flips in between.
+  final computed = ref.watch(_computedOfSlimProvider);
+  return computed == null ? const AsyncLoading() : AsyncData(computed);
+});
+
+final _computedOfSlimProvider = Provider.autoDispose<StatsComputed?>((ref) {
+  final items = ref.watch(archiveSlimProvider.select((s) => s.value));
+  return items == null ? null : StatsComputed.from(items);
 });
 
 /// Persistent failure analysis cache (on disk, SharedPreferences).
 final failureAnalysisCacheProvider = Provider<FailureAnalysisCache>(
-  (ref) => FailureAnalysisCache(ref.watch(sharedPreferencesProvider)),
+  (ref) => FailureAnalysisCache(
+    ref.watch(sharedPreferencesProvider),
+    serverId: ref.watch(serverProfileProvider.select((p) => p?.id ?? '')),
+    flavor: ref.watch(
+      serverProfileProvider.select((p) => p?.effectiveFlavor.id ?? ''),
+    ),
+  ),
 );
 
 /// Failure analysis for active filter — with cache and incremental fetch.
@@ -304,18 +328,10 @@ final failureAnalysisProvider =
     );
 
 class FailureAnalysisNotifier extends AsyncNotifier<FailureAnalysis> {
-  var _disposed = false;
-
   @override
   Future<FailureAnalysis> build() async {
     ref.watch(serverProfileProvider);
     final filter = ref.watch(statsFilterProvider);
-    // `onDispose` fires on every recompute (filter change), not just teardown —
-    // reset here so a later build's background refresh isn't discarded because
-    // an earlier build's dispose already flipped this to true for good.
-    _disposed = false;
-    ref.onDispose(() => _disposed = true);
-
     final cached = ref.read(failureAnalysisCacheProvider).load(filter);
     if (cached != null) {
       // Show cache immediately; fetch fresh data in background and update.
@@ -327,10 +343,13 @@ class FailureAnalysisNotifier extends AsyncNotifier<FailureAnalysis> {
   }
 
   void _refreshInBackground(StatsFilter filter, FailureCacheEntry base) {
+    final ref = this.ref;
     Future(() async {
+      // [base] is of the server and filter of then.
+      if (!ref.mounted) return;
       try {
         final fresh = await _fetch(filter, base: base);
-        if (!_disposed) state = AsyncData(fresh);
+        if (ref.mounted) state = AsyncData(fresh);
       } on Object {
         // Silent — cache stays shown on screen.
       }
@@ -345,7 +364,7 @@ class FailureAnalysisNotifier extends AsyncNotifier<FailureAnalysis> {
   }) async {
     final repo = ref.read(statsRepositoryProvider);
     final cache = ref.read(failureAnalysisCacheProvider);
-    final now = DateTime.now();
+    final now = clock.now();
     final today = DateTime(now.year, now.month, now.day);
 
     if (filter.range != StatsRange.allTime) {

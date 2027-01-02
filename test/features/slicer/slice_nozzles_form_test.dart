@@ -506,7 +506,7 @@ void main() {
     expect(nozzles.requestFlows, isNull);
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('card and sheet fit at text scale $scale', (tester) async {
       await openForm(
         tester,

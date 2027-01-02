@@ -4,6 +4,8 @@ import 'package:app_util/app_util.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/models/failure_analysis.dart';
+import '../core/settings/server_keys.dart';
+import '../core/settings/settings_repository.dart';
 import '../features/stats/stats_providers.dart';
 
 /// Failure analysis cache entry: an aggregate plus the extent of coverage.
@@ -53,11 +55,23 @@ class FailureCacheEntry {
 /// Allows instant data display on screen entry and fetches only missing periods in the
 /// background. Small JSON per entry — aggregates, not raw records.
 class FailureAnalysisCache {
-  FailureAnalysisCache(this._prefs);
+  FailureAnalysisCache(
+    this._prefs, {
+    required String serverId,
+    required String flavor,
+  }) : _keys = ServerKeys.of(_prefs, serverId),
+       server = '$flavor $serverId';
 
   final SharedPreferences _prefs;
+  final ServerKeys _keys;
 
-  static const _prefix = 'failure_analysis_cache_';
+  /// Stored with every entry. Another flavor in the same place is another server
+  /// and its entry a miss, or the "all time" range would add this one's days to
+  /// that one's total. An entry from before this was stored may hold such a sum,
+  /// so it is a miss too.
+  final String server;
+
+  static const _prefix = SettingsRepository.failureCachePrefix;
 
   /// Filter signature → cache key. Relative ranges keyed by name (resolved dates
   /// change daily, but stale-while-revalidate fetches fresh anyway); custom range
@@ -73,21 +87,23 @@ class FailureAnalysisCache {
   }
 
   FailureCacheEntry? load(StatsFilter filter) {
-    final raw = _prefs.getString('$_prefix${signature(filter)}');
+    final raw = _prefs.getString(_keys('$_prefix${signature(filter)}'));
     if (raw == null) return null;
     try {
-      return FailureCacheEntry.fromJson(
-        jsonDecode(raw) as Map<String, dynamic>,
-      );
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      return json['server'] == server ? FailureCacheEntry.fromJson(json) : null;
     } on Object {
       return null;
     }
   }
 
-  Future<void> save(StatsFilter filter, FailureCacheEntry entry) => _prefs
-      .setString('$_prefix${signature(filter)}', jsonEncode(entry.toJson()));
+  Future<void> save(StatsFilter filter, FailureCacheEntry entry) =>
+      _prefs.setString(
+        _keys('$_prefix${signature(filter)}'),
+        jsonEncode({...entry.toJson(), 'server': server}),
+      );
 
-  /// Drop every bucket, for when a run's classification changed underneath
+  /// Drop every bucket of this server, for when a run's classification changed underneath
   /// them (the print-log editor).
   ///
   /// Deliberately not narrowed to one filter: the edited run belongs to some
@@ -95,7 +111,10 @@ class FailureAnalysisCache {
   /// bucket is the load-bearing case — it banks complete days and only ever
   /// appends, so it can never notice a value that changed behind it.
   Future<void> clear() async {
-    final keys = _prefs.getKeys().where((k) => k.startsWith(_prefix)).toList();
+    final keys = _prefs
+        .getKeys()
+        .where((k) => k.startsWith(_prefix) && _keys.owns(k))
+        .toList();
     for (final key in keys) {
       await _prefs.remove(key);
     }

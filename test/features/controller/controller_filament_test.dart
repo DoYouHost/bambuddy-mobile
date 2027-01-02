@@ -19,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers.dart';
+import 'controller_harness.dart' show rolling, rollingChars, rollingFigures;
 
 const _phone = Size(844, 390);
 
@@ -51,8 +52,9 @@ PrinterStatus _status({
   Map<int, int>? sides,
   int? extruder,
   String state = 'IDLE',
+  int printerId = 1,
 }) => PrinterStatus(
-  id: 1,
+  id: printerId,
   connected: true,
   state: state,
   ams: ams ?? [_unit(0)],
@@ -62,14 +64,6 @@ PrinterStatus _status({
   amsExtruderMap: sides,
   activeExtruder: extruder,
 );
-
-/// Live statuses the test can change, as the socket would.
-class _Statuses extends PrinterStatusesNotifier {
-  @override
-  Map<int, PrinterStatus> build() => const {};
-
-  void put(PrinterStatus status) => state = {...state, status.id: status};
-}
 
 /// The slot cards. Their identifier carries the material (`logTagMaterial`), so
 /// they are found by prefix.
@@ -103,7 +97,16 @@ Finder slots() => find.byWidgetPredicate((w) {
 
 void main() {
   late RecordingCommands commands;
-  late _Statuses statuses;
+  late FixedStatuses statuses;
+
+  // The printer the screen is shown for; a test moves it to meet the screen
+  // with another printer's units while its state is still there.
+  late ValueNotifier<int> shown;
+
+  Widget screen() => ValueListenableBuilder<int>(
+    valueListenable: shown,
+    builder: (_, id, _) => ControllerFilament(printerId: id),
+  );
 
   Future<void> pump(
     WidgetTester tester,
@@ -114,10 +117,14 @@ void main() {
     InventoryState? inventory,
     bool reflows = false,
     bool amsHtLoad = false,
+    double? bareWidth,
+    PrinterStatus? other,
   }) async {
     useLogicalWindow(tester, size);
+    shown = ValueNotifier(1);
+    addTearDown(shown.dispose);
     commands = RecordingCommands();
-    statuses = _Statuses();
+    statuses = FixedStatuses();
     SharedPreferences.setMockInitialValues({});
     final sp = await SharedPreferences.getInstance();
     await pumpPhone(
@@ -125,11 +132,15 @@ void main() {
       Scaffold(
         body: Padding(
           padding: const EdgeInsets.all(16),
-          // Scaled as the screen scales its body.
-          child: ScaleToFit(
-            reflows: reflows,
-            child: const ControllerFilament(printerId: 1),
-          ),
+          // Scaled as the screen scales its body, or, with [bareWidth], laid
+          // out at that width as it is: `ScaleToFit` never lays a body out
+          // narrower than 800 dp, so a narrow card needs it left out.
+          child: bareWidth != null
+              ? Align(
+                  alignment: Alignment.topLeft,
+                  child: SizedBox(width: bareWidth, child: screen()),
+                )
+              : ScaleToFit(reflows: reflows, child: screen()),
         ),
       ),
       overrides: [
@@ -150,6 +161,11 @@ void main() {
                 ),
                 status: status,
               ),
+              if (other != null)
+                PrinterWithStatus(
+                  printer: Printer(id: other.id, name: 'Q', model: 'X1C'),
+                  status: other,
+                ),
             ],
           ),
         ),
@@ -404,6 +420,28 @@ void main() {
     });
   });
 
+  testWidgets('a dozen spools in one row ellipsize, they do not overflow', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      PrinterStatus(
+        id: 1,
+        connected: true,
+        state: 'IDLE',
+        ams: const [],
+        vtTray: [
+          for (var i = 0; i < 12; i++)
+            _tray(254 + i, 'PLA', 'FF7A1AFF', remain: 100),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(slots(), findsNWidgets(12));
+    expect(tester.takeException(), isNull, reason: 'no overflow');
+  });
+
   group('several units', () {
     final two = [_unit(0), _unit(1, humidity: 30)];
 
@@ -425,6 +463,78 @@ void main() {
 
       expect(find.text('30%'), findsNWidgets(2), reason: 'rail and header');
       expect(find.text('24%'), findsOneWidget, reason: 'the rail only');
+    });
+
+    testWidgets('switching units does not roll one unit into the other', (
+      tester,
+    ) async {
+      await pump(tester, _status(ams: two));
+      await tester.pumpAndSettle();
+
+      await tester.tap(byLogId('controller.filament_unit').at(1));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      // Humidity 24 to 30 is another unit's figure, not the same one changing.
+      expect(find.text('30%'), findsNWidgets(2));
+      expect(rolling(tester), isFalse);
+    });
+
+    testWidgets('a unit that goes away does not roll into the one beside it', (
+      tester,
+    ) async {
+      await pump(tester, _status(ams: two));
+      await tester.pumpAndSettle();
+
+      // The rail's first tile was unit 0 (24 %) and is now unit 1 (30 %).
+      statuses.put(_status(ams: [two[1]]));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(rolling(tester), isFalse, reason: 'one unit rolled into another');
+      expect(find.text('30%'), findsNWidgets(2), reason: 'the rail and pane');
+    });
+
+    testWidgets('another printer\'s unit does not roll out of this one\'s', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        _status(ams: [_unit(0)]),
+        other: _status(ams: [_unit(0, humidity: 30)], printerId: 2),
+      );
+      await tester.pumpAndSettle();
+
+      // The same screen, shown for printer 2, whose unit 0 reads 30 % humidity.
+      shown.value = 2;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        rolling(tester),
+        isFalse,
+        reason: 'one printer rolled into another',
+      );
+      expect(find.text('30%'), findsNWidgets(2), reason: 'rail and pane');
+    });
+
+    testWidgets('a unit without an id never shares a key with one that has', (
+      tester,
+    ) async {
+      // Unit 1 first, and a unit the server gave no id second, at index 1.
+      await pump(
+        tester,
+        _status(
+          ams: [
+            _unit(1),
+            AmsUnit(humidity: 40, trays: [_tray(0, 'PLA', '1D1D1FFF')]),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(byLogId('controller.filament_unit'), findsNWidgets(2));
     });
 
     testWidgets('survive the unit they were looking at going away', (
@@ -675,9 +785,9 @@ void main() {
     Finder card(String number) =>
         find.ancestor(of: find.text(number), matching: slots());
 
-    for (final scale in [1.0, 1.5, 2.0]) {
-      testWidgets('shows the seven slots of the AMS 3P in one row, as the web '
-          'does, at text scale $scale', (tester) async {
+    for (final scale in testTextScales) {
+      testWidgets('lays the AMS 3P out as the unit, two rows, at text scale '
+          '$scale', (tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         await pump(
@@ -692,7 +802,12 @@ void main() {
         final rects = [
           for (var n = 1; n <= 7; n++) tester.getRect(card('$n').first),
         ];
-        expect(rects.map((r) => r.top).toSet(), hasLength(1));
+        // 2-4-6 behind 1-3-5-7, half a slot in.
+        final [one, two, three, ...] = rects;
+        expect(two.bottom, lessThanOrEqualTo(one.top));
+        expect(two.left, greaterThan(one.left));
+        expect(two.left, lessThan(three.left));
+        expect(rects.map((r) => r.top).toSet(), hasLength(2));
         // Wide enough to name the material, as on the AMS 3H.
         expect(rects.first.width, greaterThan(60));
         // And the material is not cut off.
@@ -719,7 +834,7 @@ void main() {
     Finder card(String number) =>
         find.ancestor(of: find.text(number), matching: slots());
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('lays the AMS 3H out as the unit, two rows, at text scale '
           '$scale', (tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -786,6 +901,47 @@ void main() {
         lessThan(tester.getRect(find.text('Ext-6')).left),
       );
     });
+
+    testWidgets(
+      'an input that goes away does not roll into the one beside it',
+      (tester) async {
+        await pump(
+          tester,
+          _status(
+            ams: [ams3h],
+            external: [
+              _tray(250, 'TPU', '2E6FD8FF', remain: 80),
+              _tray(252, 'PLA', 'FF7A1AFF', remain: 60),
+              _tray(255, 'PETG', 'FFFFFFFF', remain: 40),
+            ],
+          ),
+        );
+        await tester.tap(byLogId('controller.filament_unit').at(1));
+        await tester.pumpAndSettle();
+        expect(find.text('80%'), findsOneWidget, reason: 'the first input');
+        expect(find.text('40%'), findsOneWidget, reason: 'the second input');
+
+        // The first card was the 80 % spool and is now the 60 % one.
+        statuses.put(
+          _status(
+            ams: [ams3h],
+            external: [
+              _tray(252, 'PLA', 'FF7A1AFF', remain: 60),
+              _tray(255, 'PETG', 'FFFFFFFF', remain: 40),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(find.text('80%'), findsNothing);
+        expect(
+          rolling(tester),
+          isFalse,
+          reason: 'one input rolled into another',
+        );
+      },
+    );
 
     testWidgets('keeps an empty input that has a spool assigned', (
       tester,
@@ -1116,21 +1272,36 @@ void main() {
     }
 
     group('a card at a large text size', () {
-      /// The facts line of every slot card: the one with the percentage.
-      Iterable<String> factLines(WidgetTester tester) => find
-          .descendant(
-            of: slots(),
-            matching: find.byWidgetPredicate(
-              (w) => w is Text && (w.data ?? '').contains('%'),
-            ),
-          )
-          .evaluate()
-          .map((e) => (e.widget as Text).data!);
+      /// For every slot card that has both facts, where its percentage and its
+      /// grams are drawn.
+      Iterable<({Rect percent, Rect grams})> facts(WidgetTester tester) sync* {
+        for (var i = 0; i < slots().evaluate().length; i++) {
+          Rect? rect(RegExp pattern) {
+            final found = find.descendant(
+              of: slots().at(i),
+              matching: find.byWidgetPredicate(
+                (w) => w is DashRollingText && pattern.hasMatch(w.data),
+              ),
+            );
+            return found.evaluate().isEmpty ? null : tester.getRect(found);
+          }
 
-      Future<void> pumpLinked(WidgetTester tester, double scale, Size size) {
+          final percent = rect(RegExp(r'^\d+%$'));
+          final grams = rect(RegExp(r'^( · )?\d+\s?g$'));
+          if (percent != null && grams != null) {
+            yield (percent: percent, grams: grams);
+          }
+        }
+      }
+
+      Future<void> pumpLinked(
+        WidgetTester tester,
+        double scale,
+        Size size,
+      ) async {
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        return pump(
+        await pump(
           tester,
           _status(ams: [_unit(0)], trayNow: 1),
           size: size,
@@ -1148,6 +1319,9 @@ void main() {
             },
           ),
         );
+        // The grams arrive after the first frame (the inventory loads
+        // separately): read the card once they are there.
+        await tester.pumpAndSettle();
       }
 
       Future<void> pumpLarge(
@@ -1155,7 +1329,8 @@ void main() {
         PrinterStatus status, {
         int? nozzleCount,
       }) {
-        tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+        tester.platformDispatcher.textScaleFactorTestValue =
+            testTextScales.first;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         return pump(
           tester,
@@ -1186,6 +1361,103 @@ void main() {
         );
 
         expect(find.text('28°C'), findsOneWidget);
+      });
+
+      for (final scale in testTextScales) {
+        for (final units in [1, 2]) {
+          testWidgets('name $units units in full, sharing the row, at $scale x '
+              'text', (tester) async {
+            tester.platformDispatcher.textScaleFactorTestValue = scale;
+            addTearDown(
+              tester.platformDispatcher.clearTextScaleFactorTestValue,
+            );
+            await pump(
+              tester,
+              _status(
+                ams: [
+                  for (var id = 0; id < units; id++)
+                    AmsUnit(
+                      id: id,
+                      humidity: 24,
+                      temp: 28.4,
+                      trays: _unit(id).trays,
+                    ),
+                ],
+                sides: units == 2 ? {0: 1, 1: 0} : null,
+              ),
+              size: const Size(891, 450),
+              reflows: true,
+              nozzleCount: units,
+            );
+
+            final tiles = byLogId('controller.filament_unit');
+            for (var i = 0; i < units; i++) {
+              final name = tester.renderObject<RenderParagraph>(
+                find.descendant(
+                  of: tiles.at(i),
+                  matching: find.textContaining('AMS-'),
+                ),
+              );
+              expect(name.didExceedMaxLines, isFalse);
+            }
+            // Together they reach from one edge of the slots to the other.
+            expect(
+              tester.getRect(tiles.first).left,
+              closeTo(tester.getRect(slots().first).left, 1),
+            );
+            expect(
+              tester.getRect(tiles.last).right,
+              closeTo(tester.getRect(slots().last).right, 1),
+            );
+          });
+        }
+      }
+
+      testWidgets('scroll once there are more units than the row holds, each '
+          'still named in full and chosen by a tap', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue =
+            testTextScales.last;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pump(
+          tester,
+          _status(
+            ams: [
+              for (var id = 0; id < 8; id++)
+                AmsUnit(
+                  id: id,
+                  humidity: 24,
+                  temp: 28.4,
+                  trays: _unit(id).trays,
+                ),
+            ],
+            sides: {for (var id = 0; id < 8; id++) id: id % 2},
+          ),
+          size: const Size(891, 450),
+          reflows: true,
+          nozzleCount: 2,
+        );
+
+        final tiles = byLogId('controller.filament_unit');
+        final row = tester.getRect(slots().last).right;
+        expect(tester.getRect(tiles.last).left, greaterThan(row));
+        await tester.ensureVisible(tiles.last);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(tiles.last).right, closeTo(row, 1));
+        final name = find.descendant(
+          of: tiles.last,
+          matching: find.textContaining('AMS-'),
+        );
+        expect(
+          tester.renderObject<RenderParagraph>(name).didExceedMaxLines,
+          isFalse,
+        );
+
+        await tester.tap(tiles.last);
+        await tester.pumpAndSettle();
+
+        expect(tester.getSemantics(tiles.last), isSemantics(isSelected: true));
+        expect(tester.getRect(tiles.last).right, closeTo(row, 1));
+        expect(tester.takeException(), isNull);
       });
 
       testWidgets('keep Drying, in the row with the slot\'s buttons', (
@@ -1231,12 +1503,110 @@ void main() {
       ) async {
         await pumpLinked(tester, 1.5, _phone);
 
-        final lines = factLines(tester).toList();
-        expect(lines, isNotEmpty);
-        for (final line in lines) {
-          expect(line, isNot(contains('\n')));
-          expect(line, contains(' · '));
+        final cards = facts(tester).toList();
+        expect(cards, isNotEmpty);
+        for (final card in cards) {
+          // Side by side: the same line.
+          expect(card.grams.center.dy, closeTo(card.percent.center.dy, 2));
+          expect(card.grams.left, greaterThan(card.percent.right - 1));
         }
+      });
+
+      for (final scale in [1.0, testTextScales.last]) {
+        testWidgets('grams arriving after the percentage roll nothing of their '
+            'own at $scale x text', (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          await pump(
+            tester,
+            _status(ams: [_unit(0)], trayNow: 1),
+            size: const Size(891, 450),
+            serial: _serial,
+            reflows: true,
+            inventory: InventoryState(
+              linkedTags: {
+                for (var slot = 0; slot < 4; slot++)
+                  fallbackSpoolTag(_serial, 0, slot)!: const LinkedSpool(
+                    id: 7,
+                    remaining: 880,
+                    filament: 1000,
+                  ),
+              },
+            ),
+          );
+          // The first frame has the percentage alone; the grams join it.
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
+
+          expect(
+            find.textContaining('880'),
+            findsWidgets,
+            reason: 'they arrived',
+          );
+          // The inventory also knows each spool is at 88%, not the tray's 82,
+          // 64 and 15: those figures changed and roll (82 to 88 moves one
+          // digit). The grams joined them and move nothing.
+          expect(
+            rollingFigures(tester),
+            unorderedEquals([('88%', '8'), ('88%', '88'), ('88%', '88')]),
+          );
+        });
+      }
+
+      testWidgets('a card too narrow for both facts cuts the grams, not the '
+          'layout', (tester) async {
+        final inventory = InventoryState(
+          linkedTags: {
+            for (var slot = 0; slot < 4; slot++)
+              fallbackSpoolTag(_serial, 0, slot)!: const LinkedSpool(
+                id: 7,
+                remaining: 880,
+                filament: 1000,
+              ),
+          },
+        );
+        Future<({double percent, double grams})> widths(double width) async {
+          await pump(
+            tester,
+            _status(ams: [_unit(0)], trayNow: 1),
+            size: const Size(900, 390),
+            serial: _serial,
+            inventory: inventory,
+            bareWidth: width,
+          );
+          await tester.pumpAndSettle();
+          double of(RegExp pattern) => tester
+              .getSize(
+                find
+                    .descendant(
+                      of: slots().first,
+                      matching: find.byWidgetPredicate(
+                        (w) => w is DashRollingText && pattern.hasMatch(w.data),
+                      ),
+                    )
+                    .first,
+              )
+              .width;
+          return (percent: of(RegExp(r'^\d+%$')), grams: of(RegExp(r'g$')));
+        }
+
+        final full = await widths(900);
+        var cut = false;
+        for (final width in [600.0, 520.0, 460.0, 420.0]) {
+          final now = await widths(width);
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: 'no overflow at $width',
+          );
+          expect(now.percent, full.percent, reason: 'whole at $width');
+          cut = cut || now.grams < full.grams;
+        }
+        expect(
+          cut,
+          isTrue,
+          reason: 'the grams gave way somewhere in the range',
+        );
       });
 
       testWidgets('fills each card to its bottom edge, whatever it lacks', (
@@ -1271,12 +1641,104 @@ void main() {
       ) async {
         await pumpLinked(tester, 2.0, const Size(891, 450));
 
-        final lines = factLines(tester).toList();
-        expect(lines, isNotEmpty);
-        for (final line in lines) {
-          expect(line, contains('\n'));
+        final cards = facts(tester).toList();
+        expect(cards, isNotEmpty);
+        for (final card in cards) {
+          // One under the other: the grams start below the percentage.
+          expect(card.grams.top, greaterThanOrEqualTo(card.percent.bottom - 1));
         }
       });
+    });
+  });
+
+  group('the figures of a unit', () {
+    AmsUnit unit({int humidity = 24, int remain = 82}) => AmsUnit(
+      id: 0,
+      humidity: humidity,
+      trays: [
+        _tray(0, 'PLA', '1D1D1FFF', remain: remain),
+        _tray(1, 'PLA', 'FF7A1AFF', remain: 64),
+        _tray(2, 'PETG', 'F2F2F0FF', remain: 15),
+        _empty,
+      ],
+    );
+
+    Future<void> change(WidgetTester tester, PrinterStatus next) async {
+      statuses.put(next);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    testWidgets('roll the digit of what is left in a slot', (tester) async {
+      await pump(tester, _status(ams: [unit()]));
+      await tester.pumpAndSettle();
+      expect(find.text('82%'), findsOneWidget);
+
+      await change(tester, _status(ams: [unit(remain: 81)]));
+      expect(rollingChars(tester), {'81%': '1'});
+
+      await tester.pumpAndSettle();
+      expect(find.text('81%'), findsOneWidget);
+      expect(rolling(tester), isFalse);
+    });
+
+    testWidgets('roll the humidity of the unit', (tester) async {
+      await pump(tester, _status(ams: [unit()]));
+      await tester.pumpAndSettle();
+      // Once in the unit's tab and once in the pane's header.
+      expect(find.text('24%'), findsWidgets);
+
+      await change(tester, _status(ams: [unit(humidity: 25)]));
+      // Both places that show it roll: the unit's tab and the pane's header.
+      expect(
+        rollingFigures(tester),
+        unorderedEquals([('25%', '5'), ('25%', '5')]),
+      );
+    });
+
+    testWidgets('turn red over a tint when a spool runs low', (tester) async {
+      await pump(tester, _status(ams: [unit(remain: 21)]));
+      await tester.pumpAndSettle();
+      Color? ink(String text) => tester
+          .widget<DashRollingText>(
+            find.descendant(
+              of: slots().first,
+              matching: find.byWidgetPredicate(
+                (w) => w is DashRollingText && w.data == text,
+              ),
+            ),
+          )
+          .style
+          ?.color;
+      final fine = ink('21%');
+
+      statuses.put(_status(ams: [unit(remain: 19)]));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      final mid = ink('19%');
+      await tester.pumpAndSettle();
+      final low = ink('19%');
+
+      expect(low, isNot(fine));
+      expect(mid, isNot(fine), reason: 'already on its way');
+      expect(mid, isNot(low), reason: 'not there yet');
+    });
+
+    testWidgets('change at once where animations are off', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await pump(tester, _status(ams: [unit()]));
+      await tester.pumpAndSettle();
+
+      statuses.put(_status(ams: [unit(humidity: 25, remain: 81)]));
+      await tester.pump();
+
+      expect(find.text('81%'), findsOneWidget);
+      expect(find.text('25%'), findsWidgets);
+      expect(rolling(tester), isFalse);
     });
   });
 }

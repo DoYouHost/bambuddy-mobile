@@ -2,32 +2,18 @@ import 'dart:async';
 
 import 'package:bambuddy_mobile/core/api/ws_client.dart';
 import 'package:clock/clock.dart';
+import 'package:bambuddy_mobile/core/models/liveview_camera.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
+import 'package:bambuddy_mobile/core/widget/widget_publisher.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers.dart';
-
-/// A connection that never finishes the handshake and never emits frames —
-/// the WS stays "silent", so only the polling lane ([ingestPoll]) is tested.
-class _HangConn implements WsConnection {
-  @override
-  Future<void> get ready => Completer<void>().future;
-  @override
-  Stream<dynamic> get stream => const Stream.empty();
-  @override
-  void send(String data) {}
-  @override
-  Future<void> close() async {}
-  @override
-  int? get closeCode => null;
-  @override
-  String? get closeReason => null;
-}
 
 /// A connection whose frames the test pushes.
 class _PushConn implements WsConnection {
@@ -49,7 +35,7 @@ class _PushConn implements WsConnection {
   void push(String frame) => _frames.add(frame);
 }
 
-ProviderContainer _container() {
+ProviderContainer _container({WsConnection Function()? connect}) {
   final c = ProviderContainer(
     retry: neverRetry,
     overrides: [
@@ -58,7 +44,7 @@ ProviderContainer _container() {
         final client = WsClient(
           url: Uri.parse('ws://s.local:8000/api/v1/ws'),
           authHeaders: () async => const {},
-          connect: (_, _) => _HangConn(),
+          connect: (_, _) => connect?.call() ?? HangingConnection(),
         );
         ref.onDispose(client.dispose);
         return client;
@@ -73,6 +59,31 @@ PrinterWithStatus _pws(int id, {String? state}) => PrinterWithStatus(
   printer: Printer(id: id, name: 'P$id'),
   status: state == null ? null : PrinterStatus(id: id, state: state),
 );
+
+/// Counts how often the fleet is handed to the home-screen widgets.
+int Function() _countFleetWrites() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  WidgetPublisher.forget();
+  var writes = 0;
+  const channel = MethodChannel('home_widget');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(channel, (call) async {
+    final args = call.arguments;
+    if (call.method == 'saveWidgetData' &&
+        args is Map &&
+        args['id'] == 'fleet') {
+      writes++;
+    }
+    return switch (call.method) {
+      'getInstalledWidgets' => <Object?>[],
+      'getWidgetData' => null,
+      _ => true,
+    };
+  });
+  addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  return () => writes;
+}
 
 void main() {
   test('ingestPoll: polling feeds the same status map as WS', () {
@@ -110,6 +121,105 @@ void main() {
       expect(map[2]!.state, 'IDLE');
     },
   );
+
+  test('back in the app, old statuses wait for the server to answer', () async {
+    final writes = _countFleetWrites();
+    final store = _container().read(printerStatusesProvider.notifier);
+    store.ingestPoll([_pws(1, state: 'RUNNING')]);
+    await pumpEventQueue();
+    expect(writes(), 1);
+
+    store
+      ..suspend()
+      ..resume()
+      ..retakeWidgets();
+    await pumpEventQueue();
+    expect(writes(), 1, reason: "the service's is newer");
+
+    store.ingestPoll([_pws(1)]);
+    await pumpEventQueue();
+    store.retakeWidgets();
+    await pumpEventQueue();
+    expect(writes(), 1, reason: 'a roster brings no status');
+
+    store.ingestPoll([_pws(1, state: 'RUNNING')]);
+    await pumpEventQueue();
+    store.retakeWidgets();
+    await pumpEventQueue();
+    expect(writes(), 3, reason: 'over what the service left');
+  });
+
+  test('the last printer deleted meanwhile is taken off the widgets', () async {
+    final writes = _countFleetWrites();
+    final store = _container().read(printerStatusesProvider.notifier)
+      ..ingestPoll([_pws(1, state: 'IDLE')]);
+    await pumpEventQueue();
+    store
+      ..suspend()
+      ..resume()
+      ..ingestPoll([]);
+    await pumpEventQueue();
+    expect(writes(), 2);
+
+    store.retakeWidgets();
+    await pumpEventQueue();
+    expect(writes(), 3, reason: 'over what the service left');
+  });
+
+  test('a roster with no status at all leaves the widgets alone', () async {
+    final writes = _countFleetWrites();
+    final store = _container().read(printerStatusesProvider.notifier);
+    store.ingestPoll([_pws(1), _pws(2)]);
+    await pumpEventQueue();
+    expect(writes(), 0);
+
+    store.ingestPoll([_pws(1, state: 'IDLE'), _pws(2)]);
+    await pumpEventQueue();
+    expect(writes(), 1);
+    store.ingestPoll([_pws(2)]);
+    await pumpEventQueue();
+    expect(writes(), 2, reason: 'the printer they show was deleted');
+
+    WidgetPublisher.forget();
+    store.ingestPoll([]);
+    await pumpEventQueue();
+    expect(writes(), 3, reason: 'a server with no printers says so');
+  });
+
+  test('a poll asked before a frame cannot put the old camera back', () async {
+    final conn = _PushConn();
+    final c = _container(connect: () => conn);
+    final store = c.read(printerStatusesProvider.notifier);
+    Future<void> frame(String camera) async {
+      conn.push(
+        '{"type":"printer_status","printer_id":1,"data":'
+        '{"connected":true,"active_camera":"$camera"}}',
+      );
+      await pumpEventQueue();
+    }
+
+    LiveviewCamera? live() => c.read(printerStatusesProvider)[1]?.activeCamera;
+    void poll(DateTime askedAt) => store.ingestPoll([
+      PrinterWithStatus(
+        printer: const Printer(id: 1, name: 'P1'),
+        status: const PrinterStatus(
+          id: 1,
+          activeCamera: LiveviewCamera.chamber,
+        ),
+      ),
+    ], askedAt: askedAt);
+
+    await pumpEventQueue();
+    await frame('chamber');
+    final askedAt = clock.now();
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await frame('birdseye');
+    expect(live(), LiveviewCamera.birdseye);
+    poll(askedAt);
+    expect(live(), LiveviewCamera.birdseye);
+    poll(clock.now().add(const Duration(seconds: 1)));
+    expect(live(), LiveviewCamera.chamber, reason: 'a later poll is news');
+  });
 
   test(
     'ingestPoll: a printer removed from the roster disappears from the map',

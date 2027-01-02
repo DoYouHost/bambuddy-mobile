@@ -511,6 +511,37 @@ void main() {
       },
     );
 
+    test('coverPath tells one print from the next, without its name', () {
+      PrinterStatus of(String? print, {String? file, String? url = '/cover'}) =>
+          PrinterStatus(
+            id: 1,
+            coverUrl: url,
+            currentPrint: print,
+            gcodeFile: file,
+          );
+      final benchy = of('Benchy').coverPath();
+      expect(benchy, startsWith('/cover?v='));
+      expect(benchy, isNot(contains('Benchy')));
+      expect(of('Benchy').coverPath(), benchy);
+      expect(of('Vase').coverPath(), isNot(benchy));
+      expect(
+        of('Benchy', file: 'plate_2.gcode').coverPath(),
+        isNot(of('Benchy', file: 'plate_1.gcode').coverPath()),
+      );
+      expect(
+        of('Benchy').coverPath(view: 'top'),
+        startsWith('/cover?view=top&v='),
+      );
+      expect(
+        of('Benchy', url: '/cover?a=1').coverPath(),
+        startsWith('/cover?a=1&v='),
+      );
+      expect(of(null).coverPath(), '/cover');
+      expect(of(null).coverPath(view: 'top'), '/cover?view=top');
+      expect(of('Benchy', url: null).coverPath(), isNull);
+      expect(of('Benchy', url: '').coverPath(), isNull);
+    });
+
     test(
       'a poll (without WS fields) inherits model/cover/spool from the last WS frame',
       () {
@@ -1825,5 +1856,55 @@ void main() {
         expect(faults.map((e) => e.jobId), [null, null]);
       },
     );
+  });
+
+  group('AmsUnit.dryerSlots', () {
+    AmsUnit unit(Map<String, dynamic> extra) =>
+        AmsUnit.fromJson({'id': 32, ...extra});
+
+    test('a Bambuddy names them dryer_slots', () {
+      expect(
+        unit({
+          'dryer_slots': [5, 7],
+        }).dryerSlots,
+        [5, 7],
+      );
+      expect(
+        unit({
+          'dryer_slots': [5, 7],
+        }).hasDryer,
+        isTrue,
+      );
+    });
+
+    test(
+      'a Printbuddy names them dry_zone_slots, and sends no zone reading',
+      () {
+        final u = unit({
+          'dry_zone_slots': [5, 7],
+        });
+        expect(u.dryerSlots, [5, 7]);
+        expect(u.hasDryer, isTrue);
+        expect(u.dryerHumidity, isNull);
+        expect(u.dryerTemp, isNull);
+      },
+    );
+
+    test('where both are sent the Bambuddy key wins', () {
+      expect(
+        unit({
+          'dryer_slots': [1],
+          'dry_zone_slots': [5, 7],
+        }).dryerSlots,
+        [1],
+      );
+    });
+
+    test('neither, null and nonsense are no dryer', () {
+      expect(unit({}).hasDryer, isFalse);
+      expect(unit({'dry_zone_slots': null}).hasDryer, isFalse);
+      expect(unit({'dry_zone_slots': 'x'}).hasDryer, isFalse);
+      expect(unit({'dry_zone_slots': const []}).hasDryer, isFalse);
+    });
   });
 }

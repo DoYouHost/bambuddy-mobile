@@ -10,7 +10,7 @@ import 'package:app_util/app_util.dart';
 import '../../core/models/printable_object.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
-import '../../l10n/error_messages.dart';
+import '../common/outcome_snack.dart';
 import '../common/media_image.dart';
 import '../common/dash_async.dart';
 import 'object_pick_mask.dart';
@@ -116,7 +116,7 @@ class _SkipObjectsScreenState extends ConsumerState<SkipObjectsScreen> {
                 builder: (context, box) {
                   final plate = _PlatePreview(
                     printerId: widget.printerId,
-                    coverUrl: status?.coverUrl,
+                    coverUrl: status?.coverPath(view: 'top'),
                     data: data,
                     selected: _selected,
                     canSelect: canSelect,
@@ -339,6 +339,7 @@ class _SkipObjectsScreenState extends ConsumerState<SkipObjectsScreen> {
     );
     if (!confirmed || !mounted) return;
 
+    final messenger = ScaffoldMessenger.of(context);
     setState(() => _skipping = true);
     try {
       // From `objs`, not `_selected`: the background poll can drop an object
@@ -349,17 +350,19 @@ class _SkipObjectsScreenState extends ConsumerState<SkipObjectsScreen> {
       final result = await ref
           .read(skipObjectsProvider(widget.printerId).notifier)
           .skip(ids);
-      if (!mounted) return;
-      setState(() {
-        _skipping = false;
-        if (result.isForbidden) _forbidden = true;
-        if (result.isOk) _selected.clear();
-      });
-
-      final msg =
-          result.messageFor(l10n) ??
-          l10n.skipObjectsSkippedToast(objs.length, names);
-      ScaffoldMessenger.of(context).snack(msg, clearQueue: true);
+      if (mounted) {
+        setState(() {
+          _skipping = false;
+          if (result.isForbidden) _forbidden = true;
+          if (result.isOk) _selected.clear();
+        });
+      }
+      snackOutcome(
+        messenger,
+        result,
+        l10n,
+        fallback: l10n.skipObjectsSkippedToast(objs.length, names),
+      );
     } catch (_) {
       if (mounted) setState(() => _skipping = false);
       rethrow;
@@ -548,7 +551,7 @@ class _PlatePreviewState extends ConsumerState<_PlatePreview> {
     final background = coverUrl == null
         ? noRender
         : MediaImage(
-            path: '$coverUrl?view=top',
+            path: coverUrl,
             fit: BoxFit.contain,
             placeholder: (_) => noRender,
           );

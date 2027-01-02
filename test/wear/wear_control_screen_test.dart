@@ -4,6 +4,7 @@ import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:bambuddy_mobile/wear/screens/wear_printer_control_screen.dart';
 import 'package:bambuddy_mobile/wear/wear_providers.dart';
+import 'package:bambuddy_mobile/wear/wear_theme.dart';
 import 'package:bambuddy_mobile/wear/wear_transport.dart';
 import 'package:bambuddy_mobile/wear/widgets/wear_header.dart';
 import 'package:material_ui/material_ui.dart';
@@ -73,7 +74,12 @@ WearFleet _offlineAwaiting() => WearFleet(
 );
 
 /// A printer that is printing, or still preparing when [progress] is zero.
-WearFleet _running({double progress = 0, String? stage}) => WearFleet(
+WearFleet _running({
+  double progress = 0,
+  String? stage,
+  int? layer,
+  int? total,
+}) => WearFleet(
   printers: [
     PrinterWithStatus(
       printer: const Printer(id: 7, name: 'X2D-3DP'),
@@ -83,6 +89,8 @@ WearFleet _running({double progress = 0, String? stage}) => WearFleet(
         state: 'RUNNING',
         progress: progress,
         remainingTime: 12,
+        layerNum: layer,
+        totalLayers: total,
         stgCurName: stage,
       ),
     ),
@@ -113,6 +121,17 @@ Future<void> _pump(
 );
 
 void main() {
+  testWidgets('a print with layers says which', (tester) async {
+    await _pump(tester, _running(progress: 40, layer: 12, total: 80));
+    expect(find.textContaining('L 12/80'), findsOneWidget);
+  });
+
+  testWidgets('a print that reads no layers says no L 0/0', (tester) async {
+    await _pump(tester, _running(progress: 40, layer: 0, total: 0));
+    expect(find.textContaining('L 0/0'), findsNothing);
+    expect(find.textContaining('40%'), findsOneWidget);
+  });
+
   for (final face in [wearFaceSmall, wearFaceLarge]) {
     testWidgets('a printer that has gone says so on the glass of a '
         '${face.width.toInt()} px face', (tester) async {
@@ -157,6 +176,67 @@ void main() {
       expect(transport.acks, 1);
       expect(find.text(pl.wearPlateCleared), findsOneWidget);
     });
+
+    for (final (name, error, shows) in [
+      (
+        'a refusal the server explained is quoted as it wrote it',
+        WearRelayRemoteError(
+          'badResponse',
+          reason: 'Printer is not awaiting plate-clear acknowledgment',
+        ),
+        'Printer is not awaiting plate-clear acknowledgment',
+      ),
+      (
+        'one padded with blanks is trimmed first',
+        WearRelayRemoteError('badResponse', reason: '  Printer busy  '),
+        'Printer busy',
+      ),
+      (
+        'a long one is cut to what a toast holds',
+        WearRelayRemoteError('badResponse', reason: 'x' * 150),
+        '${'x' * wearToastMaxChars}…',
+      ),
+    ]) {
+      testWidgets(name, (tester) async {
+        final transport = _PlateTransport(_offlineAwaiting(), error: error);
+        await _pump(tester, _offlineAwaiting(), transport: transport);
+        await revealOnWatch(tester, ack);
+
+        await tester.tap(ack);
+        await tester.pumpAndSettle();
+
+        expect(find.text(shows), findsOneWidget);
+        expect(find.text(pl.ctrlFailed), findsNothing);
+      });
+    }
+
+    for (final (name, error) in [
+      ('a 400 the server did not explain', WearRelayRemoteError('badResponse')),
+      ('a blank one', WearRelayRemoteError('badResponse', reason: '   ')),
+      (
+        'a reason that is not a refusal (unreachable)',
+        WearRelayRemoteError(
+          'serverUnreachable',
+          reason: 'Connecting timed out',
+        ),
+      ),
+      (
+        'a reason that is not a refusal (a dropped connection)',
+        WearRelayRemoteError('connectionError', reason: 'Connecting timed out'),
+      ),
+    ]) {
+      testWidgets('$name keeps the watch\'s own words', (tester) async {
+        final transport = _PlateTransport(_offlineAwaiting(), error: error);
+        await _pump(tester, _offlineAwaiting(), transport: transport);
+        await revealOnWatch(tester, ack);
+
+        await tester.tap(ack);
+        await tester.pumpAndSettle();
+
+        expect(find.text(pl.ctrlFailed), findsOneWidget);
+        expect(find.textContaining('timed out'), findsNothing);
+      });
+    }
 
     testWidgets('an old server\'s refusal is worded for the wrist, and the '
         'button stands down', (tester) async {

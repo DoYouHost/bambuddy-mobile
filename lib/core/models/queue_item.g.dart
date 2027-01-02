@@ -37,10 +37,18 @@ QueueItem _$QueueItemFromJson(Map<String, dynamic> json) => QueueItem(
       json['archive_has_slicer_ams_mapping'] as bool? ?? false,
   errorMessage: json['error_message'] as String?,
   waitingReason: json['waiting_reason'] as String?,
+  gateFailedModels: (json['gate_failed_models'] as List<dynamic>?)
+      ?.map((e) => e as String)
+      .toList(),
   createdAt: dateTimeFromJson(json['created_at']),
   startedAt: dateTimeFromJson(json['started_at']),
   completedAt: dateTimeFromJson(json['completed_at']),
   targetModel: json['target_model'] as String?,
+  extraTargetModels:
+      (json['extra_target_models'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList() ??
+      [],
   targetLocation: json['target_location'] as String?,
   filamentOverrides: (json['filament_overrides'] as List<dynamic>?)
       ?.map((e) => e as Map<String, dynamic>)
@@ -83,6 +91,7 @@ QueueItem _$QueueItemFromJson(Map<String, dynamic> json) => QueueItem(
   createdById: (json['created_by_id'] as num?)?.toInt(),
   createdByUsername: json['created_by_username'] as String?,
   costCenterId: (json['cost_center_id'] as num?)?.toInt(),
+  costCenterName: json['cost_center_name'] as String?,
 );
 
 ColorSubstitution _$ColorSubstitutionFromJson(Map<String, dynamic> json) =>

@@ -9,6 +9,7 @@ import '../../core/models/cost_center.dart';
 import '../../core/models/current_user.dart';
 import '../../core/models/printer.dart';
 import '../../core/models/printer_capabilities.dart';
+import '../../core/printers/printer_traits.dart';
 import '../../core/settings/print_options.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
@@ -234,7 +235,9 @@ class _MoreDialogState extends ConsumerState<_MoreDialog> {
     final held = ref.watch(awaitingReviewProvider);
     final snippets = ref.watch(gcodeSnippetModelsProvider).value ?? {};
     final model = widget.printer.model;
-    final dualNozzle = hasDualNozzle(model);
+    final offersNozzleOffset = supportsNozzleOffsetCali(
+      traitsOf(widget.printer, null).bambuModel,
+    );
     final chamberMax = ref.watch(chamberMaxTargetProvider);
     final target = _extras.chamberTarget;
     String onOff(bool v) => v ? l10n.commonOn : l10n.commonOff;
@@ -268,7 +271,7 @@ class _MoreDialogState extends ConsumerState<_MoreDialog> {
       ),
       if (ref.watch(queueOutcomeProvider).orFalse) _confirmOutcomeRow(l10n),
       if (ref.watch(clearsPlateProvider).orFalse) _clearsPlateRow(l10n),
-      if (dualNozzle)
+      if (offersNozzleOffset)
         PrintOptionRow(
           id: 'controller.print.more.nozzle_offset',
           label: l10n.queueOptNozzleOffset,
@@ -298,7 +301,7 @@ class _MoreDialogState extends ConsumerState<_MoreDialog> {
           ),
       ],
       Text(l10n.queueEditPreheat, style: t.labelSoft),
-      DashSegToggle<String>(
+      PrintSegments<String>(
         id: 'controller.print.more.preheat',
         selected: _extras.preheatOverride,
         segments: [
@@ -312,9 +315,8 @@ class _MoreDialogState extends ConsumerState<_MoreDialog> {
         PrintStepper(
           id: 'controller.print.more.chamber',
           label: l10n.controllerPrintChamber,
-          // The step and a sign, as the heat tab names its steppers.
-          lessTooltip: '−$chamberStep°',
-          moreTooltip: '+$chamberStep°',
+          lessTooltip: l10n.stepLower('$chamberStep°C'),
+          moreTooltip: l10n.stepRaise('$chamberStep°C'),
           value: target == null ? '—' : '$target°',
           // Back to the filament's own below the first step.
           onLess: target == null

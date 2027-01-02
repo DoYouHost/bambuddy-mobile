@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:app_util/app_util.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,8 +16,11 @@ import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/dash_async.dart';
 import '../common/print_run_labels.dart';
+import '../common/section_card.dart';
 import 'stats_common.dart';
 import 'stats_computed.dart';
+import 'stats_heat_grid.dart';
+import 'stats_motion.dart';
 import 'stats_providers.dart';
 import '../dashboard/widgets/history_chart_parts.dart';
 
@@ -35,11 +39,13 @@ class FailureAnalysisCard extends ConsumerWidget {
     );
     final async = ref.watch(failureAnalysisProvider);
     return SectionCard(
+      icon: Icons.error_outline,
+      iconAction: true,
       title: l10n.statsFailureAnalysis,
       // The causes this card groups by are set per run in the print log, and
       // that is the only place they can be set — so the widget that shows a
       // pile of "Unknown" is also the way to go and name them.
-      trailing: logTag(
+      action: logTag(
         'stats.open_print_log',
         IconButton(
           icon: const Icon(Icons.receipt_long_outlined, size: DashIcon.md),
@@ -142,9 +148,9 @@ class PrintActivityCard extends StatelessWidget {
   static const _labelW = 30.0;
 
   /// Widest window shown (GitHub-style ~1 year). "All time" on a
-  /// multi-year history would otherwise build `weeks*7` `Container`s eagerly
-  /// (this grid isn't lazy/virtualized) — cap to the most recent window
-  /// instead of growing unbounded.
+  /// multi-year history would otherwise paint `weeks*7` cells and a grid that
+  /// scrolls sideways without end — cap to the most recent window instead of
+  /// growing unbounded.
   static const _maxWeeks = 53;
 
   @override
@@ -181,6 +187,7 @@ class PrintActivityCard extends StatelessWidget {
     String weekdayLabel(int d) => d.isEven ? wd[d] : '';
 
     return SectionCard(
+      icon: Icons.calendar_month_outlined,
       title: l10n.statsPrintActivity,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -231,23 +238,16 @@ class PrintActivityCard extends StatelessWidget {
                         ),
                     ],
                   ),
-                  for (var w = 0; w < weeks; w++)
-                    Column(
-                      children: [
-                        for (var d = 0; d < 7; d++)
-                          Container(
-                            width: size,
-                            height: size,
-                            margin: const EdgeInsets.all(_cellInset),
-                            decoration: BoxDecoration(
-                              color: cellColor(dayAt(w, d)),
-                              borderRadius: BorderRadius.circular(
-                                DashRadius.xs,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+                  HeatGrid(
+                    id: 'activity',
+                    weeks: weeks,
+                    cell: size,
+                    pitch: colW,
+                    colors: [
+                      for (var w = 0; w < weeks; w++)
+                        for (var d = 0; d < 7; d++) cellColor(dayAt(w, d)),
+                    ],
+                  ),
                 ],
               );
 
@@ -368,6 +368,7 @@ class RecordsCard extends StatelessWidget {
     }
 
     return SectionCard(
+      icon: Icons.emoji_events_outlined,
       title: l10n.statsRecords,
       child: Column(children: rows),
     );
@@ -422,43 +423,80 @@ class _RecordRow extends StatelessWidget {
 
 // ── Bar list (shared for breakdowns) ─────────────────────────────────────
 
-class BarList extends StatelessWidget {
-  const BarList({super.key, required this.rows});
+class BarList extends StatefulWidget {
+  const BarList({super.key, required this.motionId, required this.rows});
+
+  /// Names this list for [StatsMotion]: the first time it is built, its rows
+  /// rise one after another and each bar grows once its row is there.
+  final String motionId;
 
   /// (label, value-text, fraction 0..1, optional color).
   final List<({String label, String value, double fraction, Color? color})>
   rows;
 
   @override
+  State<BarList> createState() => _BarListState();
+}
+
+class _BarListState extends State<BarList> {
+  /// True for the rows built in the first frame only: a row that arrives later
+  /// (another range has one more printer) is simply there.
+  late bool _first;
+
+  /// How far into its rise a row's bar starts to grow.
+  static final _growAfter = DashMotion.enter ~/ 2;
+  static const _staggered = 5;
+
+  @override
+  void initState() {
+    super.initState();
+    _first = StatsMotion.of(context).claim(widget.motionId);
+    if (_first) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _first = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
+    final rows = widget.rows;
     return Column(
       children: [
         for (var i = 0; i < rows.length; i++) ...[
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      rows[i].label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.body,
+          // Keyed by place: a row that changes metric keeps its widgets, so its
+          // bar moves from where it is instead of being drawn again.
+          DashRiseIn(
+            key: ValueKey('stats_bar_${widget.motionId}_$i'),
+            play: _first,
+            delay: DashMotion.stagger * math.min(i, _staggered),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        rows[i].label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.body,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: DashSpace.sm),
-                  Text(rows[i].value, style: t.monoLabel),
-                ],
-              ),
-              const SizedBox(height: DashSpace.xs),
-              DashProgressBar(
-                value: rows[i].fraction.clamp(0, 1).toDouble(),
-                height: DashSize.d8,
-                color: rows[i].color,
-              ),
-            ],
+                    const SizedBox(width: DashSpace.sm),
+                    DashRollingText(rows[i].value, style: t.monoLabel),
+                  ],
+                ),
+                const SizedBox(height: DashSpace.xs),
+                GrowingBar(
+                  value: rows[i].fraction.clamp(0, 1).toDouble(),
+                  height: DashSize.d8,
+                  color: rows[i].color,
+                  grow: _first,
+                  delay:
+                      DashMotion.stagger * math.min(i, _staggered) + _growAfter,
+                ),
+              ],
+            ),
           ),
           if (i != rows.length - 1) const SizedBox(height: DashSpace.md),
         ],
@@ -478,6 +516,7 @@ class SupplierStatsCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     return _StockStatsCard(
+      icon: Icons.local_shipping_outlined,
       title: l10n.statsBySupplier,
       hint: l10n.statsBySupplierHint,
       failed: l10n.statsBySupplierFailed,
@@ -494,6 +533,7 @@ class MaterialNumberStatsCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     return _StockStatsCard(
+      icon: Icons.numbers,
       title: l10n.statsByMaterialNumber,
       hint: l10n.statsByMaterialNumberHint,
       failed: l10n.statsByMaterialNumberFailed,
@@ -507,12 +547,14 @@ class MaterialNumberStatsCard extends ConsumerWidget {
 /// noise. A failed read is shown, because it is not the same answer as "none".
 class _StockStatsCard extends StatelessWidget {
   const _StockStatsCard({
+    required this.icon,
     required this.title,
     required this.hint,
     required this.failed,
     required this.stats,
   });
 
+  final IconData icon;
   final String title;
   final String hint;
   final String failed;
@@ -532,6 +574,7 @@ class _StockStatsCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: DashSpace.md),
       child: SectionCard(
+        icon: icon,
         title: title,
         child: stats.hasError
             ? Text(failed, style: t.bodyPlain.copyWith(color: t.textSecondary))
@@ -543,6 +586,10 @@ class _StockStatsCard extends StatelessWidget {
                   for (final (i, row) in rows.indexed) ...[
                     if (i > 0) const SizedBox(height: DashSpace.md),
                     BarList(
+                      // Keyed: a supplier that drops out of the list must not
+                      // hand its state to the one that moves up.
+                      key: ValueKey(row.label),
+                      motionId: 'stock.$title.${row.label}',
                       rows: [
                         (
                           label: row.label,
@@ -595,13 +642,15 @@ class _PrinterStatsCardState extends ConsumerState<PrinterStatsCard> {
     );
 
     return SectionCard(
+      icon: Icons.print_outlined,
       title: l10n.statsByPrinter,
-      stackTrailing: true,
-      trailing: MetricToggle(
+      stackAction: true,
+      action: MetricToggle(
         value: _metric,
         onChanged: (m) => setState(() => _metric = m),
       ),
       child: BarList(
+        motionId: 'by_printer',
         rows: [
           for (final e in entries)
             (
@@ -630,6 +679,7 @@ class FilamentTrendsHeader extends StatelessWidget {
         ? 0.0
         : stats.totalFilamentGrams / stats.totalPrints;
     return SectionCard(
+      icon: Icons.trending_up,
       title: l10n.statsFilamentTrends,
       child: Row(
         children: [
@@ -683,6 +733,7 @@ class UsageOverTimeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _OverTimeChart(
+    icon: Icons.show_chart,
     title: AppLocalizations.of(context).statsUsageOverTime,
     points: data.usageOverTime,
     fmt: fmt,
@@ -704,6 +755,7 @@ class EnergyOverTimeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _OverTimeChart(
+    icon: Icons.electric_bolt,
     title: AppLocalizations.of(context).statsEnergyOverTime,
     points: data.energyOverTime,
     fmt: fmt,
@@ -716,6 +768,7 @@ class EnergyOverTimeCard extends StatelessWidget {
 
 class _OverTimeChart extends StatelessWidget {
   const _OverTimeChart({
+    required this.icon,
     required this.title,
     required this.points,
     required this.fmt,
@@ -723,6 +776,7 @@ class _OverTimeChart extends StatelessWidget {
     required this.formatY,
   });
 
+  final IconData icon;
   final String title;
   final List<MapEntry<DateTime, double>> points;
   final DateTimeFormats fmt;
@@ -736,6 +790,7 @@ class _OverTimeChart extends StatelessWidget {
     final axisStyle = t.monoMicro;
     if (points.length < 2) {
       return SectionCard(
+        icon: icon,
         title: title,
         child: SizedBox(
           height: DashSize.d64,
@@ -758,52 +813,59 @@ class _OverTimeChart extends StatelessWidget {
     final maxY = points.fold<double>(1, (m, e) => math.max(m, e.value));
 
     return SectionCard(
+      icon: icon,
       title: title,
       child: SizedBox(
         height: DashSize.d192,
-        child: LineChart(
-          LineChartData(
-            minY: 0,
-            maxY: maxY * 1.15,
-            gridData: const FlGridData(show: false),
-            borderData: FlBorderData(show: false),
-            titlesData: FlTitlesData(
-              topTitles: const AxisTitles(
-                sideTitles: SideTitles(showTitles: false),
-              ),
-              rightTitles: const AxisTitles(
-                sideTitles: SideTitles(showTitles: false),
-              ),
-              leftTitles: AxisTitles(
-                sideTitles: SideTitles(
-                  showTitles: true,
-                  reservedSize: DashSize.d40,
-                  getTitlesWidget: (v, meta) =>
-                      Text(formatY(v), style: axisStyle),
+        child: StatsRevealIn(
+          id: 'over_time.$title',
+          reveal: StatsReveal.fromLeft,
+          child: LineChart(
+            LineChartData(
+              minY: 0,
+              maxY: maxY * 1.15,
+              gridData: const FlGridData(show: false),
+              borderData: FlBorderData(show: false),
+              titlesData: FlTitlesData(
+                topTitles: const AxisTitles(
+                  sideTitles: SideTitles(showTitles: false),
+                ),
+                rightTitles: const AxisTitles(
+                  sideTitles: SideTitles(showTitles: false),
+                ),
+                leftTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    reservedSize: DashSize.d40,
+                    getTitlesWidget: (v, meta) =>
+                        Text(formatY(v), style: axisStyle),
+                  ),
+                ),
+                bottomTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    reservedSize: DashSize.d24,
+                    interval: (points.length / 4).ceilToDouble(),
+                    getTitlesWidget: (v, meta) {
+                      final i = v.round();
+                      if (i < 0 || i >= points.length) {
+                        return const SizedBox.shrink();
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.only(top: DashSpace.xs),
+                        child: Text(
+                          fmt.dayNamedMonth(points[i].key),
+                          style: axisStyle,
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ),
-              bottomTitles: AxisTitles(
-                sideTitles: SideTitles(
-                  showTitles: true,
-                  reservedSize: DashSize.d24,
-                  interval: (points.length / 4).ceilToDouble(),
-                  getTitlesWidget: (v, meta) {
-                    final i = v.round();
-                    if (i < 0 || i >= points.length) {
-                      return const SizedBox.shrink();
-                    }
-                    return Padding(
-                      padding: const EdgeInsets.only(top: DashSpace.xs),
-                      child: Text(
-                        fmt.dayNamedMonth(points[i].key),
-                        style: axisStyle,
-                      ),
-                    );
-                  },
-                ),
-              ),
+              lineBarsData: [dashLineSeries(spots, color)],
             ),
-            lineBarsData: [dashLineSeries(spots, color)],
+            duration: DashMotion.of(context, DashMotion.value),
+            curve: DashMotion.curve,
           ),
         ),
       ),
@@ -860,27 +922,33 @@ class _ByMaterialCardState extends State<ByMaterialCard> {
     final chart = SizedBox(
       width: DashSize.d128,
       height: DashSize.d128,
-      child: PieChart(
-        PieChartData(
-          sectionsSpace: 2,
-          centerSpaceRadius: DashSize.d32,
-          sections: [
-            for (var i = 0; i < entries.length; i++)
-              if (!pooled(i))
+      child: StatsRevealIn(
+        id: 'by_material',
+        reveal: StatsReveal.clockwise,
+        child: PieChart(
+          PieChartData(
+            sectionsSpace: 2,
+            centerSpaceRadius: DashSize.d32,
+            sections: [
+              for (var i = 0; i < entries.length; i++)
+                if (!pooled(i))
+                  PieChartSectionData(
+                    value: _metric.of(entries[i].value).toDouble(),
+                    color: colorFor(i),
+                    radius: DashSize.d20,
+                    showTitle: false,
+                  ),
+              if (pooledTotal > 0)
                 PieChartSectionData(
-                  value: _metric.of(entries[i].value).toDouble(),
-                  color: colorFor(i),
+                  value: pooledTotal.toDouble(),
+                  color: t.textTertiary,
                   radius: DashSize.d20,
                   showTitle: false,
                 ),
-            if (pooledTotal > 0)
-              PieChartSectionData(
-                value: pooledTotal.toDouble(),
-                color: t.textTertiary,
-                radius: DashSize.d20,
-                showTitle: false,
-              ),
-          ],
+            ],
+          ),
+          duration: DashMotion.of(context, DashMotion.value),
+          curve: DashMotion.curve,
         ),
       ),
     );
@@ -895,7 +963,7 @@ class _ByMaterialCardState extends State<ByMaterialCard> {
                 Expanded(
                   child: LegendDot(color: colorFor(i), text: entries[i].key),
                 ),
-                Text(
+                DashRollingText(
                   '${_metric.format(l10n, _metric.of(entries[i].value))} · ${total == 0 ? 0 : (_metric.of(entries[i].value) / total * 100).round()}%',
                   style: t.monoLabel,
                 ),
@@ -906,9 +974,10 @@ class _ByMaterialCardState extends State<ByMaterialCard> {
     );
 
     return SectionCard(
+      icon: Icons.category_outlined,
       title: l10n.statsByMaterialTitle,
-      stackTrailing: true,
-      trailing: MetricToggle(
+      stackAction: true,
+      action: MetricToggle(
         value: _metric,
         onChanged: (m) => setState(() => _metric = m),
       ),
@@ -946,8 +1015,10 @@ class SuccessByMaterialCard extends StatelessWidget {
     final entries = data.byMaterial.entries.toList()
       ..sort((a, b) => b.value.successRate.compareTo(a.value.successRate));
     return SectionCard(
+      icon: Icons.task_alt,
       title: l10n.statsSuccessByMaterial,
       child: BarList(
+        motionId: 'success_by_material',
         rows: [
           for (final e in entries)
             (
@@ -977,6 +1048,7 @@ class ColorDistributionCard extends StatelessWidget {
       ..sort((a, b) => b.value.compareTo(a.value));
     if (entries.isEmpty) {
       return SectionCard(
+        icon: Icons.palette_outlined,
         title: l10n.statsColorDistribution,
         child: SizedBox(
           height: DashSize.d48,
@@ -1009,6 +1081,7 @@ class ColorDistributionCard extends StatelessWidget {
     final drawn = entries.where((e) => e.value / total >= sliverShare);
 
     return SectionCard(
+      icon: Icons.palette_outlined,
       title: l10n.statsColorDistribution,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1028,29 +1101,35 @@ class ColorDistributionCard extends StatelessWidget {
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    PieChart(
-                      PieChartData(
-                        sectionsSpace: 1,
-                        // Wide enough that the readout below fits inside the
-                        // hole; the ring keeps its 20 dp thickness (40+20 = 60,
-                        // inside the 64 half-extent).
-                        centerSpaceRadius: DashSize.d40,
-                        sections: [
-                          for (final e in drawn)
-                            PieChartSectionData(
-                              value: e.value,
-                              color: colorFromHex(e.key) ?? t.textTertiary,
-                              radius: DashSize.d20,
-                              showTitle: false,
-                            ),
-                          if (sliverTotal > 0)
-                            PieChartSectionData(
-                              value: sliverTotal,
-                              color: t.textTertiary,
-                              radius: DashSize.d20,
-                              showTitle: false,
-                            ),
-                        ],
+                    StatsRevealIn(
+                      id: 'colors',
+                      reveal: StatsReveal.clockwise,
+                      child: PieChart(
+                        PieChartData(
+                          sectionsSpace: 1,
+                          // Wide enough that the readout below fits inside the
+                          // hole; the ring keeps its 20 dp thickness (40+20 = 60,
+                          // inside the 64 half-extent).
+                          centerSpaceRadius: DashSize.d40,
+                          sections: [
+                            for (final e in drawn)
+                              PieChartSectionData(
+                                value: e.value,
+                                color: colorFromHex(e.key) ?? t.textTertiary,
+                                radius: DashSize.d20,
+                                showTitle: false,
+                              ),
+                            if (sliverTotal > 0)
+                              PieChartSectionData(
+                                value: sliverTotal,
+                                color: t.textTertiary,
+                                radius: DashSize.d20,
+                                showTitle: false,
+                              ),
+                          ],
+                        ),
+                        duration: DashMotion.of(context, DashMotion.value),
+                        curve: DashMotion.curve,
                       ),
                     ),
                     // Bounded to the square that fits inside the hole
@@ -1142,13 +1221,23 @@ class _ColorChip extends StatelessWidget {
 // ── Bar histograms (duration / habits / time of day) ──────────────────
 
 /// Shared bar chart with X-axis labels.
-class _BarHistogram extends StatelessWidget {
+///
+/// The bars draw themselves once, the first time the card is built: one after
+/// another from the left, over the same 0.9 s as the lines and rings. When the
+/// values change (another metric, another range) the old bars fall to the
+/// baseline, the axis changes on the empty chart, and the new bars grow in the
+/// same wave. Drawn here and not by `fl_chart`, which would slide every bar
+/// while the axis numbers hop with its scale.
+class _BarHistogram extends StatefulWidget {
   const _BarHistogram({
+    required this.id,
     required this.values,
     required this.labels,
     this.everyLabel = 1,
   });
 
+  /// Names this chart for [StatsMotion]: only its first showing is drawn.
+  final String id;
   final List<double> values;
   final List<String> labels;
 
@@ -1156,70 +1245,195 @@ class _BarHistogram extends StatelessWidget {
   final int everyLabel;
 
   @override
+  State<_BarHistogram> createState() => _BarHistogramState();
+}
+
+class _BarHistogramState extends State<_BarHistogram>
+    with TickerProviderStateMixin {
+  /// The old bars falling to the baseline.
+  static const _fallDuration = Duration(milliseconds: 200);
+
+  /// The share of the wave one bar takes to grow ([DashMotion.value] of it).
+  static final _barShare =
+      DashMotion.value.inMilliseconds / StatsRevealIn.duration.inMilliseconds;
+
+  late final AnimationController _grow;
+  late final AnimationController _fall;
+  late final bool _play;
+  bool _started = false;
+
+  /// The values that stand, or are growing, on the chart.
+  late List<double> _rest;
+
+  /// While the old bars fall: their heights when the fall began, and the top of
+  /// the axis they stood on. Null the rest of the time.
+  List<double>? _falling;
+  double _fallingTop = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _rest = widget.values;
+    _grow = AnimationController(vsync: this, duration: StatsRevealIn.duration);
+    _fall = AnimationController(vsync: this, duration: _fallDuration)
+      ..addStatusListener((status) {
+        if (status != AnimationStatus.completed) return;
+        _falling = null;
+        _grow.forward(from: 0);
+      });
+    _play = StatsMotion.of(context).claim(widget.id);
+  }
+
+  // The system setting is read from the context, which `initState` may not do.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduced = DashMotion.reduced(context);
+    if (_started) {
+      // Turned on mid-run: stand at the values now.
+      if (reduced) _settle();
+      return;
+    }
+    _started = true;
+    if (_play && !reduced) {
+      _grow.forward();
+    } else {
+      _grow.value = 1;
+    }
+  }
+
+  @override
+  void didUpdateWidget(_BarHistogram old) {
+    super.didUpdateWidget(old);
+    if (listEquals(widget.values, _rest)) return;
+    if (DashMotion.reduced(context)) {
+      _rest = widget.values;
+      _settle();
+      return;
+    }
+    // Whatever is drawn now falls, so a change in the middle of a growth or of
+    // a fall does not jump.
+    final (heights, top) = _drawn();
+    _falling = heights;
+    _fallingTop = top;
+    _rest = widget.values;
+    _grow.stop();
+    _fall.forward(from: 0);
+  }
+
+  void _settle() {
+    _fall.stop();
+    _falling = null;
+    _grow.value = 1;
+  }
+
+  @override
+  void dispose() {
+    _grow.dispose();
+    _fall.dispose();
+    super.dispose();
+  }
+
+  static double _topOf(List<double> values) =>
+      values.fold<double>(1, math.max) * 1.2;
+
+  /// The heights to draw now, and the top of the axis they are drawn on.
+  (List<double>, double) _drawn() {
+    final falling = _falling;
+    if (falling != null) {
+      final left = 1 - DashMotion.curve.transform(_fall.value);
+      return ([for (final h in falling) h * left], _fallingTop);
+    }
+    final n = _rest.length;
+    return (
+      [for (var i = 0; i < n; i++) _rest[i] * _grown(i, n)],
+      _topOf(_rest),
+    );
+  }
+
+  /// How far bar [i] of [n] has grown: each starts a little after the last.
+  double _grown(int i, int n) {
+    final wave = _grow.value;
+    if (wave >= 1) return 1;
+    final start = n > 1 ? i * (1 - _barShare) / (n - 1) : 0.0;
+    return DashMotion.curve.transform(
+      ((wave - start) / _barShare).clamp(0.0, 1.0),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
     final axisStyle = t.monoMicro;
-    final maxY = values.fold<double>(1, math.max);
+    final labels = widget.labels;
+    final everyLabel = widget.everyLabel;
     return SizedBox(
       height: DashSize.d160,
-      child: BarChart(
-        BarChartData(
-          alignment: BarChartAlignment.spaceAround,
-          maxY: maxY * 1.2,
-          gridData: const FlGridData(show: false),
-          borderData: FlBorderData(show: false),
-          barTouchData: BarTouchData(enabled: false),
-          titlesData: FlTitlesData(
-            topTitles: const AxisTitles(
-              sideTitles: SideTitles(showTitles: false),
-            ),
-            rightTitles: const AxisTitles(
-              sideTitles: SideTitles(showTitles: false),
-            ),
-            leftTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: DashSize.d32,
-                getTitlesWidget: (v, meta) => v == meta.max
-                    ? const SizedBox.shrink()
-                    : Text(v.toInt().toString(), style: axisStyle),
-              ),
-            ),
-            bottomTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: DashSize.d24,
-                getTitlesWidget: (v, meta) {
-                  final i = v.round();
-                  if (i < 0 || i >= labels.length) {
-                    return const SizedBox.shrink();
-                  }
-                  if (i % everyLabel != 0) return const SizedBox.shrink();
-                  return Padding(
-                    padding: const EdgeInsets.only(top: DashSpace.xs),
-                    child: Text(labels[i], style: axisStyle),
-                  );
-                },
-              ),
-            ),
-          ),
-          barGroups: [
-            for (var i = 0; i < values.length; i++)
-              BarChartGroupData(
-                x: i,
-                barRods: [
-                  BarChartRodData(
-                    toY: values[i],
-                    color: t.accentGreen,
-                    width: DashSize.d12,
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(DashRadius.xs),
-                    ),
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_grow, _fall]),
+        builder: (context, _) {
+          final (heights, top) = _drawn();
+          return BarChart(
+            duration: Duration.zero,
+            BarChartData(
+              alignment: BarChartAlignment.spaceAround,
+              maxY: top,
+              gridData: const FlGridData(show: false),
+              borderData: FlBorderData(show: false),
+              barTouchData: BarTouchData(enabled: false),
+              titlesData: FlTitlesData(
+                topTitles: const AxisTitles(
+                  sideTitles: SideTitles(showTitles: false),
+                ),
+                rightTitles: const AxisTitles(
+                  sideTitles: SideTitles(showTitles: false),
+                ),
+                leftTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    reservedSize: DashSize.d32,
+                    getTitlesWidget: (v, meta) => v == meta.max
+                        ? const SizedBox.shrink()
+                        : Text(v.toInt().toString(), style: axisStyle),
                   ),
-                ],
+                ),
+                bottomTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    reservedSize: DashSize.d24,
+                    getTitlesWidget: (v, meta) {
+                      final i = v.round();
+                      if (i < 0 || i >= labels.length) {
+                        return const SizedBox.shrink();
+                      }
+                      if (i % everyLabel != 0) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(top: DashSpace.xs),
+                        child: Text(labels[i], style: axisStyle),
+                      );
+                    },
+                  ),
+                ),
               ),
-          ],
-        ),
+              barGroups: [
+                for (var i = 0; i < heights.length; i++)
+                  BarChartGroupData(
+                    x: i,
+                    barRods: [
+                      BarChartRodData(
+                        toY: heights[i],
+                        color: t.accentGreen,
+                        width: DashSize.d12,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(DashRadius.xs),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -1234,8 +1448,10 @@ class DurationHistogramCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return SectionCard(
+      icon: Icons.timelapse,
       title: l10n.statsPrintDuration,
       child: _BarHistogram(
+        id: 'duration_histogram',
         values: data.durationBuckets.map((e) => e.toDouble()).toList(),
         labels: durationBucketLabels,
       ),
@@ -1261,13 +1477,15 @@ class _HabitsCardState extends State<HabitsCard> {
     final l10n = AppLocalizations.of(context);
     final labels = widget.fmt.shortWeekdaysMondayFirst;
     return SectionCard(
+      icon: Icons.event_repeat_outlined,
       title: l10n.statsPrintHabits,
-      stackTrailing: true,
-      trailing: MetricToggle(
+      stackAction: true,
+      action: MetricToggle(
         value: _metric,
         onChanged: (m) => setState(() => _metric = m),
       ),
       child: _BarHistogram(
+        id: 'habits_histogram',
         values: [
           for (final b in widget.data.byWeekday) _metric.of(b).toDouble(),
         ],
@@ -1287,8 +1505,10 @@ class TimeOfDayCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return SectionCard(
+      icon: Icons.schedule,
       title: l10n.statsPrintTimeOfDay,
       child: _BarHistogram(
+        id: 'time_of_day_histogram',
         values: data.byHour.map((e) => e.toDouble()).toList(),
         labels: [
           for (var h = 0; h < 24; h++) h % 6 == 0 ? fmt.hourOfDay(h) : '',

@@ -6,7 +6,7 @@ import 'filament_material.dart';
 /// Bambuddy's half of the report contract. The rules below are asserted against
 /// real payloads in `http_probe_test.dart` and `redaction_real_payloads_test`.
 
-/// The session's two hard ceilings; `docs/diagnostics-log.md` has the reasoning
+/// The session's two hard ceilings; `docs/10-diagnostics-log.md` has the reasoning
 /// behind both numbers. They live here rather than in `app_diagnostics`: how
 /// long one of *these* bugs takes to reproduce, and how much log that is worth,
 /// are answers about this app.
@@ -80,11 +80,14 @@ final Map<String, RegExp> _ourKeys = {
   'limit': RegExp(r'^[a-z]+$'),
 };
 
-/// Printer credentials, plus the smart-plug wiring, which describes a house
+/// Printer credentials (`auth_token`, a provider's API secret, is caught by the
+/// package's own `token` rule), plus the smart-plug wiring, which describes a house
 /// rather than bambuddy. `entity`/`topic` fenced so `identity` survives; the
 /// `*_path` selectors stay readable on purpose.
 final RegExp _secretKey = RegExp(
-  r'(access_?code|serial'
+  // `provider_options`: a Printbuddy printer's provider configuration (a free
+  // string that can hold a username).
+  r'(access_?code|serial|provider_?options'
   r'|(?:^|[^a-z0-9])entity|(?:^|[^a-z0-9])topic|headers|rest_\w*(?:url|body))',
   caseSensitive: false,
 );

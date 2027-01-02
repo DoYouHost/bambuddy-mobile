@@ -37,6 +37,7 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           queueProvider.overrideWith(() => queue ?? _ResumeQueue()),
           queueSkippedProvider.overrideWith(() => _FixedSkipped(held)),
           noServerProfileOverride,
@@ -198,6 +199,7 @@ void main() {
         ProviderScope(
           retry: neverRetry,
           overrides: [
+            inertQueueOrder,
             fakeServerProfileOverride(),
             if (me != null) currentUserOverride(me),
             queueRepositoryProvider.overrideWithValue(QueueRepository(dio)),
@@ -289,6 +291,7 @@ void main() {
       final container = ProviderContainer(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           fakeServerProfileOverride(),
           currentUserOverride(me),
           queueRepositoryProvider.overrideWithValue(QueueRepository(dio)),
@@ -330,6 +333,7 @@ void main() {
       final container = ProviderContainer(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           fakeServerProfileOverride(),
           currentUserOverride(user({Permissions.queueUpdateAll})),
           queueRepositoryProvider.overrideWithValue(QueueRepository(dio)),

@@ -57,7 +57,7 @@ void main() {
   ) async {
     await pump(tester, 6);
     final atNormal = select.evaluate().isNotEmpty;
-    await pump(tester, 6, scale: 2);
+    await pump(tester, 6, scale: testTextScales.last);
     final atDouble = select.evaluate().isNotEmpty;
 
     expect(atNormal, isFalse, reason: 'six chips are two rows at 360 dp');

@@ -3,6 +3,7 @@ import 'package:app_util/app_util.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart' show StateProvider;
 
+import '../../core/kept_for_server.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/format/filament_colour.dart';
 import '../../core/models/archive.dart';
@@ -11,6 +12,8 @@ import '../../core/models/current_user.dart';
 import '../../core/models/no_3mf_warning.dart';
 import '../../core/models/print_log_entry.dart';
 import '../../core/models/print_run.dart';
+import '../../core/same_server.dart';
+import '../../data/archive_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
@@ -294,9 +297,14 @@ final archiveMergeDismissedAtProvider =
 
 class ArchiveMergeDismissedAtNotifier extends Notifier<int?> {
   @override
-  int? build() => ref.watch(settingsRepositoryProvider).loadMergeDismissedAt();
+  int? build() {
+    // Read again on another server, which has a count of its own.
+    ref.watch(serverProfileProvider.select((p) => p?.id));
+    return ref.watch(settingsRepositoryProvider).loadMergeDismissedAt();
+  }
 
   Future<void> dismiss(int groups) async {
+    final ref = this.ref;
     await ref.read(settingsRepositoryProvider).saveMergeDismissedAt(groups);
     if (!ref.mounted) return;
     state = groups;
@@ -335,8 +343,13 @@ class ArchiveNotifier extends AsyncNotifier<List<Archive>>
         .list(limit: _fullListLimit, offset: 0),
   );
 
-  /// Archives whose favorite toggle is still waiting for the server.
-  final _favoriteInFlight = <int>{};
+  /// Whether the list is still that of [repo]'s server: a write may be answered
+  /// after the app has moved to another, where the same id is another print.
+  bool _serves(ArchiveRepository repo) =>
+      ref.stillOn(archiveRepositoryProvider, repo);
+
+  /// Archives whose favorite toggle is still waiting for their server.
+  final _favoriteInFlight = <(ArchiveRepository, int)>{};
 
   /// Toggle an archive's favorite flag. Flips locally at once for instant
   /// feedback, then reconciles with the server's returned value; on error the
@@ -349,28 +362,27 @@ class ArchiveNotifier extends AsyncNotifier<List<Archive>>
   Future<bool> toggleFavorite(int archiveId) async {
     final current = state.value;
     if (current == null) return false;
-    if (!_favoriteInFlight.add(archiveId)) return true;
+    final repo = ref.read(archiveRepositoryProvider);
+    if (!_favoriteInFlight.add((repo, archiveId))) return true;
     final before = current.firstWhereOrNull((a) => a.id == archiveId);
 
     _patchRow(archiveId, (a) => a.withFavorite(!a.isFavorite));
     try {
-      final updated = await ref
-          .read(archiveRepositoryProvider)
-          .toggleFavorite(archiveId);
-      replace(updated);
+      final updated = await repo.toggleFavorite(archiveId);
+      if (_serves(repo)) replace(updated);
       return true;
     } catch (e) {
       // Just this row's flag: the list may have changed while the request was
       // out, and a whole-list snapshot would undo that too. Rolled back on any
       // failure, so an unexpected one does not leave a star the server never
       // set; only a refusal is an answer, the rest goes on up.
-      if (before != null) {
+      if (before != null && _serves(repo)) {
         _patchRow(archiveId, (a) => a.withFavorite(before.isFavorite));
       }
       if (e is! AppApiException) rethrow;
       return false;
     } finally {
-      _favoriteInFlight.remove(archiveId);
+      _favoriteInFlight.remove((repo, archiveId));
     }
   }
 
@@ -399,14 +411,13 @@ class ArchiveNotifier extends AsyncNotifier<List<Archive>>
     final index = current.indexWhere((a) => a.id == archiveId);
 
     if (index >= 0) state = AsyncValue.data([...current]..removeAt(index));
+    final repo = ref.read(archiveRepositoryProvider);
     try {
-      await ref
-          .read(archiveRepositoryProvider)
-          .delete(archiveId, purgeStats: purgeStats);
+      await repo.delete(archiveId, purgeStats: purgeStats);
       return true;
     } catch (e) {
       // Any failure puts the row back; only a refusal is an answer.
-      if (index >= 0) _putBack(current[index], current);
+      if (index >= 0 && _serves(repo)) _putBack(current[index], current);
       if (e is! AppApiException) rethrow;
       return false;
     }
@@ -452,7 +463,7 @@ class ArchiveNotifier extends AsyncNotifier<List<Archive>>
         // Row by row, from the list as it is now: the deletes run one at a
         // time, so the screen follows them instead of jumping at the end, and
         // whatever changed in between survives.
-        _removeRow(id);
+        if (_serves(repo)) _removeRow(id);
       } on AppApiException {
         failed++;
       }
@@ -465,9 +476,12 @@ class ArchiveNotifier extends AsyncNotifier<List<Archive>>
 /// why — `GET /archives/no-3mf-warning`, read once per app run.
 ///
 /// Skipped entirely once dismissed: the answer would change nothing, and the
-/// route walks 30 days of archives to produce it. Not `autoDispose`, so leaving
+/// route walks 30 days of archives to produce it. Kept for the server, so leaving
 /// the archive screen and coming back does not ask again.
-final no3mfWarningProvider = FutureProvider<No3mfWarning>((ref) async {
+final no3mfWarningProvider = FutureProvider.autoDispose<No3mfWarning>((
+  ref,
+) async {
+  ref.keepForServer();
   if (ref.watch(no3mfDismissedProvider)) return No3mfWarning.none;
   return ref.watch(archiveRepositoryProvider).no3mfWarning();
 });
@@ -480,9 +494,14 @@ final no3mfDismissedProvider = NotifierProvider<No3mfDismissedNotifier, bool>(
 
 class No3mfDismissedNotifier extends Notifier<bool> {
   @override
-  bool build() => ref.watch(settingsRepositoryProvider).loadNo3mfDismissed();
+  bool build() {
+    // Read again on another server, whose archive it says nothing about.
+    ref.watch(serverProfileProvider.select((p) => p?.id));
+    return ref.watch(settingsRepositoryProvider).loadNo3mfDismissed();
+  }
 
   Future<void> dismiss() async {
+    final ref = this.ref;
     await ref.read(settingsRepositoryProvider).saveNo3mfDismissed();
     if (!ref.mounted) return;
     state = true;

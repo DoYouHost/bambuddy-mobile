@@ -1261,7 +1261,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get archiveFilamentUnsupported =>
-      'This server doesn\'t store a typed-in filament weight yet. Update bambuddy.';
+      'This server doesn\'t store a typed-in filament weight yet. Update the server.';
 
   @override
   String get archiveHasTimelapse => 'Has a timelapse';
@@ -1934,14 +1934,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String widgetMultiMore(int count) {
-    return '+$count more';
-  }
-
-  @override
-  String get widgetMultiGaugeLabel => 'printing';
-
-  @override
   String widgetMultiIdleCount(int count) {
     return '$count idle';
   }
@@ -1999,12 +1991,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverRequiresAuth => 'The server requires authentication';
-
-  @override
-  String get authModeApiKey => 'API key (recommended)';
-
-  @override
-  String get authModeLogin => 'Username & password';
 
   @override
   String get apiKeyExplain =>
@@ -2216,7 +2202,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errNotBambuddy =>
-      'This address is not a Bambuddy server — check the port and remove any path after it.';
+      'This address is not a Bambuddy-compatible server — check the port and remove any path after it.';
 
   @override
   String get errInvalidCredentials => 'Invalid username or password';
@@ -2255,9 +2241,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String notifOngoingBody(int percent, String eta) {
     return '$percent% · ETA $eta';
   }
-
-  @override
-  String get notifEtaSoon => 'soon';
 
   @override
   String get demoSettingsSection => 'Demo';
@@ -3520,7 +3503,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inventoryBulkEditUnsupported =>
-      'This server is too old for mass edit. Update bambuddy, or edit the spools one at a time.';
+      'This server is too old for mass edit. Update the server, or edit the spools one at a time.';
 
   @override
   String get inventoryBulkEditConfirmSuppliers =>
@@ -3613,7 +3596,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inventoryLabelsShare => 'Share PDF instead of printing';
 
   @override
-  String get inventoryLabelsPickTemplate => 'Pick a label size to print:';
+  String get inventoryLabelsPickTemplate => 'What will you print on?';
 
   @override
   String inventoryLabelsTooMany(int max) {
@@ -6455,7 +6438,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get plateClearNeedsOnline =>
-      'This server releases the plate only while the printer is connected. Update bambuddy to do it on a printer that is switched off.';
+      'This server releases the plate only while the printer is connected. Update the server to do it on a printer that is switched off.';
 
   @override
   String get pfmTitle => 'File Manager';
@@ -8402,7 +8385,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get outcomeUnsupported =>
-      'The server did not store the verdict. Update bambuddy to record print outcomes.';
+      'The server did not store the verdict. Update the server to record print outcomes.';
 
   @override
   String get queueOptConfirmOutcome => 'Ask for outcome';
@@ -10644,113 +10627,51 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get errEdgeAccessRequired => 'The server is behind Cloudflare Access';
+  String get errEdgeAccessRequired => 'The server is behind a login gateway';
 
   @override
   String get errEdgeAccessRejected =>
-      'Cloudflare Access did not accept the saved credential';
-
-  @override
-  String get edgeAccessTitle => 'Cloudflare Access';
+      'The login gateway refused the saved sign-in or credentials';
 
   @override
   String get edgeAccessSetUp => 'Set up';
-
-  @override
-  String get edgeAccessServiceToken => 'Service token';
-
-  @override
-  String get edgeAccessServiceTokenHint =>
-      'Works in the background, so alerts and the watch keep working.';
-
-  @override
-  String get edgeAccessClientId => 'Client ID';
-
-  @override
-  String get edgeAccessClientSecret => 'Client secret';
-
-  @override
-  String edgeAccessFor(String host) {
-    return 'For $host';
-  }
-
-  @override
-  String edgeAccessConfigured(String host) {
-    return 'Service token for $host';
-  }
-
-  @override
-  String get edgeAccessSave => 'Save';
-
-  @override
-  String get edgeAccessRemove => 'Remove';
-
-  @override
-  String get edgeAccessRemoveTitle => 'Remove Cloudflare Access?';
 
   @override
   String get edgeAccessRemoveMessage =>
       'The app cannot reach this server until you set it up again.';
 
   @override
-  String get edgeAccessRecommended => 'Recommended';
-
-  @override
-  String get edgeAccessBrowser => 'Browser sign-in';
-
-  @override
-  String get edgeAccessBrowserHint => 'Expires. You sign in again by hand.';
-
-  @override
   String get edgeAccessSignIn => 'Sign in';
-
-  @override
-  String get edgeAccessWarnTitle => 'Browser sign-in expires';
-
-  @override
-  String get edgeAccessWarnMessage =>
-      'When the Cloudflare session ends, alerts, the ongoing notification, widgets and the watch stop working until you sign in again. A service token needs no sign-in. Some providers, Google among them, refuse sign-in in an embedded browser; use a service token then.';
-
-  @override
-  String get edgeAccessWarnConfirm => 'Continue anyway';
-
-  @override
-  String get edgeAccessWarnUseToken => 'Use service token';
 
   @override
   String get edgeAccessSignInFailed => 'The page did not load.';
 
   @override
-  String edgeAccessConfiguredBrowser(String host) {
-    return 'Browser sign-in for $host';
-  }
-
-  @override
-  String get notifEdgeSessionTitle => 'Cloudflare session expired';
+  String get notifEdgeSessionTitle => 'Gateway sign-in expired';
 
   @override
   String get notifEdgeSessionBody =>
       'Alerts are off. Sign in again to turn them back on.';
 
   @override
-  String get notifEvtEdgeSession => 'Cloudflare Access';
+  String get notifEvtEdgeSession => 'Login gateway';
 
   @override
   String get notifEvtEdgeSessionDesc =>
-      'When Cloudflare stops accepting the app\'s sign-in or service token and alerts stop';
+      'When the login gateway stops accepting the app\'s sign-in or fixed credentials and alerts stop';
 
   @override
-  String get edgeSessionBanner => 'Cloudflare session expired';
+  String get edgeSessionBanner => 'Gateway sign-in expired';
 
   @override
-  String get notifEdgeTokenTitle => 'Cloudflare refused the service token';
+  String get notifEdgeTokenTitle => 'Gateway refused the credentials';
 
   @override
   String get notifEdgeTokenBody =>
-      'Alerts are off. Replace the service token to turn them back on.';
+      'Alerts are off. Replace the fixed credentials to turn them back on.';
 
   @override
-  String get edgeTokenBanner => 'Cloudflare refused the service token';
+  String get edgeTokenBanner => 'Gateway refused the credentials';
 
   @override
   String get amsUnloadAll => 'Unload all';
@@ -12042,10 +11963,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Printed in black and white on the label printer.';
 
   @override
-  String get labelServerPrintMono =>
-      'Always black and white on the label printer.';
-
-  @override
   String labelServerPrintWrongTape(String media) {
     return 'The label printer holds $media tape.';
   }
@@ -12177,70 +12094,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get newsPostGone => 'This post is no longer available.';
 
   @override
-  String get usageSectionTitle => 'Usage statistics';
-
-  @override
-  String get usageSwitchTitle => 'Anonymous usage statistics';
-
-  @override
   String get usageSwitchDesc =>
       'Once a day: which screens and buttons you use. No printer names, files or passwords. Off: nothing is sent.';
-
-  @override
-  String get usageDetailsTitle => 'What is sent';
-
-  @override
-  String get usageDetailsSubtitle => 'The list and an example';
-
-  @override
-  String get usagePromptTitle => 'Help improve the app?';
 
   @override
   String get usagePromptBody =>
       'Once a day we send an anonymous record of the screens and buttons that are used. No printer names, files or passwords.';
 
   @override
-  String get usagePromptDetails => 'What exactly is sent';
-
-  @override
-  String get usagePromptAllow => 'I agree';
-
-  @override
-  String get usagePromptDecline => 'No, thanks';
-
-  @override
-  String get usageSentHeader => 'Sent';
-
-  @override
-  String get usageSentScreens => 'Opened screens';
-
-  @override
   String get usageSentScreensEx => 'e.g., Queue';
-
-  @override
-  String get usageSentTaps => 'Pressed buttons';
 
   @override
   String get usageSentTapsEx => 'e.g., Add to queue';
 
   @override
-  String get usageSentWrites => 'Writes the server accepted';
-
-  @override
   String get usageSentWritesEx => 'e.g., Start print';
-
-  @override
-  String get usageSentSystem => 'App and Android version, language';
-
-  @override
-  String get usageSentNote =>
-      'Once a day at most, with no count or time of use.';
-
-  @override
-  String get usageExampleHeader => 'Example: one day';
-
-  @override
-  String get usageNotSentHeader => 'Not sent';
 
   @override
   String get usageNotSentNames => 'Names of printers, files and filaments';
@@ -12249,12 +12117,1277 @@ class AppLocalizationsEn extends AppLocalizations {
   String get usageNotSentSecrets => 'Server address, passwords and keys';
 
   @override
-  String get usageNotSentDevice => 'Phone model';
-
-  @override
   String get usageSentServer => 'Version of your bambuddy server, numbers only';
 
   @override
-  String get usageServerNote =>
-      'Counted with Aptabase, open-source software, on the developer\'s own server.';
+  String get addPrinterType => 'Printer type';
+
+  @override
+  String get addPrinterHost => 'Host name or IP address';
+
+  @override
+  String get addPrinterPrinterUuid => 'Printer UUID';
+
+  @override
+  String get addPrinterOctoprintUrl => 'OctoPrint URL';
+
+  @override
+  String get addPrinterApiUrl => 'API URL (optional)';
+
+  @override
+  String get addPrinterApiUrlHelp =>
+      'Only for another port or a reverse proxy.';
+
+  @override
+  String get addPrinterTokenOptional => 'API token (optional)';
+
+  @override
+  String get addPrinterApiKey => 'API key';
+
+  @override
+  String get addPrinterPassword => 'Password or API key';
+
+  @override
+  String get addPrinterAccessToken => 'Access token';
+
+  @override
+  String get addPrinterUsername => 'Username';
+
+  @override
+  String get addPrinterUsernameHelp => 'Leave empty for maker.';
+
+  @override
+  String get addPrinterRevealSecret => 'Show key or token';
+
+  @override
+  String get addPrinterHideSecret => 'Hide key or token';
+
+  @override
+  String get addPrinterConnectionNoteHttp =>
+      'The server verifies the connection before saving, so a wrong address or key is reported and nothing is created.';
+
+  @override
+  String get addPrinterErrConnectionHttp =>
+      'Could not connect to the printer. Check the address and the key or token.';
+
+  @override
+  String get addPrinterErrOctoprintKey =>
+      'OctoPrint did not accept the API key. Copy a user or application key from its settings.';
+
+  @override
+  String addPrinterErrOctoprintPermissions(String permissions) {
+    return 'The OctoPrint key lacks permissions: $permissions.';
+  }
+
+  @override
+  String get editPrinterPowerWatts => 'Power while printing (W)';
+
+  @override
+  String get editPrinterPowerWattsHelp =>
+      'Average draw, for the energy estimate. Leave empty for none.';
+
+  @override
+  String get editPrinterPowerWattsInvalid => 'Enter a number from 0 to 10000';
+
+  @override
+  String get controllerMoveUnsupported =>
+      'This printer\'s firmware takes no movement commands.';
+
+  @override
+  String get controllerNoTargetControl =>
+      'This printer\'s firmware takes no target here.';
+
+  @override
+  String get cameraNotSetUp => 'No camera is set up for this printer';
+
+  @override
+  String get pfmUpload => 'Upload file';
+
+  @override
+  String get pfmUploading => 'Uploading…';
+
+  @override
+  String get pfmUploadUnsupported =>
+      'Only G-code, BGCode and 3MF files can be sent to a printer';
+
+  @override
+  String pfmUploaded(String name) {
+    return '$name uploaded';
+  }
+
+  @override
+  String get pfmUploadExistsTitle => 'Already on the printer';
+
+  @override
+  String pfmUploadExistsBody(String name) {
+    return '$name is already in this folder.';
+  }
+
+  @override
+  String get pfmKeepBoth => 'Keep both';
+
+  @override
+  String get pfmReplace => 'Replace';
+
+  @override
+  String get pfmKeepBothDesc => 'Saves the new file as a numbered copy.';
+
+  @override
+  String get pfmReplaceDesc => 'Overwrites the file on the printer.';
+
+  @override
+  String get pfmPrint => 'Print';
+
+  @override
+  String get pfmPrintConfirmTitle => 'Start printing?';
+
+  @override
+  String pfmPrintConfirmBody(String file, String printer) {
+    return 'Print $file on $printer now? It starts as soon as you confirm.';
+  }
+
+  @override
+  String pfmPrintStarted(String file) {
+    return 'Printing $file';
+  }
+
+  @override
+  String get demoServerBody => 'Which server do you run?';
+
+  @override
+  String get demoBambuddyDesc => 'Bambu Lab printers';
+
+  @override
+  String get demoPrintbuddyDesc => 'Klipper and OctoPrint too';
+
+  @override
+  String editPrinterAbrasiveWearCost(String currency) {
+    return 'Abrasive wear cost per printing hour ($currency)';
+  }
+
+  @override
+  String get editPrinterAbrasiveWearCostHelp =>
+      'For carbon and glass fiber filaments (CF, GF): charged on their share of the print. Empty uses the normal rate.';
+
+  @override
+  String queueTimeUpTo(String duration) {
+    return 'up to $duration';
+  }
+
+  @override
+  String get queueSortPosition => 'Position';
+
+  @override
+  String get queueSortSchedule => 'Schedule';
+
+  @override
+  String get queueSortPrintTime => 'Print time';
+
+  @override
+  String get queueSortShortestFirst =>
+      'Shortest job first is on, so the server sets the order.';
+
+  @override
+  String get queueTimesTitle => 'Print time per printer model';
+
+  @override
+  String get ctrlDryDryerSlots => 'Dryer slots';
+
+  @override
+  String get ctrlDrySlotNotLoaded => 'not loaded';
+
+  @override
+  String get ctrlDrySlotBypass => 'bypass';
+
+  @override
+  String ctrlDryAgoDays(int count) {
+    return '${count}d ago';
+  }
+
+  @override
+  String ctrlDryAgoHours(int count) {
+    return '${count}h ago';
+  }
+
+  @override
+  String get ctrlDryPlanLoading => 'Loading the recommended settings…';
+
+  @override
+  String get ctrlDryPlanFailed =>
+      'Couldn\'t load the recommended settings, showing the material preset instead';
+
+  @override
+  String get ctrlDryPlanNoSettings =>
+      'No spool in the dryer has drying settings, showing the material preset';
+
+  @override
+  String ctrlDryOverLimit(int count, int temp, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$temp °C is above the limit of slots $slots',
+      one: '$temp °C is above the limit of slot $slots',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryWantsTemp(String spool, int temp) {
+    return '$spool wants $temp °C and will only partly dry';
+  }
+
+  @override
+  String ctrlDryWantsTempSlots(String slots, int temp) {
+    return 'Slots $slots want $temp °C and will only partly dry';
+  }
+
+  @override
+  String ctrlDryTimeBy(int count, int hours, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$hours h set by slots $slots',
+      one: '$hours h set by slot $slots',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryPullOut(int temp, String spools, int safeTemp) {
+    return '$temp °C needs the filament end of $spools pulled out of the AMS inlet; while it stays loaded the dryer is held to $safeTemp °C.';
+  }
+
+  @override
+  String ctrlDryPullOutFirst(int temp) {
+    return 'Use $temp °C, I\'ll pull it out';
+  }
+
+  @override
+  String ctrlDryKeepLoaded(int temp) {
+    return 'Use $temp °C, keep it loaded';
+  }
+
+  @override
+  String ctrlDryNotFullyDryable(String spool) {
+    return 'This AMS can\'t dry $spool completely.';
+  }
+
+  @override
+  String ctrlDryNoSettingsFor(String spool) {
+    return 'No drying settings for $spool, it does not count toward the temperature.';
+  }
+
+  @override
+  String ctrlDrySpoolSlot(String spool, int slot) {
+    return '$spool (slot $slot)';
+  }
+
+  @override
+  String ctrlDrySlotN(int slot) {
+    return 'Slot $slot';
+  }
+
+  @override
+  String get ctrlDryStatNow => 'Now';
+
+  @override
+  String ctrlDryLeft(String time) {
+    return '$time left';
+  }
+
+  @override
+  String ctrlDryOfTotal(String time) {
+    return 'of $time';
+  }
+
+  @override
+  String get ctrlDryRestart => 'Restart';
+
+  @override
+  String get ctrlDryRestartNotIdle =>
+      'The AMS has not finished stopping the last cycle, so the new one was not started. Try again in a moment.';
+
+  @override
+  String ctrlDrySpools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count spools',
+      one: '$count spool',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ctrlDryStopTitle => 'Stop drying?';
+
+  @override
+  String ctrlDryStopBody(String ams) {
+    return '$ams stops heating now and the cycle ends.';
+  }
+
+  @override
+  String get ctrlDrySlotAssign => 'Opens the slot to assign a spool';
+
+  @override
+  String get ctrlDryDryerSlotsUnknown =>
+      'The AMS has not reported which slots its dryer heats yet';
+
+  @override
+  String get ctrlDryRotate => 'Rotate spool during drying';
+
+  @override
+  String get ctrlDryRotateUnavailable =>
+      'A slot in this AMS is loaded to the toolhead, so its spools can\'t turn. Retract the filament first.';
+
+  @override
+  String get externalSlotsTitle => 'External slots';
+
+  @override
+  String get externalSlotsEdit => 'Name and link external slots';
+
+  @override
+  String get externalSlotsIntro =>
+      'Give each external input a name and, optionally, a link to the page of the device that feeds it (a feeder, a dryer). The link opens from the slot’s sheet.';
+
+  @override
+  String get externalSlotNameLink => 'Name and link';
+
+  @override
+  String get externalSlotName => 'Name';
+
+  @override
+  String get externalSlotLink => 'Link (optional)';
+
+  @override
+  String get externalSlotLinkInvalid =>
+      'Use an address starting with http:// or https://.';
+
+  @override
+  String get externalSlotSave => 'Save';
+
+  @override
+  String get externalSlotSaveFailed =>
+      'Could not save. Check the links and try again.';
+
+  @override
+  String get externalSlotSaveError => 'Could not save. Try again.';
+
+  @override
+  String get externalSlotLoadFailed => 'Could not load the names. Try again.';
+
+  @override
+  String externalSlotOpen(String name) {
+    return 'Open $name';
+  }
+
+  @override
+  String get externalSlotHasLink => 'Has a link';
+
+  @override
+  String sliceMixedHeading(int count) {
+    return 'Mixed filament · $count';
+  }
+
+  @override
+  String get sliceMixedHint =>
+      'Printed by alternating thin layers of the filaments above. Not loaded in a slot.';
+
+  @override
+  String sliceMixedSlot(String n) {
+    return 'Slot $n';
+  }
+
+  @override
+  String get sliceMixedTuned => 'Tuned';
+
+  @override
+  String get sliceMixedUnused => 'Not on this plate';
+
+  @override
+  String sliceMixedTuneTitle(String n) {
+    return 'Tune slot $n';
+  }
+
+  @override
+  String sliceMixedShareOf(String name) {
+    return 'Share of $name';
+  }
+
+  @override
+  String sliceMixedRemainder(String name, int percent) {
+    return '$name: $percent% (the rest)';
+  }
+
+  @override
+  String sliceMixedGradientStart(String name) {
+    return 'Start · $name';
+  }
+
+  @override
+  String sliceMixedGradientEnd(String name) {
+    return 'End · $name';
+  }
+
+  @override
+  String get sliceMixedMinShare => 'Each filament keeps at least 1%.';
+
+  @override
+  String get sliceMixedBefore => 'Before';
+
+  @override
+  String get sliceMixedAfter => 'New';
+
+  @override
+  String get sliceMixedReset => 'Reset';
+
+  @override
+  String get sliceMixedSave => 'Save';
+
+  @override
+  String get sliceMixedTune => 'Tune';
+
+  @override
+  String get sliceMixedSublayerOff =>
+      'Gradient mixes print as alternating 50/50 layers with mixed-color sublayers off.';
+
+  @override
+  String get sliceMixedTurnOn => 'Turn it on';
+
+  @override
+  String get sliceMixedVariableLayer =>
+      'Mixed-color sublayer is enabled. Using it with variable layer height may affect print quality.';
+
+  @override
+  String get sliceMixedOrca =>
+      'OrcaSlicer can’t slice mixed-color filaments. Switch the slicer to Bambu Studio in Settings to slice this project.';
+
+  @override
+  String sliceMixedShare(String name, int percent) {
+    return '$name $percent%';
+  }
+
+  @override
+  String sliceMixedGradientRecipe(String from, String to, int start, int end) {
+    return '$from → $to, $start% → $end%';
+  }
+
+  @override
+  String sliceFilamentSettingsOpen(String slot) {
+    return 'Filament settings: $slot';
+  }
+
+  @override
+  String sliceFilamentSettingsTitle(String slot) {
+    return '$slot settings';
+  }
+
+  @override
+  String get sliceFilamentSettingsHint =>
+      'For this slice only. Empty fields keep the preset’s value.';
+
+  @override
+  String sliceFilamentSettingsUseFile(int count) {
+    return 'Use the file’s filament settings ($count)';
+  }
+
+  @override
+  String get sliceFilamentSettingsUseFileHint =>
+      'What the file’s designer changed for this filament, tuned for the printer it was made for. A value you type wins.';
+
+  @override
+  String sliceFilamentSettingsFileValue(String value) {
+    return 'File $value';
+  }
+
+  @override
+  String sliceFilamentSettingsUseFileValue(
+    String setting,
+    String value,
+    String slot,
+  ) {
+    return 'Use the file’s $setting ($value) for $slot';
+  }
+
+  @override
+  String get sliceFilamentSettingsFromPreset => 'From preset';
+
+  @override
+  String get sliceFilamentSettingsNotNumber => 'Enter a number';
+
+  @override
+  String get sliceFilamentSettingsNotWhole => 'Enter a whole number';
+
+  @override
+  String sliceFilamentSettingsRange(String min, String max) {
+    return 'From $min to $max';
+  }
+
+  @override
+  String sliceFilamentSettingsRangeAbove(String min, String max) {
+    return 'More than $min, up to $max';
+  }
+
+  @override
+  String get sliceFilamentSettingsReset => 'Reset';
+
+  @override
+  String sliceFilamentSettingsResetField(String setting) {
+    return 'Reset $setting';
+  }
+
+  @override
+  String get sliceFilamentSettingsSave => 'Save';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperature => 'Nozzle temperature';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperatureFirstLayer =>
+      'Nozzle temperature, first layer';
+
+  @override
+  String get sliceFilamentSettingFlowRatio => 'Flow ratio';
+
+  @override
+  String get sliceFilamentSettingRetractionLength => 'Retraction length';
+
+  @override
+  String get sliceFilamentSettingMaxVolumetricSpeed => 'Max volumetric speed';
+
+  @override
+  String get certProblemTitle => 'Certificate problem';
+
+  @override
+  String get certCauseWrongAddress => 'The certificate is for another address';
+
+  @override
+  String get certCauseExpired => 'The certificate has expired';
+
+  @override
+  String get certCauseNotYetValid => 'The certificate is not valid yet';
+
+  @override
+  String get certCauseIncompleteChain =>
+      'The server does not send its full certificate chain';
+
+  @override
+  String get certCauseUnknownIssuer => 'This phone does not trust the issuer';
+
+  @override
+  String certHintWrongAddress(String name, String host) {
+    return 'The server sent a certificate issued to $name. You connected to $host. Use that name instead.';
+  }
+
+  @override
+  String get certHintWrongAddressNoName =>
+      'The certificate was issued to a different name than the one you connected to. Use the name it was issued to.';
+
+  @override
+  String get certHintIncompleteChain =>
+      'The server sends only its own certificate. It should send the full chain as well: use fullchain.pem instead of cert.pem.';
+
+  @override
+  String get certHintUnknownIssuer =>
+      'If this is your own certificate authority, import its certificate. A public authority can fail the same way when the server leaves out its intermediate certificate.';
+
+  @override
+  String certHintExpired(String date) {
+    return 'It expired on $date. Check the server, and this phone\'s clock.';
+  }
+
+  @override
+  String certHintNotYetValid(String date) {
+    return 'It becomes valid on $date. Check this phone\'s clock.';
+  }
+
+  @override
+  String get certHintOther =>
+      'This phone could not verify the certificate. Compare it with the one you expect.';
+
+  @override
+  String get certSheetSent => 'What the server sent';
+
+  @override
+  String get certIssuedTo => 'Issued to';
+
+  @override
+  String get certIssuedBy => 'Issued by';
+
+  @override
+  String get certValid => 'Valid';
+
+  @override
+  String get certFingerprint => 'Fingerprint (SHA-256)';
+
+  @override
+  String get certCopyFingerprint => 'Copy fingerprint';
+
+  @override
+  String get certFingerprintCopied => 'Fingerprint copied';
+
+  @override
+  String get certViewNote => 'Looking at a certificate does not trust it.';
+
+  @override
+  String get certUnavailable =>
+      'The certificate could not be read from the server.';
+
+  @override
+  String get certHintClock => 'Check the server, and this phone\'s clock.';
+
+  @override
+  String get queueSettingsWakeTitle =>
+      'Switch on a printer waiting for its plate';
+
+  @override
+  String get queueSettingsWakeDesc =>
+      'For a job queued on one printer. Off: a switched-off printer stays off until its plate is confirmed. On: it is switched on anyway, for example to check the plate on its camera.';
+
+  @override
+  String get archiveSettingsTitle => 'Archive';
+
+  @override
+  String get serverSettingsArchiveSubtitle => 'Timelapses kept on the printer';
+
+  @override
+  String get archiveDeleteTimelapseTitle =>
+      'Delete timelapses from the printer';
+
+  @override
+  String get archiveDeleteTimelapseDesc =>
+      'A timelapse is removed from the printer\'s storage once it is in the archive and its size is checked. Off keeps the videos on the printer.';
+
+  @override
+  String get sliceOnePerPlate => 'One file per plate';
+
+  @override
+  String get sliceOnePerPlateHint =>
+      'Each plate saved as its own file, numbered.';
+
+  @override
+  String get sliceAllPlatesSeparateHint =>
+      'The filaments cover every slot of the project.';
+
+  @override
+  String sliceAllPlatesSeparate(int count) {
+    return 'Slice $count plates as separate files';
+  }
+
+  @override
+  String sliceDoneFiles(int count) {
+    return 'Saved as $count files';
+  }
+
+  @override
+  String get queueEditAlsoPrintOn => 'Also print on';
+
+  @override
+  String sliceObjectCount(int count) {
+    return 'Edits: $count';
+  }
+
+  @override
+  String get sliceObjectNoSource =>
+      'No un-sliced source is stored for this archive. Geometry controls are unavailable.';
+
+  @override
+  String sliceObjectFallback(int index) {
+    return 'Object $index';
+  }
+
+  @override
+  String get sliceObjectsEmpty => 'No rotatable objects found in this file.';
+
+  @override
+  String sliceObjectRotationAxis(String axis) {
+    return '$axis rotation in degrees';
+  }
+
+  @override
+  String sliceObjectRotateMinus(String axis, int degrees) {
+    return 'Rotate $axis by −$degrees degrees';
+  }
+
+  @override
+  String sliceObjectRotatePlus(String axis, int degrees) {
+    return 'Rotate $axis by +$degrees degrees';
+  }
+
+  @override
+  String sliceObjectPositionAxis(String axis) {
+    return 'Position $axis (mm)';
+  }
+
+  @override
+  String get sliceObjectReset => 'Reset object';
+
+  @override
+  String get sliceObjectResetAll => 'Reset all changes';
+
+  @override
+  String get sliceObjectRotate => 'Rotate';
+
+  @override
+  String get sliceObjectMove => 'Move';
+
+  @override
+  String get sliceObjectDegreesHint =>
+      'Rotations use printer coordinates in X, Y, then Z order. Position offsets are millimeters relative to the source.';
+
+  @override
+  String get sliceObjectOrientLocked =>
+      'Auto-orient is controlling rotations during preview and slicing. Manual rotations are temporarily ignored.';
+
+  @override
+  String get sliceObjectArrangeLocked =>
+      'Auto-arrange is controlling placement during preview and slicing. Manual movement is temporarily ignored.';
+
+  @override
+  String get sliceObjects => 'Rotate and move objects';
+
+  @override
+  String get sliceObjectsDone => 'Done';
+
+  @override
+  String get sliceModelError => 'Could not load the model';
+
+  @override
+  String sliceModelHttpError(int status) {
+    return 'The server would not hand over the model file ($status).';
+  }
+
+  @override
+  String get labelGroupPrinter => 'Label printer';
+
+  @override
+  String get labelGroupSheet => 'Sticker sheet, any printer';
+
+  @override
+  String get labelGroupAms => 'AMS holder';
+
+  @override
+  String get labelMoreOptions => 'More options';
+
+  @override
+  String get labelServerPrinterSetUp => 'Set up the server’s printer';
+
+  @override
+  String get inventoryLabelsDymo99012 => 'DYMO 99012 / 99013 (89 × 36 mm)';
+
+  @override
+  String get inventoryLabelsDymo11352 => 'DYMO 11352 (54 × 25 mm)';
+
+  @override
+  String get inventoryLabelsDymoHint =>
+      'One per page; print it with the DYMO driver.';
+
+  @override
+  String get labelSheetPage4x6 => '4 × 6 in';
+
+  @override
+  String stepLower(String step) {
+    return 'Lower by $step';
+  }
+
+  @override
+  String stepRaise(String step) {
+    return 'Raise by $step';
+  }
+
+  @override
+  String stepDecrease(String step) {
+    return 'Decrease by $step';
+  }
+
+  @override
+  String stepIncrease(String step) {
+    return 'Increase by $step';
+  }
+
+  @override
+  String get dryTempLess => 'Temperature: lower by 1°C';
+
+  @override
+  String get dryTempMore => 'Temperature: raise by 1°C';
+
+  @override
+  String get dryTimeLess => 'Time: shorten by one hour';
+
+  @override
+  String get dryTimeMore => 'Time: extend by one hour';
+
+  @override
+  String get colorNameTeal => 'Teal';
+
+  @override
+  String get colorWheelHint =>
+      'Colour wheel. You can also type the colour as a HEX code';
+
+  @override
+  String pickerIconName(String icon) {
+    String _temp0 = intl.Intl.selectLogic(icon, {
+      'droplet': 'Droplet',
+      'flame': 'Flame',
+      'ruler': 'Ruler',
+      'sparkles': 'Sparkles',
+      'square': 'Square',
+      'cable': 'Cable',
+      'wrench': 'Wrench',
+      'calendar': 'Calendar',
+      'timer': 'Timer',
+      'cog': 'Cog',
+      'fan': 'Fan',
+      'zap': 'Lightning',
+      'wind': 'Wind',
+      'thermometer': 'Thermometer',
+      'layers': 'Layers',
+      'box': 'Box',
+      'target': 'Target',
+      'refreshcw': 'Refresh',
+      'settings': 'Settings',
+      'filter': 'Filter',
+      'circledot': 'Circle with dot',
+      'globe': 'Globe',
+      'link': 'Link',
+      'externallink': 'External link',
+      'book': 'Book',
+      'filetext': 'Document',
+      'home': 'Home',
+      'star': 'Star',
+      'heart': 'Heart',
+      'bookmark': 'Bookmark',
+      'shoppingcart': 'Shopping cart',
+      'music': 'Music note',
+      'video': 'Video',
+      'image': 'Picture',
+      'camera': 'Camera',
+      'map': 'Map',
+      'compass': 'Compass',
+      'coffee': 'Coffee',
+      'gift': 'Gift',
+      'cloud': 'Cloud',
+      'database': 'Database',
+      'folder': 'Folder',
+      'mail': 'Envelope',
+      'phone': 'Phone',
+      'user': 'Person',
+      'users': 'People',
+      'server': 'Server',
+      'terminal': 'Terminal',
+      'code': 'Code',
+      'other': 'Icon',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get sliceCopies => 'Copies of the plate';
+
+  @override
+  String get sliceCopiesHint =>
+      'The slicer arranges them on one bed. It fails if they do not fit.';
+
+  @override
+  String get sliceObjectCopiesLocked =>
+      'The slicer places the copies, so manual moves are ignored.';
+
+  @override
+  String get airPurifier => 'Air purifier';
+
+  @override
+  String get airPurifierFan => 'Fan';
+
+  @override
+  String airPurifierFanRpm(String rpm) {
+    return '$rpm rpm';
+  }
+
+  @override
+  String get airPurifierFilterUsed => 'Filter used';
+
+  @override
+  String get airPurifierModeMax => 'Max';
+
+  @override
+  String get airPurifierModeStandard => 'Standard';
+
+  @override
+  String get airPurifierModeSilent => 'Silent';
+
+  @override
+  String get airPurifierModeOff => 'Off';
+
+  @override
+  String get spoolbuddyTitle => 'SpoolBuddy';
+
+  @override
+  String get serverSettingsSpoolbuddySubtitle =>
+      'The weight the scale scans from';
+
+  @override
+  String get scanStartWeight => 'Start scanning from';
+
+  @override
+  String get scanStartWeightDesc =>
+      'Anything lighter is ignored, e.g. a dust cover.';
+
+  @override
+  String get scanStartWeightFailed => 'Could not save the weight';
+
+  @override
+  String get scanStartWeightLess => 'Less weight';
+
+  @override
+  String get scanStartWeightMore => 'More weight';
+
+  @override
+  String get spoolbuddyNone => 'No SpoolBuddy with this setting';
+
+  @override
+  String get liveviewChamber => 'Chamber';
+
+  @override
+  String liveviewNow(String camera) {
+    return 'Live view: $camera';
+  }
+
+  @override
+  String liveviewSwitching(String camera) {
+    return 'Switching to $camera…';
+  }
+
+  @override
+  String liveviewSwitched(String camera) {
+    return 'Live view: $camera. Bambu Studio and Handy switched too.';
+  }
+
+  @override
+  String get liveviewNotConfirmed =>
+      'The printer did not confirm the switch. It may be busy.';
+
+  @override
+  String liveviewChangedElsewhere(String camera) {
+    return 'The live view was switched elsewhere: $camera';
+  }
+
+  @override
+  String get editPrinterDetectionCamera => 'Failure detection camera';
+
+  @override
+  String get editPrinterDetectionCameraHelp =>
+      'Detection works while this camera is on the live view.';
+
+  @override
+  String get editPrinterDetectionAtStart => 'Turn it on for prints';
+
+  @override
+  String get editPrinterDetectionAtStartHelp =>
+      'Bambu Studio and Handy switch too.';
+
+  @override
+  String get aiDetectionPaused => 'Detection paused';
+
+  @override
+  String aiDetectionPausedWhy(String wanted, String live) {
+    return 'Failure detection watches through the $wanted camera, but $live is live.';
+  }
+
+  @override
+  String aiDetectionSwitchBack(String camera) {
+    return 'Switch to: $camera';
+  }
+
+  @override
+  String aiDetectionReadLive(String camera) {
+    return 'Detect with: $camera';
+  }
+
+  @override
+  String get aiDetectionReadLiveHelp => 'The live view stays as it is.';
+
+  @override
+  String get plateCheckTitle => 'Plate check';
+
+  @override
+  String get plateCheckSwitch => 'Check before printing';
+
+  @override
+  String get plateCheckSwitchHint =>
+      'When something is on the plate, the server pauses the print.';
+
+  @override
+  String get plateCheckEmpty => 'The plate looks empty';
+
+  @override
+  String get plateCheckNotEmpty => 'Something is on the plate';
+
+  @override
+  String plateCheckDifference(String difference) {
+    return 'Difference: $difference';
+  }
+
+  @override
+  String plateCheckConfidence(String confidence) {
+    return 'Confidence: $confidence';
+  }
+
+  @override
+  String get plateCheckNow => 'Check now';
+
+  @override
+  String get plateCheckRunning => 'Checking the plate';
+
+  @override
+  String get plateCheckEditArea => 'Change area';
+
+  @override
+  String plateCheckPhotos(int count, int max) {
+    return 'Photos of the empty plate ($count of $max)';
+  }
+
+  @override
+  String get plateCheckUnnamed => 'No name';
+
+  @override
+  String get plateCheckAddPhoto => 'Add photo';
+
+  @override
+  String get plateCheckFirstTitle => 'Take a photo of the empty plate';
+
+  @override
+  String get plateCheckFirstBody =>
+      'Take everything off it. The server compares the plate with this photo before every print.';
+
+  @override
+  String plateCheckNoPhotoFrom(String camera) {
+    return 'There is no photo from this camera yet: $camera';
+  }
+
+  @override
+  String get plateCheckTakePhoto => 'Take photo';
+
+  @override
+  String get plateCheckPhotoSaved => 'Photo saved';
+
+  @override
+  String get plateCheckPhotoFailed => 'The photo could not be saved';
+
+  @override
+  String get plateCheckDeleteTitle => 'Delete this photo?';
+
+  @override
+  String get plateCheckDeleteBody =>
+      'The server will no longer compare the plate with it.';
+
+  @override
+  String get plateCheckArea => 'Plate area';
+
+  @override
+  String get plateCheckAreaHint =>
+      'Drag the frame or its corners so that it covers only the plate.';
+
+  @override
+  String plateCheckAreaLeft(int percent) {
+    return 'From the left: $percent%';
+  }
+
+  @override
+  String plateCheckAreaTop(int percent) {
+    return 'From the top: $percent%';
+  }
+
+  @override
+  String plateCheckAreaWidth(int percent) {
+    return 'Width: $percent%';
+  }
+
+  @override
+  String plateCheckAreaHeight(int percent) {
+    return 'Height: $percent%';
+  }
+
+  @override
+  String get plateCheckNotRun => 'The plate could not be checked';
+
+  @override
+  String plateCheckFailedBody(String printer, String reason) {
+    return '$printer keeps printing. Reason: $reason';
+  }
+
+  @override
+  String get plateCheckNoFrame => 'no picture from the camera';
+
+  @override
+  String get plateCheckBadFrame => 'the camera picture could not be read';
+
+  @override
+  String get plateCheckAnalysisFailed => 'the picture could not be processed';
+
+  @override
+  String get plateCheckNoAnalysis =>
+      'image analysis is not installed on the server';
+
+  @override
+  String get plateCheckNoPhoto => 'there is no photo of the empty plate';
+
+  @override
+  String get plateCheckNoCameraPhoto =>
+      'there is no photo from the live camera yet';
+
+  @override
+  String get plateCheckError => 'an unexpected error';
+
+  @override
+  String get plateCheckListChanged =>
+      'The photo list was just refreshed. Try again.';
+
+  @override
+  String widgetUntil(String time) {
+    return 'until $time';
+  }
+
+  @override
+  String widgetStale(String hours) {
+    return 'Data from $hours h ago';
+  }
+
+  @override
+  String widgetLastState(String state) {
+    return 'Last seen: $state. Tap to refresh.';
+  }
+
+  @override
+  String get widgetSettingsTitle => 'Widget';
+
+  @override
+  String get widgetSettingsAuto => 'The one printing';
+
+  @override
+  String get widgetSettingsPrinter => 'Printer';
+
+  @override
+  String get widgetSettingsSave => 'Save';
+
+  @override
+  String get gatewayTitle => 'Login gateway';
+
+  @override
+  String get gatewayBehindTitle => 'This server is behind a login gateway';
+
+  @override
+  String get gatewayRefusedTitle => 'The gateway refused the saved credentials';
+
+  @override
+  String get gatewaySignIn => 'Sign in';
+
+  @override
+  String get gatewaySignInAgain => 'Sign in again';
+
+  @override
+  String get gatewayUseFixed => 'Use fixed credentials';
+
+  @override
+  String get gatewayExpiryNote =>
+      'When the sign-in expires, alerts and widgets stop until you sign in again. Fixed credentials need no sign-in.';
+
+  @override
+  String get gatewayKeyTitle => 'Bambuddy also needs an API key';
+
+  @override
+  String gatewayKeyExplain(String explain) {
+    return 'Fixed credentials only open the gateway. $explain';
+  }
+
+  @override
+  String gatewayFixedFor(String host) {
+    return 'Fixed credentials for $host';
+  }
+
+  @override
+  String gatewaySignedInBy(String host) {
+    return 'Signed in through $host';
+  }
+
+  @override
+  String get gatewayRemove => 'Remove sign-in';
+
+  @override
+  String get gatewayRemoveTitle => 'Remove sign-in?';
+
+  @override
+  String get gatewayWindowFailedCertificate =>
+      'The page did not load. This window does not use your imported certificates; sign in another way.';
+
+  @override
+  String get gatewayWindowSecure => 'Secure connection';
+
+  @override
+  String get gatewayWindowNotSecure => 'Connection is not secure';
+
+  @override
+  String oidcSignIn(String provider) {
+    return 'Sign in with $provider';
+  }
+
+  @override
+  String get setupOr => 'or';
+
+  @override
+  String get oidcNoAccountTitle => 'You have no bambuddy account';
+
+  @override
+  String oidcNoAccountBody(String provider) {
+    return '$provider signed you in, but a bambuddy administrator has to add your account.';
+  }
+
+  @override
+  String get oidcFailed => 'The sign-in did not go through. Try again.';
+
+  @override
+  String get oidcNoExternalUrl =>
+      'bambuddy does not know its own address. An administrator has to set the external URL in its settings.';
+
+  @override
+  String get serverPageTitle => 'Server';
+
+  @override
+  String get addressOwnCertificate => 'Own certificate';
+
+  @override
+  String get addressNothingSet => 'None';
+
+  @override
+  String get serverKeptNote => 'Printers, prints and files stay on the server.';
+
+  @override
+  String get homeWifiFeatures =>
+      'print alerts, home-screen widgets and your watch';
+
+  @override
+  String get homeNetworkNotOnWifi => 'This phone is not on Wi-Fi.';
+
+  @override
+  String get homeNetworkUnreadable =>
+      'The Wi-Fi name could not be read. Type it instead.';
+
+  @override
+  String serverNowOn(String name) {
+    return 'Now on $name';
+  }
+
+  @override
+  String get serverAlreadyAdded => 'This server is already added';
+
+  @override
+  String get serverOpenSaved => 'Open';
+
+  @override
+  String get serverAlertsDesc => 'Alerts from this server';
+
+  @override
+  String get inventoryGroupSpools => 'Group identical spools';
+
+  @override
+  String get inventoryStockByColour => 'Stock by color';
 }

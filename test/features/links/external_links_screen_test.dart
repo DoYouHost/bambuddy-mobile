@@ -1,4 +1,5 @@
 import 'package:bambuddy_mobile/core/models/external_link.dart';
+import 'package:bambuddy_mobile/features/common/media_image.dart';
 import 'package:bambuddy_mobile/features/links/external_links_providers.dart';
 import 'package:bambuddy_mobile/features/links/external_links_screen.dart';
 import 'package:flutter/material.dart';
@@ -11,13 +12,13 @@ ExternalLink _link({
   String name = 'Orders',
   String url = 'http://orders.lan:8080/todo',
   int? badge,
-  bool icon = false,
+  String? icon,
 }) => ExternalLink(
   id: id,
   name: name,
   url: url,
   badgeCount: badge,
-  hasCustomIcon: icon,
+  customIcon: icon,
 );
 
 void main() {
@@ -74,10 +75,19 @@ void main() {
   testWidgets(
     'an uploaded icon that cannot be drawn falls back to the letter',
     (tester) async {
-      await pump(tester, [_link(name: 'orders', icon: true)]);
+      await pump(tester, [_link(name: 'orders', icon: 'abc.png')]);
       expect(find.text('O'), findsOneWidget);
     },
   );
+
+  testWidgets('a new icon has a new address', (tester) async {
+    await pump(tester, [_link(icon: 'old.png'), _link(icon: 'new.png')]);
+    final [old, now] = [
+      for (final icon in tester.widgetList<MediaImage>(find.byType(MediaImage)))
+        icon.path,
+    ];
+    expect(now, isNot(old));
+  });
 
   testWidgets('a link that is not a web address is refused, not launched', (
     tester,
@@ -88,7 +98,7 @@ void main() {
     expect(find.text(pl.linkOpenFailed), findsOneWidget);
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('fits at ${scale * 100}% text with a long name and a count', (
       tester,
     ) async {

@@ -20,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers.dart';
+import '../../helpers/scripted_camera.dart';
 
 /// What someone allowed to watch only their own prints meets (#3854): the card's
 /// camera, the full-screen view, the Move picture and the wall.
@@ -39,79 +40,6 @@ class _Server extends PrintersRepository {
   }
 }
 
-class _Statuses extends PrinterStatusesNotifier {
-  @override
-  Map<int, PrinterStatus> build() => const {};
-
-  void report(String state) => this.state = {
-    1: PrinterStatus(id: 1, connected: true, state: state, gcodeFile: 'a'),
-  };
-}
-
-/// Answers every camera request with [status] and never sends a frame.
-class _Camera extends HttpOverrides {
-  int status = 200;
-  final asked = <Uri>[];
-
-  @override
-  HttpClient createHttpClient(SecurityContext? context) => _Client(this);
-}
-
-class _Client implements HttpClient {
-  _Client(this._camera);
-
-  final _Camera _camera;
-
-  @override
-  set connectionTimeout(Duration? value) {}
-
-  @override
-  set autoUncompress(bool value) {}
-
-  @override
-  Future<HttpClientRequest> getUrl(Uri url) async {
-    _camera.asked.add(url);
-    return _Request(_camera.status);
-  }
-
-  @override
-  void close({bool force = false}) {}
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _Request implements HttpClientRequest {
-  _Request(this._status);
-
-  final int _status;
-
-  @override
-  Future<HttpClientResponse> close() async => _Response(_status);
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _Response extends Stream<List<int>> implements HttpClientResponse {
-  _Response(this.statusCode);
-
-  @override
-  final int statusCode;
-
-  /// Silent and open, as a live stream between frames.
-  @override
-  StreamSubscription<List<int>> listen(
-    void Function(List<int> event)? onData, {
-    Function? onError,
-    void Function()? onDone,
-    bool? cancelOnError,
-  }) => StreamController<List<int>>().stream.listen(onData);
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 CurrentUser _user(Set<String> permissions) => CurrentUser(
   id: 2,
   username: 'anna',
@@ -125,14 +53,14 @@ const _idle = PrinterStatus(id: 1, connected: true, state: 'IDLE');
 
 void main() {
   late _Server server;
-  late _Camera camera;
+  late ScriptedCamera camera;
   late ProviderContainer container;
   late int minted;
   HttpOverrides? previous;
 
   setUp(() {
     server = _Server();
-    camera = _Camera();
+    camera = ScriptedCamera();
     minted = 0;
     previous = HttpOverrides.current;
     HttpOverrides.global = camera;
@@ -160,7 +88,7 @@ void main() {
             printerCardLayoutOverride(layout),
             currentUserOverride(user ?? _ownOnly),
             printersRepositoryProvider.overrideWithValue(server),
-            printerStatusesProvider.overrideWith(_Statuses.new),
+            printerStatusesProvider.overrideWith(FixedStatuses.new),
             cameraTokenProvider.overrideWith((ref) async {
               minted++;
               return 'tok';
@@ -187,8 +115,8 @@ void main() {
   }
 
   Future<void> report(WidgetTester tester, String state) async {
-    (container.read(printerStatusesProvider.notifier) as _Statuses).report(
-      state,
+    (container.read(printerStatusesProvider.notifier) as FixedStatuses).put(
+      PrinterStatus(id: 1, connected: true, state: state, gcodeFile: 'a'),
     );
     // The status, the question it raises, the answer.
     for (var i = 0; i < 4; i++) {
@@ -237,7 +165,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(CameraView), findsOneWidget);
       expect(find.byType(CameraRefused), findsNothing);
-      expect(camera.asked, isNotEmpty);
+      expect(camera.urls, isNotEmpty);
 
       await report(tester, 'FINISH');
 
@@ -274,7 +202,7 @@ void main() {
   testWidgets('a refused stream asks again and says why, with no retry', (
     tester,
   ) async {
-    camera.status = 403;
+    camera.stream = 403;
     server.answers = [true, false];
     await pump(tester, view);
 
@@ -288,7 +216,7 @@ void main() {
   testWidgets('a refusal the server then takes back keeps the retry', (
     tester,
   ) async {
-    camera.status = 403;
+    camera.stream = 403;
     await pump(tester, view);
 
     await report(tester, 'RUNNING');
@@ -307,7 +235,7 @@ void main() {
   testWidgets('a retry tapped before the answer lands ends in the reason too', (
     tester,
   ) async {
-    camera.status = 403;
+    camera.stream = 403;
     final held = Completer<bool>();
     server.answers = [true, held];
     await pump(tester, view);
@@ -328,20 +256,20 @@ void main() {
   testWidgets('the picture comes back once the server says yes again', (
     tester,
   ) async {
-    camera.status = 403;
+    camera.stream = 403;
     server.answers = [true, false, true];
     await pump(tester, view);
     await report(tester, 'RUNNING');
     expect(find.byType(CameraRefused), findsOneWidget);
     camera
-      ..status = 200
-      ..asked.clear();
+      ..stream = 200
+      ..urls.clear();
 
     await tester.pump(cameraAccessRecheck);
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.byType(CameraRefused), findsNothing);
-    expect(camera.asked, isNotEmpty);
+    expect(camera.urls, isNotEmpty);
     await leave(tester);
   });
 
@@ -354,11 +282,11 @@ void main() {
 
     expect(find.text(pl.cameraOwnPrintOnly), findsOneWidget);
     expect(minted, 0);
-    expect(camera.asked, isEmpty);
+    expect(camera.urls, isEmpty);
     await leave(tester);
   });
 
-  for (final scale in [1.0, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the Move picture says why in its place, at $scale', (
       tester,
     ) async {

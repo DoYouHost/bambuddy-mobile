@@ -52,7 +52,7 @@ void main() {
     await pumpPushed(
       tester,
       Scaffold(appBar: photoViewerAppBar('Benchy')),
-      textScale: 2,
+      textScale: testTextScales.last,
     );
 
     expect(tester.getSize(find.byType(BackButtonIcon)).width, 2 * DashIcon.md);

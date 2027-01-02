@@ -3,13 +3,15 @@ import 'package:app_util/app_util.dart';
 
 import 'package:clock/clock.dart';
 
-import '../../core/models/value_equality.dart';
+import '../camera/plate_check_text.dart';
 import 'low_stock.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../core/ams/slot_addressing.dart';
 import '../../core/diagnostics/notif_probe.dart';
 import '../../core/format/datetime_format.dart';
 import '../../core/models/next_pause.dart';
+import '../../core/models/plate_check.dart';
+import '../../core/models/printer_provider.dart';
 import '../../core/models/printer_status.dart';
 import '../../core/models/queue_settings.dart';
 import '../../core/notifications/background_api.dart';
@@ -17,6 +19,7 @@ import '../../core/notifications/hms_actions.dart';
 import '../../core/notifications/hms_catalog.dart';
 import '../../core/notifications/alarm_ringer.dart';
 import '../../core/notifications/notification_prefs.dart';
+import '../../core/notifications/ongoing_prints.dart';
 import '../../core/notifications/ongoing_text.dart';
 import '../../core/printers/offline_debounce.dart';
 import '../../core/app_context.dart';
@@ -72,15 +75,15 @@ const List<int> _milestones = [25, 50, 75];
 const int _maxAlertActions = 3;
 
 /// How long an HMS code is remembered after it last appeared: a flicker shorter
-/// than this is the same fault. Parity with bambuddy (docs/notification-rules.md, "HMS faults").
+/// than this is the same fault. Parity with bambuddy (docs/20-notification-rules.md, "HMS faults").
 const Duration _hmsClearGrace = Duration(seconds: 30);
 
 /// How long an HMS fault has to stand before it alerts. Our own rule, not
-/// bambuddy's (docs/notification-rules.md, "HMS faults").
+/// bambuddy's (docs/20-notification-rules.md, "HMS faults").
 const Duration _hmsHold = Duration(seconds: 15);
 
 /// User-cancel echoes, not faults; dropped as bambuddy does, kept here as a safety
-/// net for older servers (docs/notification-rules.md, "HMS faults").
+/// net for older servers (docs/20-notification-rules.md, "HMS faults").
 const Set<String> _hmsUserActionCodes = {
   '0300_400C', // "The task was canceled."
   '0500_400E', // "Printing was cancelled."
@@ -92,15 +95,15 @@ const Set<String> _hmsUserActionCodes = {
 const Set<int> _requestedPauseStages = {5, 16, 30};
 
 /// How far AMS humidity has to fall back below the threshold before its alert
-/// re-arms (docs/notification-rules.md, "AMS humidity").
+/// re-arms (docs/20-notification-rules.md, "AMS humidity").
 const int _humidityRearmMargin = 3;
 
 /// bambuddy's `AMS_ALARM_COOLDOWN_MINUTES = 60`, but rationing fresh stays rather
-/// than reminding (docs/notification-rules.md, "AMS humidity").
+/// than reminding (docs/20-notification-rules.md, "AMS humidity").
 const Duration _humidityAlertCooldown = Duration(hours: 1);
 
 /// Something that may happen at most once per print: a latch, plus one record for
-/// the ones that explain a silence (docs/notification-rules.md, "Once per print").
+/// the ones that explain a silence (docs/20-notification-rules.md, "Once per print").
 class OncePerPrint {
   bool _fired = false;
 
@@ -163,9 +166,21 @@ class _PrinterMemo {
 
   final Set<int> milestonesSent = {};
 
+  /// The highest threshold reached and the frame that first did, for the second
+  /// sample.
+  ({int milestone, PrinterStatus frame})? pending;
+
+  /// How this printer was judged last, null before the first frame.
+  PrinterProvider? provider;
+
+  /// The frame last read, and whether this print was already running in the
+  /// first one — both for a provider that changes under the monitor.
+  PrinterStatus? last;
+  bool foundRunning = false;
+
   /// Layers of the pauses this print has already been warned about — warned or
   /// seen inside the lead time when the monitor started, which is not a warning
-  /// either (docs/notification-rules.md, "Pause coming up").
+  /// either (docs/20-notification-rules.md, "Pause coming up").
   final Set<int> pauseWarnedLayers = {};
 
   /// Whether this printer counts as offline, and the wait that keeps a flicker
@@ -216,6 +231,8 @@ class _PrinterMemo {
       once.reset();
     }
     milestonesSent.clear();
+    pending = null;
+    foundRunning = false;
     pauseWarnedLayers.clear();
     awaitingBedCool = false;
     previousJob = null;
@@ -265,21 +282,6 @@ class _Hold {
 /// that the printer has published something about the print that is running now.
 typedef _JobFrame = ({int? layer, int? progress, String? job});
 
-/// Throttling key for the ongoing notification: one field per thing the
-/// notification actually shows — which printer leads, its whole percent, its ETA
-/// minute and how many are running. Anything else would redraw it on a WS frame
-/// that changes nothing a reader can see.
-class _OngoingKey with ValueEquality {
-  const _OngoingKey(this.printerId, this.percent, this.etaMinutes, this.count);
-  final int printerId;
-  final int percent;
-  final int? etaMinutes;
-  final int count;
-
-  @override
-  List<Object?> get props => [printerId, percent, etaMinutes, count];
-}
-
 /// Notification brain: observes latest printer statuses and controls
 /// [NotificationService] — ongoing notification during printing and event alerts
 /// (start/finish/error/offline/plate/humidity/…). Which events fire is decided by
@@ -288,7 +290,7 @@ class _OngoingKey with ValueEquality {
 class PrintMonitor {
   PrintMonitor(
     this._notifications, {
-    required this._serverUrl,
+    required this._serverId,
     this._prefs = NotificationPrefs.defaults,
     AppLocalizations Function()? l10n,
     DateTimeFormats Function()? formats,
@@ -298,6 +300,8 @@ class PrintMonitor {
     int Function()? pauseLeadMinutes,
     this._alarm,
     this._alarmLocationOf,
+    this._providerOf,
+    this._sharedOngoing,
   }) : _pauseLeadMinutes =
            pauseLeadMinutes ??
            (() => QueueSetting.pauseWarningMinutes.serverDefault),
@@ -311,7 +315,7 @@ class PrintMonitor {
 
   /// The server these printers belong to, tagged into the HMS payload so a
   /// button tapped after a switch is not sent to another server's printer.
-  final String _serverUrl;
+  final String _serverId;
   final NotificationPrefs _prefs;
 
   /// Null rings nothing: the UI isolate and most tests have no alarm.
@@ -320,6 +324,25 @@ class PrintMonitor {
   /// A printer's location for the alarm's exclusions; null when unknown, which
   /// excludes nothing. Frames do not carry it, so the service looks it up.
   final String? Function(int printerId)? _alarmLocationOf;
+
+  /// Which firmware a printer runs; frames do not carry it either. Null, the
+  /// function or its answer, is a Bambu: every printer of a Bambuddy.
+  final PrinterProvider? Function(int printerId)? _providerOf;
+
+  /// The service's, where several monitors share its one notification.
+  final OngoingPrints? _sharedOngoing;
+  late final OngoingPrints _ongoing =
+      _sharedOngoing ??
+      OngoingPrints(_notifications, l10n: _l10n, formats: _formats);
+
+  PrinterProvider _provider(int id) =>
+      _providerOf?.call(id) ?? PrinterProvider.bambu;
+
+  /// [PrinterStatus.jobUnderway] for a Bambu. Only a Bambu has layers to wait
+  /// for (the server's `main.py`: `provider == "bambu" and
+  /// _in_print_preparation(state)`); an OctoPrint never reports one.
+  bool _jobUnderway(int id, PrinterStatus status) =>
+      _provider(id).isBambu ? status.jobUnderway : !status.inNamedStage;
 
   /// How many minutes before a pause to warn, read per frame: the setting is the
   /// server's, and the isolate refreshes it while this monitor lives.
@@ -351,7 +374,6 @@ class PrintMonitor {
   /// The frames the last [update] brought: a held fault is judged against the
   /// printer as it is when the hold runs out, not as it was when it started.
   Map<int, PrinterStatus> _latest = const {};
-  _OngoingKey? _lastOngoing;
 
   /// When the last frame arrived, so a gap in the feed itself can be told from
   /// time passing with the feed healthy. Only the second kind may age an HMS code
@@ -359,7 +381,7 @@ class PrintMonitor {
   DateTime? _lastFrameAt;
 
   /// Posts [alert], or records the one line that says why it was not posted
-  /// (docs/notification-rules.md, "Alert or record why not"). [fields] rides on the record only.
+  /// (docs/20-notification-rules.md, "Alert or record why not"). [fields] rides on the record only.
   void _alertOrRecordOff(
     int id,
     NotifEvent event,
@@ -472,11 +494,11 @@ class PrintMonitor {
       _memo.remove(id)?.dispose();
     }
 
-    _updateOngoing(statuses);
+    _ongoing.update(_serverId, statuses.values);
   }
 
   /// Holds every remembered HMS code over a break in the feed longer than the grace
-  /// (docs/notification-rules.md, "HMS faults").
+  /// (docs/20-notification-rules.md, "HMS faults").
   void _carryHmsMemoryOverFeedGap() {
     final now = clock.now();
     final last = _lastFrameAt;
@@ -537,7 +559,7 @@ class PrintMonitor {
       for (final e in _latest.entries)
         if (!printerIds.contains(e.key)) e.key: e.value,
     };
-    _updateOngoing(_latest);
+    _ongoing.update(_serverId, _latest.values);
   }
 
   /// Cancels every pending per-printer timer (offline grace, HMS holds), so none
@@ -560,18 +582,42 @@ class PrintMonitor {
     );
   }
 
+  /// The check at print start could not run (`plate_check_failed`): under the
+  /// same switch and id as "plate not empty", since one print start sends one of
+  /// the two.
+  void onPlateCheckFailed(
+    int printerId,
+    String? printerName,
+    PlateCheckFailure reason,
+  ) {
+    _alertOrRecordOff(printerId, NotifEvent.plateNotEmpty, () {
+      final l = _l10n();
+      _showPlateAlert(
+        printerId,
+        l.plateCheckNotRun,
+        l.plateCheckFailedBody(
+          printerNameOr(l, printerName, printerId),
+          plateCheckFailureText(l, reason),
+        ),
+      );
+    });
+  }
+
   /// Baseline from the first observed frame: records what is already there so later
-  /// frames detect only true edges, and fires nothing (docs/notification-rules.md, "Baseline").
+  /// frames detect only true edges, and fires nothing (docs/20-notification-rules.md, "Baseline").
   /// [id] is the map key, not `status.id`.
   void _prime(int id, _PrinterMemo memo, PrinterStatus status) {
+    memo.provider = _provider(id);
+    memo.last = status;
+    memo.foundRunning = status.isPrinting;
     memo.printing = status.isPrinting;
     memo.paused = status.isPaused;
     if (status.isPrinting && !status.isPaused) {
       memo.runningStage = status.stgCur;
     }
     // Nothing job-scoped is read off a frame that does not describe the job; it is
-    // recorded as the one to beat instead (docs/notification-rules.md, "Baseline").
-    if (!status.jobUnderway) {
+    // recorded as the one to beat instead (docs/20-notification-rules.md, "Baseline").
+    if (!_jobUnderway(id, status)) {
       memo.previousJob = _jobFrame(status);
     } else {
       // If we prime after the first layer, just record it — no alert. The
@@ -637,6 +683,23 @@ class PrintMonitor {
   }
 
   void _processPrinter(int id, PrinterStatus status, _PrinterMemo memo) {
+    // The roster arrived after the first frame, so this printer is judged
+    // differently from now on: what the frame before this one was already past
+    // is recorded, not announced. Not off a named stage, nor off a print that
+    // started under this monitor and has not shown a frame of its own yet.
+    final provider = _provider(id);
+    final seen = memo.last;
+    memo.last = status;
+    if (memo.provider != provider) {
+      memo.provider = provider;
+      if (seen != null &&
+          seen.isPrinting &&
+          !seen.inNamedStage &&
+          (memo.foundRunning || memo.previousJob == null)) {
+        final past = seen.progress?.round() ?? 0;
+        memo.milestonesSent.addAll(_milestones.where((m) => past >= m));
+      }
+    }
     final wasPrinting = memo.printing;
     final isPrinting = status.isPrinting;
 
@@ -693,7 +756,7 @@ class PrintMonitor {
           _onPrintEnded?.call(id);
         // Other/unknown final state → no false alert.
       }
-      // Every end is recorded, handled or not (docs/notification-rules.md, "Print end").
+      // Every end is recorded, handled or not (docs/20-notification-rules.md, "Print end").
       NotifProbe.printEnd(
         id,
         state: state,
@@ -710,7 +773,7 @@ class PrintMonitor {
 
     // 3) First layer DONE (once per print), on bambuddy's own terms — see
     // [_firstLayerDone]. The latch is set whatever the preference says
-    // (docs/notification-rules.md, "First layer").
+    // (docs/20-notification-rules.md, "First layer").
     if (isPrinting &&
         !memo.once(PrintOnce.firstLayer).fired &&
         describesThisPrint &&
@@ -726,11 +789,22 @@ class PrintMonitor {
     // 4) Progress milestones (once per print). Same latch-on-the-edge shape as
     // the first layer above, plus the prep-phase gate — see [PrinterStatus.jobUnderway].
     if (isPrinting && status.progress != null && describesThisPrint) {
-      if (!status.jobUnderway) {
+      if (!_jobUnderway(id, status)) {
         _recordPrepProgress(id, status, memo);
       } else {
         final pct = status.progress!.round();
-        for (final m in _milestones) {
+        // A PrusaLink threshold waits for a second frame, as on the server
+        // (`_should_send_progress_milestone`: a Core One sent a false 75 %).
+        final reached = _milestones.lastWhere((m) => pct >= m, orElse: () => 0);
+        // Every printer's last frame is read again whenever another one's
+        // arrives, so the second sample has to be a frame of its own.
+        final first = memo.pending?.milestone == reached ? memo.pending : null;
+        final unconfirmed =
+            provider == PrinterProvider.prusalink &&
+            !memo.milestonesSent.contains(reached) &&
+            (first == null || identical(first.frame, status));
+        memo.pending = first ?? (milestone: reached, frame: status);
+        for (final m in unconfirmed ? const <int>[] : _milestones) {
           // `add` is false when the threshold was already crossed — the same guard
           // as the old `!contains(m)`, with the latch now on the edge.
           if (pct >= m && memo.milestonesSent.add(m)) {
@@ -747,7 +821,7 @@ class PrintMonitor {
 
     // 4b) A slicer pause coming up (server #2984): once per pause layer, when it
     // is as close as the server's lead time says — the server's own rule, kept
-    // so the two alerts agree (docs/notification-rules.md, "Pause coming up").
+    // so the two alerts agree (docs/20-notification-rules.md, "Pause coming up").
     if (isPrinting && describesThisPrint) {
       if (_pauseDue(status) case final pause?
           when memo.pauseWarnedLayers.add(pause.layer)) {
@@ -861,7 +935,7 @@ class PrintMonitor {
   /// Whether this frame says the first layer is behind us, on the terms of bambuddy's
   /// `on_layer_change` (server #1837): layer 2, a window that stops at 10, and not
   /// while the printer is in a stage of its own. Records the one frame it turns down
-  /// per print (docs/notification-rules.md, "First layer").
+  /// per print (docs/20-notification-rules.md, "First layer").
   bool _firstLayerDone(int id, PrinterStatus status) {
     if (!status.firstLayerInWindow) return false;
     if (!status.inNamedStage) return true;
@@ -876,7 +950,7 @@ class PrintMonitor {
 
   /// Whether this frame's job numbers belong to the print running now, not to the
   /// previous one that bambuddy's rolling merge still carries
-  /// (docs/notification-rules.md, "Which frame describes this print").
+  /// (docs/20-notification-rules.md, "Which frame describes this print").
   bool _describesThisPrint(int id, PrinterStatus status, _PrinterMemo memo) {
     final previous = memo.previousJob;
     if (previous == null) return true;
@@ -904,7 +978,7 @@ class PrintMonitor {
   }
 
   /// The job half of a frame. The name is compared, never recorded — a print's
-  /// file name is user data and stays out of the log (`docs/diagnostics-log.md`).
+  /// file name is user data and stays out of the log (`docs/10-diagnostics-log.md`).
   static _JobFrame _jobFrame(PrinterStatus status) => (
     layer: status.layerNum,
     progress: status.progress?.round(),
@@ -958,7 +1032,7 @@ class PrintMonitor {
     final now = clock.now();
     // An offline printer cannot be faulting: its `hms_errors` are carried-forward
     // values. Never alert while disconnected, but still refresh last-seen below
-    // (docs/notification-rules.md, "HMS faults").
+    // (docs/20-notification-rules.md, "HMS faults").
     final online = status.connected != false;
     // Forget codes absent past the grace, only while connected: a frame from a
     // disconnected printer carries no evidence that anything cleared.
@@ -978,7 +1052,7 @@ class PrintMonitor {
       final isNew = !memo.hmsLastSeen.containsKey(key);
       if (isNew && !online) {
         // Never announced: latching it would silence it for good if the printer returns
-        // with the fault standing. Defer instead (docs/notification-rules.md, "HMS faults").
+        // with the fault standing. Defer instead (docs/20-notification-rules.md, "HMS faults").
         if (memo.hmsDeferredOffline.add(key)) {
           NotifProbe.suppressed(
             NotifSkip.offline,
@@ -997,7 +1071,7 @@ class PrintMonitor {
       }
       // Only a code's first sighting gets this far: one record per code per grace
       // window, and none for the known case, where the standing code is the dedup
-      // (docs/notification-rules.md, "HMS faults").
+      // (docs/20-notification-rules.md, "HMS faults").
       if (!isNew) continue;
       final skip = _hmsSkipReason(e);
       if (skip != null) {
@@ -1067,7 +1141,7 @@ class PrintMonitor {
   }
 
   /// Why this HMS code produces no alert, or null when it produces one: off, a
-  /// user-action code, or undocumented (docs/notification-rules.md, "HMS faults").
+  /// user-action code, or undocumented (docs/20-notification-rules.md, "HMS faults").
   NotifSkip? _hmsSkipReason(HmsError e) {
     if (!_on(NotifEvent.printerError) && !_faultMayRing(e)) {
       return _offReason;
@@ -1279,58 +1353,8 @@ class PrintMonitor {
     }
   }
 
-  /// Ongoing notification for currently printing (one, for earliest ETA).
-  void _updateOngoing(Map<int, PrinterStatus> statuses) {
-    final printing = runningByEta(statuses.values);
-
-    if (printing.isEmpty) {
-      if (_lastOngoing != null) {
-        _lastOngoing = null;
-        NotifProbe.ongoingReset();
-        _notifications.clearOngoing();
-      }
-      return;
-    }
-
-    final lead = printing.first; // Finishes earliest
-    final percent = lead.progressPercent;
-    // The mean over every printing machine, for the log only
-    // (docs/notification-rules.md, "The ongoing notification").
-    final reported = [for (final s in printing) ?s.progress?.clamp(0, 100)];
-    final overall = reported.isEmpty
-        ? percent
-        : (reported.reduce((a, b) => a + b) / reported.length).round().clamp(
-            0,
-            100,
-          );
-    // Everything the notification shows, and nothing else. The mean used to be
-    // here because the body printed it; now that it does not, keeping it would
-    // re-post a notification whose every visible field is unchanged.
-    final key = _OngoingKey(
-      lead.id,
-      percent,
-      lead.remainingTime,
-      printing.length,
-    );
-    if (key == _lastOngoing) return;
-    _lastOngoing = key;
-    // Recorded here, not in the notification decorator, whose title and body carry the
-    // job name that never enters a log.
-    NotifProbe.ongoing(
-      printerId: lead.id,
-      percent: percent,
-      etaMin: lead.remainingTime,
-      active: printing.length,
-      overall: overall,
-    );
-
-    final text = ongoingText(printing, _l10n(), _formats(), clock.now())!;
-    _notifications.showOngoing(
-      title: text.title,
-      body: text.body,
-      progress: text.progress,
-    );
-  }
+  String _payload(int id) =>
+      taggedPayload('printer', [id], serverId: _serverId);
 
   void _alertStarted(int id, PrinterStatus status) {
     final l = _l10n();
@@ -1340,7 +1364,7 @@ class PrintMonitor {
       id: _startedAlertBase + id,
       title: l.notifStartedTitle,
       body: l.notifStartedBody(jobLabel(status, l)),
-      payload: 'printer:$id',
+      payload: _payload(id),
     );
   }
 
@@ -1353,7 +1377,7 @@ class PrintMonitor {
       id: _finishedAlertBase + id,
       title: l.printFinishedTitle,
       body: l.printFinishedBody(jobLabel(status, l)),
-      payload: 'printer:$id',
+      payload: _payload(id),
     );
   }
 
@@ -1366,7 +1390,7 @@ class PrintMonitor {
       id: _failedAlertBase + id,
       title: l.printFailedTitle,
       body: l.printFailedBody(jobLabel(status, l)),
-      payload: 'printer:$id',
+      payload: _payload(id),
     );
   }
 
@@ -1378,7 +1402,7 @@ class PrintMonitor {
       id: _firstLayerAlertBase + id,
       title: l.notifFirstLayerTitle,
       body: l.notifFirstLayerBody(jobLabel(status, l)),
-      payload: 'printer:$id',
+      payload: _payload(id),
     );
   }
 
@@ -1394,7 +1418,7 @@ class PrintMonitor {
         pause.minutes ?? 0,
         pause.layer,
       ),
-      payload: 'printer:$id',
+      payload: _payload(id),
     );
   }
 
@@ -1406,24 +1430,28 @@ class PrintMonitor {
       id: _milestoneAlertBase + id,
       title: l.notifMilestoneTitle(percent),
       body: l.notifMilestoneBody(jobLabel(status, l), percent),
-      payload: 'printer:$id',
+      payload: _payload(id),
     );
   }
 
   void _alertPlate(int id, String? printerName) {
     final l = _l10n();
-    final name = (printerName?.trim().isNotEmpty ?? false)
-        ? printerName!.trim()
-        : null;
-    _notifications.showAlert(
-      event: NotifEvent.plateNotEmpty,
-      printerId: id,
-      id: _plateAlertBase + id,
-      title: l.notifPlateTitle,
-      body: l.notifPlateBody(name ?? l.printersTitle),
-      payload: 'printer:$id',
+    _showPlateAlert(
+      id,
+      l.notifPlateTitle,
+      l.notifPlateBody(printerNameOr(l, printerName, id)),
     );
   }
+
+  void _showPlateAlert(int id, String title, String body) =>
+      _notifications.showAlert(
+        event: NotifEvent.plateNotEmpty,
+        printerId: id,
+        id: _plateAlertBase + id,
+        title: title,
+        body: body,
+        payload: _payload(id),
+      );
 
   void _alertOffline(int id, PrinterStatus status) {
     final l = _l10n();
@@ -1433,7 +1461,7 @@ class PrintMonitor {
       id: _offlineAlertBase + id,
       title: l.notifOfflineTitle,
       body: l.notifOfflineBody(printerLabel(status, l)),
-      payload: 'printer:$id',
+      payload: _payload(id),
     );
   }
 
@@ -1454,12 +1482,12 @@ class PrintMonitor {
       title: l.notifErrorTitle,
       body: l.notifErrorBody(printerLabel(status, l), detail),
       payload: fullCode == null
-          ? 'printer:$id'
+          ? _payload(id)
           : hmsPayload(
               printerId: id,
               fullCode: fullCode,
               jobId: err.jobId,
-              serverUrl: _serverUrl,
+              serverId: _serverId,
             ),
       actions: fullCode == null ? null : _errorActions(err, l),
     );
@@ -1500,7 +1528,7 @@ class PrintMonitor {
       id: _lowFilamentAlertBase + id,
       title: l.notifLowFilamentTitle,
       body: l.notifLowFilamentBody(printerLabel(status, l), remain),
-      payload: 'printer:$id',
+      payload: _payload(id),
     );
   }
 
@@ -1512,7 +1540,7 @@ class PrintMonitor {
       id: _humidityAlertBase + id,
       title: isHt ? l.notifHumidityHtTitle : l.notifHumidityTitle,
       body: l.notifHumidityBody(printerLabel(status, l), humidity),
-      payload: 'printer:$id',
+      payload: _payload(id),
     );
   }
 
@@ -1524,7 +1552,7 @@ class PrintMonitor {
       id: _bedCooledAlertBase + id,
       title: l.notifBedCooledTitle,
       body: l.notifBedCooledBody(printerLabel(status, l), temp),
-      payload: 'printer:$id',
+      payload: _payload(id),
     );
   }
 

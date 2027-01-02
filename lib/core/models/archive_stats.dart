@@ -113,7 +113,7 @@ class ArchiveStats {
 /// user" picker.
 ///
 /// Parses both listings the picker can be answered by: `GET /users/slim`,
-/// whose whole shape this is (`UserSlim`, 1.2.6+), and the full `GET /users/`
+/// whose whole shape this is (`UserSlim`, 1.2.5.3+), and the full `GET /users/`
 /// (`UserResponse`), which carries the same two fields among many others. That
 /// is what lets [StatsRepository.fetchUsers] fall back between them without
 /// the picker knowing which one answered.

@@ -11,6 +11,7 @@ import '../../core/api/api_exceptions.dart';
 import '../../core/models/embedded_settings.dart';
 import '../../core/models/filament_requirement.dart';
 import '../../core/models/loaded_spools.dart';
+import '../../core/models/mixed_filament.dart';
 import '../../core/models/plate_list.dart';
 import '../../core/models/slice_job.dart';
 import '../../core/models/slicer_preset.dart';
@@ -18,11 +19,16 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/error_messages.dart';
 import '../../providers.dart';
 import '../../core/models/process_option.dart';
+import '../../core/slicer/filament_settings.dart';
 import '../../core/slicer/filament_slot_options.dart';
 import '../../core/slicer/loaded_spool_match.dart';
+import '../../core/slicer/mix_color.dart';
+import '../../core/slicer/mixed_filaments.dart';
 import '../../core/slicer/preset_compatibility.dart';
 import '../../core/slicer/process_settings_codec.dart';
 import '../../core/theme/dash_theme.dart';
+import '../../core/ams/color_names.dart';
+import '../common/color_catalog.dart';
 import '../common/dash_async.dart';
 import '../dashboard/ams_slot_config_providers.dart'
     show printerModelRegistryProvider;
@@ -31,7 +37,14 @@ import '../../core/slicer/slice_nozzles.dart';
 import '../pipelines/pipeline_presets.dart';
 import '../pipelines/pipeline_slice_bar.dart';
 import 'process_settings_screen.dart';
+import '../../core/api/endpoints.dart';
+import '../../core/slicer/object_transform.dart';
+import 'object_editor_screen.dart';
+import 'slice_chip.dart';
 import 'slice_filament_colours.dart';
+import 'slice_filament_settings_sheet.dart';
+import 'slice_mix_sheet.dart';
+import 'slice_mixed_section.dart';
 import 'slice_nozzle_card.dart';
 import 'slice_preset_sheet.dart';
 import '../queue/queue_plate_sheet.dart' show plateLabel, showQueuePlateSheet;
@@ -56,8 +69,9 @@ class SliceTarget {
   final int? printerId;
 }
 
-/// Opens the slice form for [target]. Returns true if a slice completed
-/// successfully (so callers can refresh their lists). Caller is responsible for
+/// Opens the slice form for [target]. Returns true if a slice job was started,
+/// so callers refresh their lists: a job that failed on a later plate still
+/// saved the earlier ones. Caller is responsible for
 /// gating on [slicerEnabledProvider] / capabilities before showing.
 ///
 /// A pushed route rather than a bottom sheet. The form is nine rows before a
@@ -91,6 +105,9 @@ const _bedTypes = <String>[
   'Supertack Plate',
 ];
 
+/// `copies` on `SliceRequest` is capped at this.
+const _maxCopies = 100;
+
 class _SliceScreenState extends ConsumerState<_SliceScreen> {
   SlicerPreset? _printer;
   SlicerPreset? _process;
@@ -109,6 +126,21 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
   /// default for the same reason — it discards a deliberate layout.
   bool _autoArrange = false;
 
+  /// Copies of the plate on one bed (#3865). Read through [_copiesActive].
+  int _copies = 1;
+
+  /// The web's rule, by the name the form shows: the server repeats objects
+  /// only in a 3MF.
+  bool get _canCopy => widget.target.name.toLowerCase().endsWith('.3mf');
+
+  /// Whether copies go out. The server refuses them with every plate, and
+  /// arranges them itself, so arrange counts as on while this holds.
+  bool get _copiesActive =>
+      _copies > 1 &&
+      !_allPlates &&
+      _canCopy &&
+      ref.read(sliceCopiesProvider).orFalse;
+
   /// What the user asked for; whether it applies needs the gate too, so read it
   /// through [_asDesigned].
   bool _useEmbedded = false;
@@ -124,6 +156,13 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
   /// sentinel). The rows then cover every project slot, all of them in use.
   bool _allPlates = false;
 
+  /// With [_allPlates]: each plate as its own file (#2818).
+  bool _onePerPlate = false;
+
+  /// Objects turned or moved, by their place in the file (#3971). Kept across
+  /// plate changes, as the web does.
+  Map<int, ObjectTransform> _objectEdits = const {};
+
   /// Nozzle picks (#3136, #3814): the flow per extruder, null while the form
   /// follows the printer, and the side per filament row, absent for Auto.
   List<String>? _pickedFlows;
@@ -131,6 +170,14 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
 
   /// The nozzle choice as the last build saw it; null where there is none.
   SliceNozzles? _nozzles;
+
+  /// Mixed filaments tuned for this slice (#3919), by mix slot. Dialog state
+  /// only: never stored, and dropped with the plate it was made for.
+  final Map<int, MixEdit> _mixEdits = {};
+
+  /// What was set per filament row (#3878), by row. Dialog state only: never
+  /// stored, and dropped with the plate whose rows it named.
+  final Map<int, SlotFilamentSettings> _filamentSettings = {};
 
   /// The two filters (#3172), remembered on this device.
   late bool _onlyOnline = ref
@@ -185,6 +232,10 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     final processSettings = ref.watch(processSettingsAvailableProvider).orFalse;
     final layoutOptions = ref.watch(sliceLayoutOptionsProvider).orFalse;
     final nozzleChoice = ref.watch(sliceNozzlesProvider).orFalse;
+    final filamentSettings = ref.watch(sliceFilamentSettingsProvider).orFalse;
+    final onePerPlateChoice = ref.watch(sliceOnePerPlateProvider).orFalse;
+    final copiesChoice = ref.watch(sliceCopiesProvider).orFalse;
+    final objectEditing = ref.watch(sliceObjectRotationsProvider).orFalse;
     final loadedAsync = ref.watch(loadedSpoolsProvider);
     final loadedPrinters = loadedAsync.value;
     final facets =
@@ -304,6 +355,33 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
             final canUseEmbedded = embedded.matchesPrinter(_printer?.name);
             final asDesigned = _useEmbedded && canUseEmbedded;
 
+            // Watched rather than read so the count settles once the sidecar
+            // answers; the same family key the settings screen uses, so opening
+            // it costs no second request.
+            final processRef = _processRef;
+            final schema = ref.watch(processSchemaProvider).value?.schema;
+            final presetValues = processRef == null
+                ? null
+                : ref.watch(presetValuesProvider(processRef)).value;
+            final overrides = _overridesFrom(schema, presetValues);
+
+            // The slots the process settings print with, which the plate's own
+            // G-code does not say (a support or region filament): used all the same,
+            // as the web has it. The file's own settings carry their own.
+            final namedSlots = asDesigned
+                ? const <int>{}
+                : processFilamentSlots({
+                    ...?presetValues?.values,
+                    ...overrides,
+                  });
+            // Whether the form has nothing to ask of project slot [i]: only when the
+            // server really told used from unused, and no process setting names it.
+            bool plateSkips(int i) =>
+                discriminated &&
+                i < reqs.length &&
+                !reqs[i].usedInPlate &&
+                !namedSlots.contains(reqs[i].slotId);
+
             // The file's own settings keep its own flow and sides. Not before the
             // printers and the plate's filaments are known: the sheet is built
             // from this build's reading of them.
@@ -325,25 +403,41 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                           ],
                     usedSlots: [
                       for (var i = 0; i < slotCount; i++)
-                        if (!(discriminated &&
-                            i < reqs.length &&
-                            !reqs[i].usedInPlate))
-                          i,
+                        if (!plateSkips(i)) i,
                     ],
                     sides: _sides,
                     pickedFlows: _pickedFlows,
                   );
             _nozzles = nozzlesNow();
 
-            // Watched rather than read so the count settles once the sidecar
-            // answers; the same family key the settings screen uses, so opening
-            // it costs no second request.
-            final processRef = _processRef;
-            final schema = ref.watch(processSchemaProvider).value?.schema;
-            final presetValues = processRef == null
-                ? null
-                : ref.watch(presetValuesProvider(processRef)).value;
-            final overrides = _overridesFrom(schema, presetValues);
+            // The project's mixed filaments (#3919): the plate's own, or every
+            // plate's when all are sliced.
+            final mixPlan =
+                ref.watch(mixedPlanProvider(_filamentKey)).value ??
+                MixedPlan.none;
+            final mixes = _mixesOf(mixPlan, plates);
+            final colorizer = ref.watch(mixColorizerProvider).value;
+            final mixStates = _mixStates(
+              mixes,
+              reqs,
+              colorizer,
+              asDesigned: asDesigned,
+            );
+            // OrcaSlicer cannot slice a mix, and the server refuses the whole
+            // project, so Slice waits for the slicer to be changed.
+            final orcaRefuses =
+                ref.watch(preferredSlicerProvider).value == 'orcaslicer' &&
+                (mixes.isNotEmpty || plates.hasMixedFilaments);
+            // What is sent is what counts: with no schema or no preset values
+            // (a process preset just picked, still loading) no override goes
+            // out, so an earlier "Turn it on" says nothing about this slice.
+            final sublayerOn = sublayerIsOn(
+              set: schema != null && presetValues != null
+                  ? _processValues[sublayerKey]
+                  : null,
+              preset: presetValues?.values[sublayerKey],
+            );
+            final colorNames = ref.watchColorNames();
 
             return Column(
               children: [
@@ -374,7 +468,11 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                       // Shown only once the server said what is loaded: on
                       // an older one, or without printers:read, it has nothing
                       // to narrow by.
-                      if (plates.isMultiPlate) _platesCard(plates),
+                      if (plates.isMultiPlate)
+                        _platesCard(
+                          plates,
+                          onePerPlateChoice: onePerPlateChoice,
+                        ),
                       if (loadedPrinters != null)
                         _filtersCard(
                           noneOnline:
@@ -414,18 +512,12 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                           margin: const EdgeInsets.symmetric(
                             vertical: DashSpace.xs,
                           ),
-                          child: SwitchListTile(
+                          child: _optionSwitch(
+                            icon: Icons.auto_awesome_outlined,
+                            title: l10n.sliceAsDesigned,
+                            hint: l10n.sliceAsDesignedHint,
                             value: _useEmbedded,
                             onChanged: (v) => setState(() => _useEmbedded = v),
-                            secondary: const Icon(Icons.auto_awesome_outlined),
-                            title: Text(
-                              l10n.sliceAsDesigned,
-                              style: theme.textTheme.labelMedium,
-                            ),
-                            subtitle: Text(
-                              l10n.sliceAsDesignedHint,
-                              style: theme.textTheme.bodySmall,
-                            ),
                           ).tagged('slice.as_designed'),
                         ),
                       if (_nozzles case final nozzles?)
@@ -535,7 +627,8 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                             ).tagged('slice.process_settings'),
                           ),
                         ),
-                      // Hidden entirely before server 1.2.6: the fields are dropped
+                      if (objectEditing) _objectsCard(plates),
+                      // Hidden entirely before server 1.2.5.3: the fields are dropped
                       // without a word there, and a switch that does nothing is worse
                       // than no switch. See [sliceLayoutOptionsProvider].
                       if (layoutOptions)
@@ -545,36 +638,24 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                           ),
                           child: Column(
                             children: [
-                              SwitchListTile(
+                              _optionSwitch(
+                                icon: Icons.screen_rotation_alt_outlined,
+                                title: l10n.sliceAutoOrient,
+                                hint: l10n.sliceAutoOrientHint,
                                 value: _autoOrient,
                                 onChanged: (v) =>
                                     setState(() => _autoOrient = v),
-                                secondary: const Icon(
-                                  Icons.screen_rotation_alt_outlined,
-                                ),
-                                title: Text(
-                                  l10n.sliceAutoOrient,
-                                  style: theme.textTheme.labelMedium,
-                                ),
-                                subtitle: Text(
-                                  l10n.sliceAutoOrientHint,
-                                  style: theme.textTheme.bodySmall,
-                                ),
                               ).tagged('slice.auto_orient'),
-                              SwitchListTile(
-                                value: _autoArrange,
-                                onChanged: (v) =>
-                                    setState(() => _autoArrange = v),
-                                secondary: const Icon(Icons.grid_view_outlined),
-                                title: Text(
-                                  l10n.sliceAutoArrange,
-                                  style: theme.textTheme.labelMedium,
-                                ),
-                                subtitle: Text(
-                                  l10n.sliceAutoArrangeHint,
-                                  style: theme.textTheme.bodySmall,
-                                ),
+                              _optionSwitch(
+                                icon: Icons.grid_view_outlined,
+                                title: l10n.sliceAutoArrange,
+                                hint: l10n.sliceAutoArrangeHint,
+                                value: _autoArrange || _copiesActive,
+                                onChanged: _copiesActive
+                                    ? null
+                                    : (v) => setState(() => _autoArrange = v),
                               ).tagged('slice.auto_arrange'),
+                              if (copiesChoice && _canCopy) _copiesRow(),
                             ],
                           ),
                         ),
@@ -601,10 +682,29 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                           // Only when the server actually told used from unused —
                           // its own fallback flags everything used, and marking every
                           // row then would claim knowledge nobody has.
-                          unused:
-                              discriminated &&
-                              i < reqs.length &&
-                              !reqs[i].usedInPlate,
+                          unused: plateSkips(i),
+                          // The file's own settings carry their own filament values
+                          // (the server loads no profile then), and a slot the plate
+                          // does not print takes none.
+                          settings:
+                              filamentSettings && !asDesigned && !plateSkips(i)
+                              ? (
+                                  changed: slotFilamentSettings(
+                                    plates.designSettingsOf(i),
+                                    _filamentSettings[i] ??
+                                        const SlotFilamentSettings(),
+                                  ).length,
+                                  onTap: () => _editFilamentSettings(
+                                    i,
+                                    slotLabel: slotCount == 1
+                                        ? l10n.sliceFilament
+                                        : l10n.sliceFilamentNumbered(
+                                            '${i + 1}',
+                                          ),
+                                    fileValues: plates.designSettingsOf(i),
+                                  ),
+                                )
+                              : null,
                           selected: _filaments[i],
                           // An empty slot stays pickable: the validator wants a ref per
                           // slot on this path too, so locking it dead-ends the form.
@@ -658,15 +758,57 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                             }
                           },
                         ),
+                      SliceMixedSection(
+                        states: mixStates,
+                        colorOf: (id) =>
+                            _mixColour(reqs, id, asDesigned: asDesigned),
+                        catalog: colorNames,
+                        colorizer: colorizer,
+                        orcaRefuses: orcaRefuses,
+                        // With the file's own settings its own value counts,
+                        // which the form does not read: no claim either way.
+                        sublayerOff:
+                            !orcaRefuses &&
+                            !asDesigned &&
+                            !sublayerOn &&
+                            mixes.any(
+                              (m) => m.gradient != null && m.usedInPlate,
+                            ),
+                        // Only where the form can send the option: without the
+                        // schema or the preset's values no override goes out, and
+                        // the button would clear the note over a slice that still
+                        // prints 50/50.
+                        onTurnOnSublayer:
+                            schema?[sublayerKey] != null && presetValues != null
+                            ? () => setState(
+                                () => _processValues = {
+                                  ..._processValues,
+                                  sublayerKey: true,
+                                },
+                              )
+                            : null,
+                        variableLayerHeight:
+                            !orcaRefuses &&
+                            !asDesigned &&
+                            sublayerOn &&
+                            mixPlan.variableLayerHeight,
+                        onTune: (state) => _tuneMix(
+                          state,
+                          (id) => _mixColour(reqs, id, asDesigned: asDesigned),
+                          colorNames,
+                          colorizer,
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 _submitBar(
                   l10n,
-                  ready,
+                  ready && !orcaRefuses,
                   allPlates: plates.isMultiPlate && _allPlates
                       ? plates.plates.length
                       : null,
+                  separateFiles: onePerPlateChoice && _onePerPlate,
                 ),
               ],
             );
@@ -678,7 +820,12 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
 
   /// The submit button, pinned outside the scroll area so it is never something
   /// the user has to scroll a nine-row form to find.
-  Widget _submitBar(AppLocalizations l10n, bool ready, {int? allPlates}) {
+  Widget _submitBar(
+    AppLocalizations l10n,
+    bool ready, {
+    int? allPlates,
+    bool separateFiles = false,
+  }) {
     return SafeArea(
       top: false,
       child: Padding(
@@ -692,6 +839,8 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
             label: Text(
               allPlates == null
                   ? l10n.sliceStart
+                  : separateFiles
+                  ? l10n.sliceAllPlatesSeparate(allPlates)
                   : l10n.sliceAllPlates(allPlates),
             ),
             onPressed: ready ? _submit : null,
@@ -916,9 +1065,144 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     return _pickDefaultFilament(filaments, owned, req);
   }
 
+  /// One on/off option of the form. The caller names it (`.tagged`).
+  Widget _optionSwitch({
+    required IconData icon,
+    required String title,
+    required String hint,
+    required bool value,
+    required ValueChanged<bool>? onChanged,
+  }) {
+    final text = Theme.of(context).textTheme;
+    return SwitchListTile(
+      value: value,
+      onChanged: onChanged,
+      secondary: Icon(icon),
+      title: Text(title, style: text.labelMedium),
+      subtitle: Text(hint, style: text.bodySmall),
+    );
+  }
+
+  /// How many of the plate to print on one bed. The stepper sits under the
+  /// text so large text keeps the full width.
+  Widget _copiesRow() {
+    final l10n = _l10n;
+    final text = Theme.of(context).textTheme;
+    return ListTile(
+      leading: const Icon(Icons.copy_all_outlined),
+      enabled: !_allPlates,
+      title: Text(l10n.sliceCopies, style: text.labelMedium),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.sliceCopiesHint, style: text.bodySmall),
+          DashStepper(
+            value: _copies,
+            min: 1,
+            max: _maxCopies,
+            onChanged: _allPlates || _submitting
+                ? null
+                : (v) => setState(() => _copies = v),
+            lessTooltip: l10n.copiesLess,
+            moreTooltip: l10n.copiesMore,
+            lessId: 'slice.copies_down',
+            moreId: 'slice.copies_up',
+          ),
+        ],
+      ),
+    ).tagged('slice.copies');
+  }
+
+  /// The model the object editor draws; null where there is none to turn: a
+  /// STEP, or an archive that kept no un-sliced project.
+  String? get _modelPath {
+    final target = widget.target;
+    if (target.isArchive) {
+      final capabilities = ref.watch(archiveCapabilitiesProvider(target.id));
+      return (capabilities.value?.hasSource ?? false)
+          ? Endpoints.archiveSourceFile(target.id)
+          : null;
+    }
+    final name = target.name.toLowerCase();
+    return name.endsWith('.stl') || name.endsWith('.3mf')
+        ? Endpoints.libraryFileDownload(target.id)
+        : null;
+  }
+
+  Widget _objectsCard(PlateList plates) {
+    final l10n = _l10n;
+    final theme = Theme.of(context);
+    final path = _modelPath;
+    final noSource =
+        widget.target.isArchive &&
+        ref
+                .watch(archiveCapabilitiesProvider(widget.target.id))
+                .value
+                ?.hasSource ==
+            false;
+    if (path == null && !noSource) return const SizedBox.shrink();
+    final subtitle = noSource
+        ? l10n.sliceObjectNoSource
+        : _objectEdits.isEmpty
+        ? null
+        : l10n.sliceObjectCount(_objectEdits.length);
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: DashSpace.xs),
+      child: ListTile(
+        leading: const Icon(Icons.threed_rotation),
+        enabled: path != null && !_submitting,
+        title: Text(l10n.sliceObjects, style: theme.textTheme.labelMedium),
+        subtitle: subtitle == null
+            ? null
+            : Text(subtitle, style: theme.textTheme.bodySmall),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: path == null
+            ? null
+            : () => openObjectEditor(
+                context,
+                source: (
+                  path: path,
+                  isStl:
+                      !widget.target.isArchive &&
+                      widget.target.name.toLowerCase().endsWith('.stl'),
+                  colours: [
+                    for (final r
+                        in ref
+                                .read(
+                                  filamentRequirementsProvider(_filamentKey),
+                                )
+                                .value ??
+                            const <FilamentRequirement>[])
+                      r.color ?? '#00ae42',
+                  ],
+                ),
+                plate: plates.isMultiPlate && !_allPlates ? _plate : null,
+                edits: _objectEdits,
+                onChanged: (edits) {
+                  if (mounted) setState(() => _objectEdits = edits);
+                },
+                lockRotate: _autoOrient,
+                lockMove: _autoArrange || _copiesActive,
+                copiesPlacement: _copiesActive && !_autoArrange,
+              ),
+      ).tagged('slice.objects'),
+    );
+  }
+
+  /// `object_rotations`, by place in the file. Auto-arrange and copies own the
+  /// places, so no move goes out with them, as the web sends it.
+  List<Map<String, Object>> _objectRotations() => [
+    for (final index in _objectEdits.keys.toList()..sort())
+      if ((_autoArrange || _copiesActive
+              ? _objectEdits[index]!.copyWith(moveX: 0, moveY: 0)
+              : _objectEdits[index]!)
+          case final edit when !edit.isIdentity)
+        edit.toJson(index),
+  ];
+
   /// Which plate to slice, and the switch that slices them all — shown only
   /// for a 3MF with more than one plate.
-  Widget _platesCard(PlateList plates) {
+  Widget _platesCard(PlateList plates, {required bool onePerPlateChoice}) {
     final l10n = _l10n;
     final theme = Theme.of(context);
     final current = plates.byIndex(_plate);
@@ -945,7 +1229,12 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
               onTap: () => _pickPlate(plates),
             ).tagged('slice.plate'),
           ),
-          SwitchListTile(
+          _optionSwitch(
+            icon: Icons.layers_clear_outlined,
+            title: l10n.sliceAllPlates(plates.plates.length),
+            hint: _allPlates && onePerPlateChoice && _onePerPlate
+                ? l10n.sliceAllPlatesSeparateHint
+                : l10n.sliceAllPlatesHint,
             value: _allPlates,
             onChanged: _submitting
                 ? null
@@ -954,16 +1243,17 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                     // The rows become another set of filaments.
                     _sides.clear();
                   }),
-            secondary: const Icon(Icons.layers_clear_outlined),
-            title: Text(
-              l10n.sliceAllPlates(plates.plates.length),
-              style: theme.textTheme.labelMedium,
-            ),
-            subtitle: Text(
-              l10n.sliceAllPlatesHint,
-              style: theme.textTheme.bodySmall,
-            ),
           ).tagged('slice.all_plates'),
+          if (_allPlates && onePerPlateChoice)
+            _optionSwitch(
+              icon: Icons.file_copy_outlined,
+              title: l10n.sliceOnePerPlate,
+              hint: l10n.sliceOnePerPlateHint,
+              value: _onePerPlate,
+              onChanged: _submitting
+                  ? null
+                  : (v) => setState(() => _onePerPlate = v),
+            ).tagged('slice.one_per_plate'),
         ],
       ),
     );
@@ -982,6 +1272,8 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     final schema = ref.read(processSchemaProvider).value?.schema;
     setState(() {
       _plate = picked;
+      _mixEdits.clear();
+      _filamentSettings.clear();
       _sides.clear();
       _filaments = List.filled(_filaments.length, null);
       _spoolOrigins = List.filled(_filaments.length, null);
@@ -1168,8 +1460,11 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     bool unused = false,
     bool enabled = true,
     Widget? footnote,
+    ({int changed, VoidCallback onTap})? settings,
   }) {
     final theme = Theme.of(context);
+    final t = DashTokens.of(context);
+    final changed = settings?.changed ?? 0;
     // An applied pipeline can name a preset this catalog does not list — the
     // ref still slices, so the row says so rather than reading as empty, which
     // would invite a re-pick of something that is already set.
@@ -1182,53 +1477,120 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
       _ when unresolved => _l10n.pipelinePresetGone,
       _ => selected.name,
     };
-    final card = Card(
-      margin: const EdgeInsets.symmetric(vertical: DashSpace.xs),
-      child: ListTile(
-        enabled: enabled,
-        leading: swatch != null
-            ? Container(
-                width: DashSize.d32,
-                height: DashSize.d32,
-                decoration: BoxDecoration(
-                  color: swatch,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: theme.dividerColor),
-                ),
-              )
-            : Icon(icon),
-        title: Text(label, style: theme.textTheme.labelMedium),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+    final tile = ListTile(
+      enabled: enabled,
+      leading: swatch != null
+          ? Container(
+              width: DashSize.d32,
+              height: DashSize.d32,
+              decoration: BoxDecoration(
+                color: swatch,
+                shape: BoxShape.circle,
+                border: Border.all(color: theme.dividerColor),
+              ),
+            )
+          : Icon(icon),
+      title: Text(label, style: theme.textTheme.labelMedium),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            subtitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: selected == null || unresolved
+                  ? theme.colorScheme.onSurfaceVariant
+                  : null,
+            ),
+          ),
+          // The slot still has to be picked — the slicer wants one preset per
+          // project slot — but saying which ones the plate ignores stops the
+          // user hunting for the right spool for a slot that prints nothing.
+          if (unused)
             Text(
-              subtitle,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: selected == null || unresolved
-                    ? theme.colorScheme.onSurfaceVariant
-                    : null,
+              _l10n.sliceFilamentUnused,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            // The slot still has to be picked — the slicer wants one preset per
-            // project slot — but saying which ones the plate ignores stops the
-            // user hunting for the right spool for a slot that prints nothing.
-            if (unused)
-              Text(
-                _l10n.sliceFilamentUnused,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+          ?footnote,
+          if (changed > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: DashSpace.xs),
+              child: SliceChip(
+                _l10n.sliceProcessSettingsChanged(changed),
+                t.accentGreenInk,
               ),
-            ?footnote,
-          ],
-        ),
-        trailing: enabled ? const Icon(Icons.chevron_right) : null,
-        onTap: onTap,
-      ).tagged('slice.slot'),
+            ),
+        ],
+      ),
+      trailing: enabled ? const Icon(Icons.chevron_right) : null,
+      onTap: onTap,
+    ).tagged('slice.slot');
+    final card = Card(
+      margin: const EdgeInsets.symmetric(vertical: DashSpace.xs),
+      // Set apart from a row nothing was set on, as a tuned mix is.
+      shape: changed > 0
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(DashRadius.md),
+              side: BorderSide(color: t.accentGreen, width: DashStroke.regular),
+            )
+          : null,
+      // Two targets, kept apart: the row picks the preset as it always did, and
+      // the button after the divider sets the slot's filament values.
+      child: settings == null
+          ? tile
+          : IntrinsicHeight(
+              child: Row(
+                children: [
+                  Expanded(child: tile),
+                  VerticalDivider(
+                    width: DashStroke.hairline,
+                    color: t.hairline,
+                  ),
+                  SizedBox.square(
+                    dimension: kMinInteractiveDimension,
+                    child: IconButton(
+                      tooltip: _l10n.sliceFilamentSettingsOpen(label),
+                      color: changed > 0 ? t.accentGreenInk : null,
+                      icon: Badge(
+                        isLabelVisible: changed > 0,
+                        smallSize: DashSpace.sm,
+                        child: const Icon(Icons.tune),
+                      ),
+                      onPressed: settings.onTap,
+                    ).tagged('slice.slot_settings'),
+                  ),
+                ],
+              ),
+            ),
     );
     return _dimWhenLocked(enabled, card);
+  }
+
+  /// Sets a row's filament values for this slice (#3878). An empty answer drops
+  /// the row's entry, so an untouched dialog sends what it always did.
+  Future<void> _editFilamentSettings(
+    int slot, {
+    required String slotLabel,
+    required Map<String, String>? fileValues,
+  }) async {
+    final result = await showFilamentSettingsSheet(
+      context,
+      slotLabel: slotLabel,
+      presetName: _filaments[slot]?.name,
+      initial: _filamentSettings[slot] ?? const SlotFilamentSettings(),
+      fileValues: fileValues,
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      if (result.isEmpty) {
+        _filamentSettings.remove(slot);
+      } else {
+        _filamentSettings[slot] = result;
+      }
+    });
   }
 
   Future<void> _pickBedType() async {
@@ -1258,6 +1620,90 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     );
     if (picked == null || !mounted) return; // dismissed
     setState(() => _bedType = picked.isEmpty ? null : picked);
+  }
+
+  /// The plate's mixes, or every plate's when all are sliced (the requirements
+  /// are the picked plate's only, so the plates list supplies the rest).
+  List<MixedFilament> _mixesOf(MixedPlan plan, PlateList plates) {
+    if (!_allPlates) return plan.mixes;
+    // Across every plate each mix prints somewhere, whatever the picked plate's
+    // own read says of it, as no project slot is marked unused then either.
+    final bySlot = {for (final m in plan.mixes) m.slotId: m.asUsed()};
+    for (final plate in plates.plates) {
+      for (final m in plate.mixedFilaments) {
+        bySlot.putIfAbsent(m.slotId, () => m.asUsed());
+      }
+    }
+    return [...bySlot.values]..sort((a, b) => a.slotId.compareTo(b.slotId));
+  }
+
+  /// The colour the form has for project slot [slotId]: what its row prints in
+  /// (the picked spool's), else the project's own. Empty when the plate lists no
+  /// such slot.
+  String _rowColour(List<FilamentRequirement> reqs, int slotId) {
+    final i = reqs.indexWhere((r) => r.slotId == slotId);
+    if (i < 0) return '';
+    final colours = sliceFilamentColours(
+      picked: _filaments,
+      overrides: [for (final o in _spoolOrigins) o?.colour],
+      owned: ref.read(ownedFilamentsProvider).value ?? const <OwnedFilament>[],
+      requirements: reqs,
+    );
+    final picked = i < colours.length ? colours[i] : '';
+    return picked.isNotEmpty ? picked : reqs[i].color ?? '';
+  }
+
+  String _projectColour(List<FilamentRequirement> reqs, int slotId) =>
+      reqs.where((r) => r.slotId == slotId).firstOrNull?.color ?? '';
+
+  /// What a mix is coloured from: the file's own filaments when the file's own
+  /// settings are sliced, the picked ones otherwise.
+  String? _mixColour(
+    List<FilamentRequirement> reqs,
+    int slotId, {
+    required bool asDesigned,
+  }) {
+    final c = asDesigned
+        ? _projectColour(reqs, slotId)
+        : _rowColour(reqs, slotId);
+    return c.isEmpty ? null : c;
+  }
+
+  List<MixState> _mixStates(
+    List<MixedFilament> mixes,
+    List<FilamentRequirement> reqs,
+    MixColorizer? colorizer, {
+    required bool asDesigned,
+  }) => mixStates(
+    mixes: mixes,
+    edits: _mixEdits,
+    rowColour: (id) => _rowColour(reqs, id),
+    projectColour: (id) => _projectColour(reqs, id),
+    useEmbedded: asDesigned,
+    colorizer: colorizer,
+  );
+
+  Future<void> _tuneMix(
+    MixState state,
+    String? Function(int slotId) colorOf,
+    ColorCatalog catalog,
+    MixColorizer? colorizer,
+  ) async {
+    final result = await showMixTuneSheet(
+      context,
+      state: state,
+      colorOf: colorOf,
+      catalog: catalog,
+      colorizer: colorizer,
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      if (result.edit case final edit?) {
+        _mixEdits[state.mix.slotId] = edit;
+      } else {
+        _mixEdits.remove(state.mix.slotId);
+      }
+    });
   }
 
   Future<SlicerPreset?> _openPicker({
@@ -1292,13 +1738,53 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                 ref.read(filamentRequirementsProvider(_filamentKey)).value ??
                 const <FilamentRequirement>[],
           );
+    final reqsNow =
+        ref.read(filamentRequirementsProvider(_filamentKey)).value ??
+        const <FilamentRequirement>[];
+    final mixedEdits = mixedEditsBody(
+      _mixStates(
+        _mixesOf(
+          ref.read(mixedPlanProvider(_filamentKey)).value ?? MixedPlan.none,
+          ref.read(plateListProvider(_sourceKey)).value ?? PlateList.none,
+        ),
+        reqsNow,
+        ref.read(mixColorizerProvider).value,
+        asDesigned: asDesigned,
+      ),
+    );
+    final presetValues = _processRef == null
+        ? null
+        : ref.read(presetValuesProvider(_processRef!)).value;
     final overrides = asDesigned
         ? const <String, Object>{}
         : _overridesFrom(
             ref.read(processSchemaProvider).value?.schema,
-            _processRef == null
-                ? null
-                : ref.read(presetValuesProvider(_processRef!)).value,
+            presetValues,
+          );
+    // What was set per slot (#3878). Not with the file's own settings, which load
+    // no filament profile to write into.
+    final plateList =
+        ref.read(plateListProvider(_sourceKey)).value ?? PlateList.none;
+    final namedSlots = processFilamentSlots({
+      ...?presetValues?.values,
+      ...overrides,
+    });
+    final settings =
+        asDesigned || !ref.read(sliceFilamentSettingsProvider).orFalse
+        ? null
+        : filamentSettingsBody(
+            slots: [for (var i = 0; i < refs.length; i++) _filamentSettings[i]],
+            fileValues: [
+              for (var i = 0; i < refs.length; i++)
+                plateList.designSettingsOf(i),
+            ],
+            used: (i) =>
+                !(!_allPlates &&
+                    anyUnused(reqsNow) &&
+                    i < reqsNow.length &&
+                    !reqsNow[i].usedInPlate &&
+                    // A slot the process settings print with is used all the same.
+                    !namedSlots.contains(reqsNow[i].slotId)),
           );
     final body = <String, dynamic>{
       'printer_preset': _printer!.toRef(),
@@ -1314,6 +1800,10 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
       // 0 for every plate, another plate by number; plate 1 is what the sidecar
       // slices with none named, so it is left out as on a single-plate file.
       if (_allPlates) 'plate': 0 else if (_plate != 1) 'plate': _plate,
+      if (_allPlates &&
+          _onePerPlate &&
+          ref.read(sliceOnePerPlateProvider).orFalse)
+        'one_file_per_plate': true,
       // Override the plate only when the user picked one; null inherits.
       if (_bedType != null && !asDesigned) 'bed_type': _bedType,
       // Only when on: both default to false server-side, and an older server
@@ -1321,6 +1811,10 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
       // that also hides which servers actually honoured it.
       if (_autoOrient) 'auto_orient': true,
       if (_autoArrange) 'auto_arrange': true,
+      if (_copiesActive) 'copies': _copies,
+      if (ref.read(sliceObjectRotationsProvider).orFalse)
+        if (_objectRotations() case final edits when edits.isNotEmpty)
+          'object_rotations': edits,
       if (_nozzles?.requestFlows case final flows? when !asDesigned)
         'nozzle_volume_type': flows,
       if (_nozzles?.requestMap(refs.length) case final map? when !asDesigned)
@@ -1335,6 +1829,14 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
       // Only genuine deviations, so an untouched screen leaves this slice
       // byte-identical to one from before the feature existed.
       if (overrides.isNotEmpty) 'process_overrides': overrides,
+      // Mixes the user tuned, or recoloured through the rows above (#3919). An
+      // older server ignores the key, and there is nothing to tune on one that
+      // does not list mixes.
+      if (mixedEdits.isNotEmpty) 'mixed_edits': mixedEdits,
+      // Only what was set: an untouched form sends nothing new. An older server
+      // drops both without a word, which is why the button is gated.
+      'design_filament_setting_keys': ?settings?.keys,
+      'filament_setting_overrides': ?settings?.overrides,
     };
     setState(() => _submitting = true);
     final int jobId;
@@ -1346,7 +1848,7 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     } on AppApiException catch (e) {
       if (mounted) setState(() => _submitting = false);
       showApiFailure(
-        mounted ? messenger : null,
+        messenger,
         e,
         l10n,
         action: 'slice.submit',
@@ -1358,15 +1860,13 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
       rethrow;
     }
     if (!mounted) return;
-    final ok =
-        await showDialog<bool>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => _SliceProgressDialog(jobId: jobId),
-        ) ??
-        false;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _SliceProgressDialog(jobId: jobId),
+    );
     if (!mounted) return;
-    Navigator.pop(context, ok); // close the sheet, report success upward
+    Navigator.pop(context, true);
   }
 
   // --- filtering / auto-pick ---
@@ -1549,21 +2049,26 @@ class _SliceProgressDialogState extends ConsumerState<_SliceProgressDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (r?.name != null)
-            Text(
-              r!.name!,
-              style: theme.textTheme.bodyMedium,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          if (r?.printTimeSeconds != null)
-            Text(
-              l10n.sliceResultTime(formatSeconds(l10n, r!.printTimeSeconds!)),
-            ),
-          if (r?.filamentUsedG != null)
-            Text(
-              l10n.sliceResultFilament(r!.filamentUsedG!.toStringAsFixed(1)),
-            ),
+          // Name, time and filament describe the first plate alone then.
+          if (r != null && r.fileCount > 1)
+            Text(l10n.sliceDoneFiles(r.fileCount))
+          else ...[
+            if (r?.name != null)
+              Text(
+                r!.name!,
+                style: theme.textTheme.bodyMedium,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            if (r?.printTimeSeconds != null)
+              Text(
+                l10n.sliceResultTime(formatSeconds(l10n, r!.printTimeSeconds!)),
+              ),
+            if (r?.filamentUsedG != null)
+              Text(
+                l10n.sliceResultFilament(r!.filamentUsedG!.toStringAsFixed(1)),
+              ),
+          ],
           if (r?.externalWriteFallback != null) ...[
             const SizedBox(height: DashSpace.sm),
             Text(
@@ -1610,7 +2115,7 @@ class _SliceProgressDialogState extends ConsumerState<_SliceProgressDialog> {
               logTag(
                 'slice_progress.close',
                 FilledButton(
-                  onPressed: () => Navigator.pop(context, success),
+                  onPressed: () => Navigator.pop(context),
                   child: Text(l10n.sliceClose),
                 ),
               ),

@@ -8,15 +8,15 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../core/api/endpoints.dart';
 import '../../core/api/loopback_proxy.dart';
-import '../../core/api/tls_overrides.dart';
 import '../../core/auth/auth_headers.dart';
-import '../../core/auth/credentials_store.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import '../../core/settings/server_profile.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/error_messages.dart';
 import '../../providers.dart';
 import 'gcode_viewer_page.dart';
+import 'web_page.dart';
 
 /// Full-screen 3D G-code preview, drawn by the app.
 ///
@@ -158,31 +158,25 @@ class _GcodeViewerScreenState extends ConsumerState<GcodeViewerScreen> {
     final shell = await rootBundle.loadString(gcodeViewerShellAsset);
     final bundle = await rootBundle.loadString(gcodeViewerBundleAsset);
     final fonts = await rootBundle.loadString(gcodeViewerFontsAsset);
+    if (!mounted || _replaced(attempt)) return;
+    final serverUrl = ref.read(serverUrlProvider) ?? profile.baseUrl;
 
     // ── the gate ──────────────────────────────────────────────────────────
     // The earlier checks only save work; this one is load-bearing. Nothing
     // below may run for a load the user has already walked away from.
     if (!mounted || _replaced(attempt)) return;
 
-    // The WebView's own network stack knows nothing of an imported CA or client
-    // certificate, so for such a server the page fetches from the app instead,
-    // which fetches through `dart:io` (`LoopbackProxy`). Past the gate: a lease
-    // is a side effect, and is given back for a load that was replaced.
-    LoopbackLease? lease;
-    if (needsLoopbackBridge(
-      Uri.parse(profile.baseUrl),
-      presentsTlsIdentity: presentsTlsIdentity(),
-    )) {
-      lease = await LoopbackProxy.lease();
-      if (!mounted || _replaced(attempt)) {
-        await lease.release();
-        return;
-      }
-      // Owned from here, so that a throw below still gives it back with the screen.
-      _lease = lease;
+    // Past the gate: a lease is a side effect, and is given back for a load
+    // that was replaced.
+    final lease = await leaseForPage(serverUrl);
+    if (!mounted || _replaced(attempt)) {
+      await lease?.release();
+      return;
     }
+    // Owned from here, so that a throw below still gives it back with the screen.
+    _lease = lease;
     final source = viewerSource(
-      profile: profile,
+      serverUrl: serverUrl,
       path: _gcodeUrl,
       headers: headers,
       lease: lease,
@@ -231,28 +225,26 @@ class _GcodeViewerScreenState extends ConsumerState<GcodeViewerScreen> {
       ),
     );
 
-    final controller = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      // Matches --bg in the page, so the WebView does not flash the wrong
-      // ground before the first frame.
-      ..setBackgroundColor(_pageBackground(context))
-      ..addJavaScriptChannel(_channel, onMessageReceived: _onReport)
-      ..setNavigationDelegate(
-        NavigationDelegate(
-          // Only a main-frame error is this page failing; the G-code request is
-          // the page's own, and it reports that one itself with the status.
-          onWebResourceError: (error) {
-            if (error.isForMainFrame == true && mounted) {
-              setState(
-                () => _failure = const GcodeViewerReport.failed(
-                  GcodeViewerError.script,
-                ),
-              );
-            }
-          },
-        ),
-      )
-      ..loadHtmlString(document, baseUrl: source.baseUrl);
+    final controller = composedPage(
+      document: document,
+      baseUrl: source.baseUrl,
+      background: webPageBackground(context),
+      channel: _channel,
+      onMessage: _onReport,
+      navigation: NavigationDelegate(
+        // Only a main-frame error is this page failing; the G-code request is
+        // the page's own, and it reports that one itself with the status.
+        onWebResourceError: (error) {
+          if (error.isForMainFrame == true && mounted) {
+            setState(
+              () => _failure = const GcodeViewerReport.failed(
+                GcodeViewerError.script,
+              ),
+            );
+          }
+        },
+      ),
+    );
 
     _armWatchdog(_bootTimeout);
 
@@ -307,14 +299,11 @@ class _GcodeViewerScreenState extends ConsumerState<GcodeViewerScreen> {
     });
   }
 
-  /// The page's `--bg`, so Flutter's ground and the WebView's agree.
-  static Color _pageBackground(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-      ? const Color(0xFF0B0F0C)
-      : const Color(0xFFF6F8F4);
-
   Future<Map<String, String>> _authHeaders(ServerProfile profile) =>
-      viewerRequestHeaders(profile, ref.read(credentialsStoreProvider));
+      authHeaders(
+        profile.authMode,
+        ref.read(credentialsStoreProvider).forServer(profile.id),
+      );
 
   void _onReport(JavaScriptMessage message) {
     final report = parseGcodeViewerReport(message.message);
@@ -345,17 +334,22 @@ class _GcodeViewerScreenState extends ConsumerState<GcodeViewerScreen> {
   }
 
   /// The message for a failure, and whether trying again could change it.
-  (String, bool) _failureText(AppLocalizations l10n, GcodeViewerReport f) =>
-      switch (f.error!) {
-        GcodeViewerError.empty => (l10n.gcodeViewerEmpty, false),
-        GcodeViewerError.http => (
-          l10n.gcodeViewerHttpError(f.status ?? 0),
-          // 401/403 outlive a retry; a 5xx or a proxy hiccup does not.
-          f.status == null || f.status! >= 500,
-        ),
-        GcodeViewerError.network ||
-        GcodeViewerError.script => (l10n.gcodeViewerError, true),
-      };
+  (String, bool) _failureText(AppLocalizations l10n, GcodeViewerReport f) {
+    // The page was only told that the bridge got nothing.
+    if (_lease?.refused case final refused?) {
+      return (refused.localized(l10n), true);
+    }
+    return switch (f.error!) {
+      GcodeViewerError.empty => (l10n.gcodeViewerEmpty, false),
+      GcodeViewerError.http => (
+        l10n.gcodeViewerHttpError(f.status ?? 0),
+        // 401/403 outlive a retry; a 5xx or a proxy hiccup does not.
+        f.status == null || f.status! >= 500,
+      ),
+      GcodeViewerError.network ||
+      GcodeViewerError.script => (l10n.gcodeViewerError, true),
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -367,7 +361,7 @@ class _GcodeViewerScreenState extends ConsumerState<GcodeViewerScreen> {
     final failure = _failure;
 
     return Scaffold(
-      backgroundColor: _pageBackground(context),
+      backgroundColor: webPageBackground(context),
       appBar: loggedAppBar(
         AppBar(
           elevation: 0,
@@ -456,44 +450,4 @@ String gcodeSourceUrl({
   // A plate below 1 is not a plate; `Metadata/plate_0.gcode` does not exist and
   // asking for it would 404 a preview that would otherwise have worked.
   return plate == null || plate < 1 ? path : '$path?plate=$plate';
-}
-
-/// The headers of the viewer's one request: the session's credential, and
-/// Cloudflare Access's (#72) when the server sits behind it. The WebView is not
-/// `dart:io`, so they are handed over here.
-///
-/// A `Cookie` is left out: `fetch` forbids it and drops it silently, and a
-/// browser session's cookie is the WebView's own to keep.
-@visibleForTesting
-Future<Map<String, String>> viewerRequestHeaders(
-  ServerProfile profile,
-  CredentialsStore credentials,
-) async => {
-  ...await authHeaders(profile.authMode, credentials),
-  for (final header in edgeHeadersFor(Uri.parse(profile.baseUrl)).entries)
-    if (header.key.toLowerCase() != 'cookie') header.key: header.value,
-};
-
-/// Where the page loads from and what it fetches the G-code from.
-///
-/// Normally the server itself: the page is its origin, the path is relative, and
-/// the credentials ride as headers of the page's `fetch`. With a [lease] on the
-/// loopback bridge the page is the bridge's origin and the path is the one the
-/// bridge serves the G-code under, with the headers kept in the bridge, which
-/// sends them through `dart:io`.
-@visibleForTesting
-({String gcodeUrl, Map<String, String> headers, String baseUrl}) viewerSource({
-  required ServerProfile profile,
-  required String path,
-  required Map<String, String> headers,
-  LoopbackLease? lease,
-}) {
-  if (lease == null) {
-    return (gcodeUrl: path, headers: headers, baseUrl: profile.baseUrl);
-  }
-  final bridged = lease.expose(
-    Uri.parse('${profile.baseUrl}$path'),
-    headers: headers,
-  );
-  return (gcodeUrl: bridged.path, headers: const {}, baseUrl: lease.origin);
 }

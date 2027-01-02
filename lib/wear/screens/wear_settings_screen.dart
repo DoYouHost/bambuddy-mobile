@@ -1,3 +1,4 @@
+import 'package:dash_kit/dash_kit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -101,7 +102,7 @@ class _WearSettingsScreenState extends ConsumerState<WearSettingsScreen>
   /// Adopt the server the phone offered, in place of the one running.
   Future<void> _switchTo(WatchConfig config) => run(
     () => ref.read(pendingWatchConfigProvider.notifier).adopt(config),
-    onDone: () => Navigator.of(context).pop(),
+    onDone: () => closeOwnRoute(context),
     // No onError: a refused write leaves the offer standing and brings the
     // button back, which is the whole message. Saying more would need copy
     // this screen does not have yet.
@@ -126,7 +127,7 @@ class _WearSettingsScreenState extends ConsumerState<WearSettingsScreen>
     if (!confirmed || !mounted) return;
     // Back to the printer screen we came from, which `WearApp` immediately
     // replaces with setup now that there is no profile.
-    await run(profiles.clear, onDone: () => Navigator.of(context).pop());
+    await run(profiles.clear, onDone: () => closeOwnRoute(context));
   }
 }
 

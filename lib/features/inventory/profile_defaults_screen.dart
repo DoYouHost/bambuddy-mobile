@@ -39,10 +39,11 @@ class _ProfileDefaultsScreenState extends ConsumerState<ProfileDefaultsScreen> {
     setState(() => _busy = true);
     try {
       final result = await runAction(write, logId: logId);
-      if (!mounted) return;
-      setState(() => _busy = false);
+      if (mounted) setState(() => _busy = false);
       final message = result.messageFor(l10n) ?? success(l10n);
-      if (message.isNotEmpty) messenger.snack(message);
+      if (message.isNotEmpty) {
+        messenger.snack(message);
+      }
     } catch (_) {
       if (mounted) setState(() => _busy = false);
       rethrow;

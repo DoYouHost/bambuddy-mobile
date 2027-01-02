@@ -9,6 +9,8 @@ import '../core/api/server_version.dart';
 import '../core/api/server_version_service.dart';
 import '../core/models/available_filament.dart';
 import '../core/models/inventory_filament.dart';
+import '../core/models/liveview_camera.dart';
+import '../core/models/plate_check.dart';
 import '../core/models/printer.dart';
 import '../core/models/printer_create.dart';
 import '../core/models/printer_diagnostic.dart';
@@ -20,6 +22,13 @@ import '../core/models/wled_config.dart';
 /// response body (`detail.code`), which the generic [mapDioException] discards.
 enum CreatePrinterFailure {
   connectionFailed,
+
+  /// An OctoPrint that answered but did not accept the key.
+  octoprintKeyRejected,
+
+  /// An OctoPrint that took the key, which lacks permissions
+  /// ([CreatePrinterException.missing]).
+  octoprintPermissions,
   duplicateSerial,
   forbidden,
   generic,
@@ -28,9 +37,12 @@ enum CreatePrinterFailure {
 /// Thrown by [PrintersRepository.createPrinter]. Auth (401) still bubbles as an
 /// [AuthException] so the app redirects to setup as usual.
 class CreatePrinterException implements Exception {
-  const CreatePrinterException(this.reason);
+  const CreatePrinterException(this.reason, {this.missing = const []});
 
   final CreatePrinterFailure reason;
+
+  /// The permissions an OctoPrint key lacks, as the server names them.
+  final List<String> missing;
 
   @override
   String toString() => 'CreatePrinterException($reason)';
@@ -69,6 +81,13 @@ class PrintersRepository {
     _serverVersion,
   );
 
+  /// Whether a printer can be something other than a Bambu (`provider`, Printbuddy).
+  /// Every row of a server that has it carries the key; a Bambuddy's rows never do.
+  late final printerProvidersCapability = ObservedCapability(
+    ServerFeature.printerProviders,
+    _serverVersion,
+  );
+
   /// Whether the server holds the jobs of a user without
   /// `queue:start_unreviewed` for review (#1620). Every daily of the cycle
   /// reports `1.2.6b1`, so no version can answer, and nothing on the queue
@@ -92,6 +111,13 @@ class PrintersRepository {
     });
     reviewGateCapability.observeKey(body.firstOrNull, 'wear_cost_per_hour');
     wledCapability.observeKey(body.firstOrNull, 'wled_config');
+    // Any row: a server that has providers sends the key on every one, and a
+    // list that mixes shapes (the demo's) must not be settled by its first.
+    if (body.isNotEmpty) {
+      printerProvidersCapability.observe(
+        present: body.any((r) => r is Map && r.containsKey('provider')),
+      );
+    }
     return parseJsonList(body, Printer.fromJson);
   }
 
@@ -229,6 +255,98 @@ class PrintersRepository {
     return Printer.fromJson(res.data!);
   });
 
+  /// Saves only the detection camera settings given (#3870), as the web does.
+  /// Offered where `Printer.servesDetectionCamera`: an older server takes the
+  /// keys and drops them.
+  Future<Printer> saveDetectionCamera(
+    int printerId, {
+    LiveviewCamera? camera,
+    bool? atPrintStart,
+  }) => guard(() async {
+    final res = await _dio.patch<Map<String, dynamic>>(
+      Endpoints.printer(printerId),
+      data: {
+        PrinterKey.detectionCamera: ?camera?.wire,
+        PrinterKey.detectionCameraAtPrintStart: ?atPrintStart,
+      },
+    );
+    return Printer.fromJson(res.data!);
+  });
+
+  /// Offered, like [savePlateArea], where `Printer.servesPlateCheck`.
+  Future<Printer> setPlateCheck(int printerId, {required bool enabled}) =>
+      _patchPlate(printerId, {PrinterKey.plateDetectionEnabled: enabled});
+
+  /// Saves the area for [camera], the one the check read
+  /// ([PlateCheck.camera]): the BirdsEye has its own.
+  Future<Printer> savePlateArea(
+    int printerId,
+    PlateArea area, {
+    LiveviewCamera? camera,
+  }) => _patchPlate(printerId, {
+    camera == LiveviewCamera.birdseye
+        ? PrinterKey.plateDetectionRoiBirdseye
+        : PrinterKey.plateDetectionRoi: area
+        .toJson(),
+  });
+
+  Future<Printer> _patchPlate(int printerId, Map<String, Object> body) =>
+      guard(() async {
+        final res = await _dio.patch<Map<String, dynamic>>(
+          Endpoints.printer(printerId),
+          data: body,
+        );
+        return Printer.fromJson(res.data!);
+      });
+
+  /// Longer than the app's own 15 s: the server waits up to 10 s for a frame and
+  /// then compares it with every saved picture.
+  static final _plateCapture = Options(
+    receiveTimeout: const Duration(seconds: 45),
+  );
+
+  /// Compares the plate as it is now with the saved pictures. A 503 is a server
+  /// without image analysis.
+  Future<PlateCheck> checkPlate(int printerId) => guard(() async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      Endpoints.plateCheck(printerId),
+      queryParameters: {'include_debug_image': true},
+      options: _plateCapture,
+    );
+    return PlateCheck.fromJson(res.data!);
+  });
+
+  /// Saves what the camera sees now as a picture of the empty plate. False when
+  /// none was saved, which the server answers with a 200 and, in English, why.
+  Future<bool> addPlateReference(int printerId) => guard(() async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      Endpoints.plateCalibrate(printerId),
+      options: _plateCapture,
+    );
+    return res.data?['success'] == true;
+  });
+
+  Future<PlateReferences> fetchPlateReferences(int printerId) =>
+      guard(() async {
+        final res = await _dio.get<Map<String, dynamic>>(
+          Endpoints.plateReferences(printerId),
+        );
+        return PlateReferences.fromJson(res.data!);
+      });
+
+  /// An empty [label] takes the name away.
+  Future<void> renamePlateReference(int printerId, int index, String label) =>
+      guard(
+        () => _dio.put<void>(
+          Endpoints.plateReference(printerId, index),
+          queryParameters: {'label': label},
+        ),
+      );
+
+  Future<void> deletePlateReference(int printerId, int index) => guard(
+    () => _dio.delete<void>(Endpoints.plateReference(printerId, index)),
+  );
+
   /// Replaces [printerId]'s WLED mapping, sending nothing else, as the web
   /// does. A 422 is a URL the server refuses (credentials, a scheme other than
   /// http(s), a cloud metadata address) or an enabled mapping without one.
@@ -318,6 +436,18 @@ class PrintersRepository {
   /// string, e.g. duplicate serial).
   CreatePrinterException _classify400(dynamic body) {
     final detail = body is Map ? body['detail'] : null;
+    if (detail is Map && detail['code'] == 'octoprint_api_key_invalid') {
+      return const CreatePrinterException(
+        CreatePrinterFailure.octoprintKeyRejected,
+      );
+    }
+    if (detail is Map && detail['code'] == 'octoprint_permissions_missing') {
+      final names = detail['missing_permissions'];
+      return CreatePrinterException(
+        CreatePrinterFailure.octoprintPermissions,
+        missing: [if (names is List) ...names.whereType<String>()],
+      );
+    }
     if (detail is Map && detail['code'] == 'printer_connection_failed') {
       return const CreatePrinterException(
         CreatePrinterFailure.connectionFailed,

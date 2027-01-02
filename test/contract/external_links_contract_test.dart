@@ -66,7 +66,7 @@ void main() {
       final link = await mine();
       expect(link.name, 'Contract orders');
       expect(link.url, url);
-      expect(link.hasCustomIcon, isFalse);
+      expect(link.customIcon, isNull);
       expect(link.address, url.replaceFirst('http://', ''));
       // Nothing has reported yet, which an older server also says by omission.
       expect(link.badgeCount, isNull);

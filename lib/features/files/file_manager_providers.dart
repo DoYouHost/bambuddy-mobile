@@ -324,6 +324,7 @@ class FileManagerNotifier extends AsyncNotifier<FileManagerState> {
   /// Clears selection, search and the tag filter — picking a folder is the
   /// opposite request to "show me this tag wherever it lives".
   Future<void> openFolder(int? folderId) async {
+    final ref = this.ref;
     final current = state.value;
     if (current == null) return;
     state = const AsyncLoading<FileManagerState>();
@@ -350,10 +351,12 @@ class FileManagerNotifier extends AsyncNotifier<FileManagerState> {
 
   /// Refreshes current folder and folder tree (after mutations).
   ///
-  /// The tag filter survives a refresh and its list is re-fetched: re-tagging is
+  /// The search and the type filter survive too, as the search box keeps its
+  /// text. The tag filter survives and its list is re-fetched: re-tagging is
   /// itself a mutation, and dropping the filter here would throw the user back
   /// to the folder they happened to be standing in the moment they saved.
   Future<void> refresh() async {
+    final ref = this.ref;
     final current = state.value;
     final folderId = current?.currentFolderId;
     final tagFilter = current?.tagFilter ?? const <int>{};
@@ -370,6 +373,12 @@ class FileManagerNotifier extends AsyncNotifier<FileManagerState> {
         currentFolderId: stillExists ? folderId : null,
         files: stillExists ? files : await repo.listFiles(folderId: null),
         sort: current?.sort ?? FileSort.dateDesc,
+        query: current?.query ?? '',
+        typeFilter: current?.typeFilter,
+        // A search looks through every folder, so its source is re-read too.
+        allFiles: (current?.query.trim().isEmpty ?? true)
+            ? null
+            : await repo.listAllFiles(),
         tagFilter: tagFilter,
         tagFiles: tagFilter.isEmpty
             ? null
@@ -377,45 +386,71 @@ class FileManagerNotifier extends AsyncNotifier<FileManagerState> {
       );
     });
     if (!ref.mounted) return;
-    state = next;
+    // What was typed or picked while this was loading wins over the snapshot.
+    final latest = state.value;
+    state = latest == null
+        ? next
+        : next.whenData(
+            (read) => read.copyWith(
+              query: latest.query,
+              typeFilter: latest.typeFilter,
+              clearTypeFilter: latest.typeFilter == null,
+              sort: latest.sort,
+              allFiles: read.allFiles ?? latest.allFiles,
+              searching: latest.searching && read.allFiles == null,
+            ),
+          );
   }
 
-  /// Whether a [listAllFiles] fetch is currently in flight — guards against
+  /// The build a [listAllFiles] fetch is in flight for — guards against
   /// two quick queries (typed faster than the first fetch resolves) both
-  /// seeing `allFiles == null` and firing a redundant parallel fetch.
-  bool _fetchingAllFiles = false;
+  /// seeing `allFiles == null` and firing a redundant parallel fetch. A fetch
+  /// of an earlier build is dropped when it lands, so it holds up nothing.
+  Ref? _fetchingAllFiles;
 
   /// Sets query. First non-empty query lazily fetches all library files
   /// (cache [FileManagerState.allFiles]) — search is global (all folders),
   /// not just current.
   Future<void> setQuery(String q) async {
+    final ref = this.ref;
     var current = state.value;
     if (current == null) return;
     final needsFetch =
-        q.trim().isNotEmpty && current.allFiles == null && !_fetchingAllFiles;
+        q.trim().isNotEmpty &&
+        current.allFiles == null &&
+        !identical(_fetchingAllFiles, ref);
     state = AsyncValue.data(
       current.copyWith(query: q, searching: needsFetch || current.searching),
     );
     if (!needsFetch) return;
-    _fetchingAllFiles = true;
+    _fetchingAllFiles = ref;
     try {
       final all = await ref.read(libraryRepositoryProvider).listAllFiles();
       if (!ref.mounted) return;
       current = state.value;
       if (current == null) return;
+      // A refresh may have read a newer list while this one was on its way.
       state = AsyncValue.data(
-        current.copyWith(allFiles: all, searching: false, fetchFailed: false),
+        current.copyWith(
+          allFiles: current.allFiles ?? all,
+          searching: false,
+          fetchFailed: false,
+        ),
       );
     } on Object {
       if (!ref.mounted) return;
       current = state.value;
       if (current != null) {
         state = AsyncValue.data(
-          current.copyWith(searching: false, fetchFailed: true),
+          current.copyWith(
+            searching: false,
+            // Not over a list a refresh read while this one was failing.
+            fetchFailed: current.allFiles == null,
+          ),
         );
       }
     } finally {
-      _fetchingAllFiles = false;
+      if (identical(_fetchingAllFiles, ref)) _fetchingAllFiles = null;
     }
   }
 
@@ -426,6 +461,7 @@ class FileManagerNotifier extends AsyncNotifier<FileManagerState> {
   /// server owns the AND semantics and the library-wide scope, and the folder
   /// listing we hold locally is only a slice of the library.
   Future<void> setTagFilter(Set<int> tagIds) async {
+    final ref = this.ref;
     final current = state.value;
     if (current == null) return;
     if (tagIds.isEmpty) {

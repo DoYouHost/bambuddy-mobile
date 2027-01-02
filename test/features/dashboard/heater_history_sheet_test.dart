@@ -4,6 +4,7 @@ import 'package:bambuddy_mobile/features/dashboard/widgets/heater_history_sheet.
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -34,6 +35,9 @@ class _StubRepo extends HeaterHistoryRepository {
   }
 }
 
+/// The instant every reading and the window's end are measured from.
+final _now = DateTime(2031, 6, 15, 12);
+
 HeaterHistory _history({List<HeaterHistoryPoint>? nozzle}) => HeaterHistory(
   printerId: 3,
   series: [
@@ -43,15 +47,11 @@ HeaterHistory _history({List<HeaterHistoryPoint>? nozzle}) => HeaterHistory(
           nozzle ??
           [
             HeaterHistoryPoint(
-              recordedAt: DateTime.now().subtract(const Duration(hours: 1)),
+              recordedAt: _now.subtract(const Duration(hours: 1)),
               value: 24.5,
               target: 0,
             ),
-            HeaterHistoryPoint(
-              recordedAt: DateTime.now(),
-              value: 219.8,
-              target: 220,
-            ),
+            HeaterHistoryPoint(recordedAt: _now, value: 219.8, target: 220),
           ],
       minValue: 24.5,
       maxValue: 220.4,
@@ -67,16 +67,18 @@ void main() {
     _StubRepo repo, {
     String kind = 'nozzle',
   }) async {
-    await pumpPhone(
-      tester,
-      Scaffold(
-        body: SingleChildScrollView(
-          child: HeaterHistoryPanel(printerId: 3, kind: kind),
+    await withClock(Clock.fixed(_now), () async {
+      await pumpPhone(
+        tester,
+        Scaffold(
+          body: SingleChildScrollView(
+            child: HeaterHistoryPanel(printerId: 3, kind: kind),
+          ),
         ),
-      ),
-      overrides: [heaterHistoryRepositoryProvider.overrideWithValue(repo)],
-    );
-    await tester.pumpAndSettle();
+        overrides: [heaterHistoryRepositoryProvider.overrideWithValue(repo)],
+      );
+      await tester.pumpAndSettle();
+    });
   }
 
   testWidgets('draws reading and target, stats from the server, asks only '
@@ -106,8 +108,10 @@ void main() {
 
     await pumpSheet(tester, repo);
 
-    await tester.tap(find.text(pl.sensorHistoryRange6h));
-    await tester.pumpAndSettle();
+    await withClock(Clock.fixed(_now), () async {
+      await tester.tap(find.text(pl.sensorHistoryRange6h));
+      await tester.pumpAndSettle();
+    });
     expect(repo.lastHours, 6);
   });
 
@@ -128,7 +132,7 @@ void main() {
   ) async {
     // A week of per-minute logging: the server hands back ~10k points, and the
     // chart is a few hundred pixels wide.
-    final start = DateTime.now().subtract(const Duration(days: 7));
+    final start = _now.subtract(const Duration(days: 7));
     final repo = _StubRepo(
       history: _history(
         nozzle: [
@@ -159,7 +163,7 @@ void main() {
   ) async {
     final repo = _StubRepo(
       history: _history(
-        nozzle: [HeaterHistoryPoint(recordedAt: DateTime.now(), value: 24.5)],
+        nozzle: [HeaterHistoryPoint(recordedAt: _now, value: 24.5)],
       ),
     );
 

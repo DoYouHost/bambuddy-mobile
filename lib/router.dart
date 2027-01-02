@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,7 +7,10 @@ import 'package:go_router/go_router.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_usage/app_usage.dart' show UsageRouteTracker;
 import 'package:app_report_ui/app_report_ui.dart';
-import 'core/usage/usage_providers.dart' show usageReporterProvider;
+import 'package:app_usage_ui/app_usage_ui.dart' show usageReporterProvider;
+import 'core/app_context.dart' show isSigningIn, openPath;
+import 'core/kept_for_server.dart';
+import 'core/theme/dash_theme.dart';
 import 'features/announcements/announcements_screen.dart';
 import 'features/news/news_screens.dart';
 import 'features/links/external_links_screen.dart';
@@ -33,10 +38,13 @@ import 'features/maintenance/maintenance_settings.dart';
 import 'features/alarm/alarm_settings_screen.dart';
 import 'features/notifications/notification_settings_screen.dart';
 import 'features/inventory/profile_defaults_screen.dart';
+import 'features/inventory/stock_by_colour_screen.dart';
+import 'features/settings/archive_settings_screen.dart';
 import 'features/settings/pause_warning_screen.dart';
 import 'features/settings/queue_settings_screen.dart';
 import 'features/settings/server_label_printer_screen.dart';
 import 'features/label_printer/label_printer_screen.dart';
+import 'features/servers/servers_screen.dart';
 import 'features/settings/app_settings_screen.dart';
 import 'features/settings/server_settings_screen.dart';
 import 'features/settings/wled_settings_screen.dart';
@@ -48,17 +56,20 @@ import 'features/print_log/print_log_screen.dart';
 import 'features/projects/projects_screen.dart';
 import 'features/projects/project_detail_screen.dart';
 import 'features/settings/cloud_account_screen.dart';
+import 'features/settings/spoolbuddy_screen.dart';
 import 'features/settings/threedfp_screen.dart';
 import 'features/queue/queue_screen.dart';
 import 'features/setup/setup_screen.dart';
 import 'features/shell/root_scaffold.dart';
 import 'features/pipelines/pipelines_screen.dart';
 import 'features/finance/finance_screen.dart';
+import 'features/servers/server_items.dart';
 import 'features/stats/statistics_screen.dart';
 import 'features/swatches/swatches_screen.dart';
 import 'features/tour/tips_screen.dart';
 import 'features/controller/controller_screen.dart';
 import 'features/wall/wall_screen.dart';
+import 'l10n/app_localizations.dart';
 import 'providers.dart';
 
 /// Main navigator key — allows pushing screens (e.g. spool scanner triggered
@@ -89,12 +100,77 @@ AppNavigatorKeys newNavigatorKeys({GlobalKey<NavigatorState>? root}) => (
   ],
 );
 
-final _appNavigatorKeys = newNavigatorKeys(root: rootNavigatorKey);
+/// Where the router of a newly selected server starts, see [_BetweenServers].
+const _switchingPath = '/switching';
+
+/// Whether the screens of the server just left are still being taken down.
+bool isSwitchingServer(GoRouter router) => openPath(router) == _switchingPath;
+
+/// The server the last router was built for, and that router's navigators.
+final _routedServerProvider = Provider((_) => _RoutedServer());
+
+class _RoutedServer {
+  bool any = false;
+  String? id;
+  AppNavigatorKeys? keys;
+}
+
+/// The navigators of the router in use.
+final appNavigatorKeysProvider = Provider<AppNavigatorKeys>((ref) {
+  ref.watch(routerProvider);
+  return ref.read(_routedServerProvider).keys!;
+});
+
+/// Brings up the printers screen with nothing left open over it, for a tap from
+/// outside the app. `go` alone keeps the dialogs, sheets and plain
+/// `Navigator.push` screens: the router does not know them.
+///
+/// A window that cannot be dismissed stays, with what was over it closed: a new
+/// API key is shown only there, and the slice screen leaves by itself once its
+/// progress closes. Over the tabs it also keeps the user where they are, as `go`
+/// would drop the page it belongs to.
+void showPrinters(GoRouter router, {required AppNavigatorKeys keys}) {
+  // A move to another server ends on the printers screen by itself.
+  if (isSigningIn(router) || isSwitchingServer(router)) return;
+  final (:root, :branches) = keys;
+  if (!_closeWindows(root)) return;
+  _closeWindows(branches.first);
+  router.go('/');
+}
+
+/// Whether all of them closed.
+bool _closeWindows(GlobalKey<NavigatorState> navigator) {
+  var held = false;
+  navigator.currentState?.popUntil((route) {
+    held = route is PopupRoute && !_dismissible(route);
+    // An open drawer is no route: it is popped inside the screen's own.
+    return held || (route.isFirst && !route.willHandlePopInternally);
+  });
+  return !held;
+}
+
+bool _dismissible(PopupRoute<Object?> route) =>
+    route.barrierDismissible &&
+    route.popDisposition != RoutePopDisposition.doNotPop;
 
 /// App router with bottom navigation bar shell (Material 3).
 /// /setup route stays outside shell — shown without NavigationBar.
 final routerProvider = Provider<GoRouter>((ref) {
-  final hasProfile = ref.watch(serverProfileProvider.select((p) => p != null));
+  final server = ref.watch(serverProfileProvider.select((p) => p?.id));
+  final hasProfile = server != null;
+  // An open screen or dialog names rows of the server it was opened on, so another
+  // server gets a router of its own.
+  final routed = ref.read(_routedServerProvider);
+  final switching = hasProfile && routed.any && routed.id != server;
+  final left = routed.keys?.branches ?? const [];
+  final moved = routed.id != null;
+  // The shell's own each time: the old one may still be going when the new one
+  // comes.
+  final keys = newNavigatorKeys(root: rootNavigatorKey);
+  routed
+    ..any |= hasProfile
+    ..id = server
+    ..keys = keys;
   // Diagnostic log: the probe follows the location, and a `ModalObserver` per
   // navigator catches what is pushed over a screen (a sheet opened inside a tab
   // goes on that tab's navigator). Both must exist before the router —
@@ -102,8 +178,14 @@ final routerProvider = Provider<GoRouter>((ref) {
   // runs. One observer instance per navigator: Flutter asserts that.
   final probe = NavigationProbe();
   final router = buildAppRouter(
-    keys: _appNavigatorKeys,
-    initialLocation: hasProfile ? '/' : '/setup',
+    keys: keys,
+    leaving: left,
+    moved: moved,
+    initialLocation: switching
+        ? _switchingPath
+        : hasProfile
+        ? '/'
+        : '/setup',
     hasProfile: hasProfile,
   );
   probe.watch(router);
@@ -126,6 +208,8 @@ GoRouter buildAppRouter({
   required AppNavigatorKeys keys,
   required String initialLocation,
   required bool hasProfile,
+  List<GlobalKey<NavigatorState>> leaving = const [],
+  bool moved = false,
 }) {
   return GoRouter(
     navigatorKey: keys.root,
@@ -142,6 +226,12 @@ GoRouter buildAppRouter({
       return null;
     },
     routes: [
+      GoRoute(
+        path: _switchingPath,
+        pageBuilder: (_, _) =>
+            NoTransitionPage(child: _BetweenServers(leaving, moved: moved)),
+      ),
+
       // Server setup screen — outside shell, no navigation bar.
       GoRoute(path: '/setup', builder: (_, _) => const SetupScreen()),
 
@@ -155,6 +245,11 @@ GoRouter buildAppRouter({
       GoRoute(
         path: '/settings/app',
         builder: (_, _) => const AppSettingsScreen(),
+      ),
+
+      GoRoute(
+        path: '/settings/servers',
+        builder: (_, _) => const ServersScreen(),
       ),
 
       GoRoute(path: '/settings/tips', builder: (_, _) => const TipsScreen()),
@@ -190,6 +285,10 @@ GoRouter buildAppRouter({
       GoRoute(
         path: '/settings/pause-warning',
         builder: (_, _) => const PauseWarningScreen(),
+      ),
+      GoRoute(
+        path: '/settings/archive',
+        builder: (_, _) => const ArchiveSettingsScreen(),
       ),
       GoRoute(
         path: '/settings/profile-defaults',
@@ -255,6 +354,12 @@ GoRouter buildAppRouter({
 
       // The server's sidebar links — full screen outside shell (pushed from drawer).
       GoRoute(path: '/links', builder: (_, _) => const ExternalLinksScreen()),
+
+      // Stock by colour — full screen outside shell (pushed from Filaments).
+      GoRoute(
+        path: '/inventory/stock',
+        builder: (_, _) => const StockByColourScreen(),
+      ),
 
       // Archive statistics — full screen outside shell (pushed from drawer).
       GoRoute(path: '/stats', builder: (_, _) => const StatisticsScreen()),
@@ -377,6 +482,11 @@ GoRouter buildAppRouter({
         builder: (_, _) => const ThreeDfpScreen(),
       ),
 
+      GoRoute(
+        path: '/settings/spoolbuddy',
+        builder: (_, _) => const SpoolBuddyScreen(),
+      ),
+
       // Administration hub — full screen outside shell (pushed from the
       // drawer, shown there only to an identity holding one of the three read
       // permissions). Each screen below is reachable on its own, so a deep
@@ -475,7 +585,8 @@ GoRouter buildAppRouter({
       ),
 
       // Shell with bottom navigation bar — five tabs as branches.
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
+        navigatorContainerBuilder: shellTabContainer,
         builder: (context, state, navigationShell) =>
             RootScaffold(navigationShell: navigationShell),
         branches: [
@@ -532,6 +643,54 @@ GoRouter buildAppRouter({
       ),
     ],
   );
+}
+
+/// On screen from one server to the next until the old one's screens are gone, and
+/// with them the lists they kept: Riverpod goes on showing those while the new
+/// server is asked, and a tap on a row would send its id there.
+class _BetweenServers extends ConsumerStatefulWidget {
+  const _BetweenServers(this.leaving, {required this.moved});
+
+  /// The tabs of the server left.
+  final List<GlobalKey<NavigatorState>> leaving;
+
+  /// From one server to another, which is told, and not from the setup.
+  final bool moved;
+
+  @override
+  ConsumerState<_BetweenServers> createState() => _BetweenServersState();
+}
+
+class _BetweenServersState extends ConsumerState<_BetweenServers> {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_goOn());
+  }
+
+  Future<void> _goOn() async {
+    // A dialog on its way out keeps the screen below it for its animation. Bounded,
+    // as a blank screen for good would be worse than an old row.
+    for (var frame = 0; frame < 120; frame++) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (widget.leaving.every((tab) => tab.currentContext == null)) break;
+    }
+    if (!mounted) return;
+    ref.read(keptForServerProvider).drop();
+    // Riverpod disposes of what nobody watches on a later turn.
+    await Future<void>.delayed(Duration.zero);
+    if (!mounted) return;
+    // An "undo" in one would act on the server left.
+    final messenger = ScaffoldMessenger.of(context)..clearSnackBars();
+    final now = ref.read(serverItemsProvider).firstOrNull;
+    if (widget.moved && now != null) {
+      messenger.snack(AppLocalizations.of(context).serverNowOn(now.name));
+    }
+    context.go('/');
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold();
 }
 
 /// The archive-id routes read `archive` with `int.parse`, so a missing or

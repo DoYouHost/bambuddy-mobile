@@ -12,6 +12,45 @@ import '../helpers.dart';
 /// the user, and that the one refusal with a different remedy — the API key's
 /// owner account being gone — is not filed under "check your permissions".
 void main() {
+  group('400', () {
+    test('quotes the server\'s own English, in every UI language', () {
+      const e = ApiException(
+        AppErrorCode.badResponse,
+        statusCode: 400,
+        detail: 'The name and description of a default task can\'t be changed',
+      );
+
+      expect(e.localized(pl), e.detail);
+      expect(e.localized(en), e.detail);
+    });
+
+    test('says only the code when the server wrote nothing', () {
+      for (final detail in [null, '', '   ']) {
+        expect(
+          ApiException(
+            AppErrorCode.badResponse,
+            statusCode: 400,
+            detail: detail,
+          ).localized(en),
+          en.errBadResponse(400),
+          reason: '$detail',
+        );
+      }
+    });
+
+    test('any other status keeps the bare code, even with a detail', () {
+      // A 500's detail is a stack of server internals, not a rule.
+      expect(
+        const ApiException(
+          AppErrorCode.badResponse,
+          statusCode: 500,
+          detail: 'Internal Server Error',
+        ).localized(en),
+        en.errBadResponse(500),
+      );
+    });
+  });
+
   group('403', () {
     test('the server reason is quoted inside a localized frame', () {
       const e = AuthException(

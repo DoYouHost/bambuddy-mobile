@@ -334,7 +334,7 @@ void main() {
       expect(shelf.drafts.single.rgba, 'CBC6B8FF');
     });
 
-    for (final scale in const [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets(
         'the colour dialog\'s hex code reads in full at ${scale * 100}%',
         (tester) async {
@@ -386,7 +386,7 @@ void main() {
       expect(shelf.drafts.single.rgba, 'FFFFFFFF');
     });
 
-    for (final scale in const [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('field and sheet fit at ${scale * 100}% text', (
         tester,
       ) async {
@@ -431,7 +431,7 @@ void main() {
       expect(shelf.drafts.single.colorName, name);
     });
 
-    for (final scale in const [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets(
         'with the keyboard open the search and the last result stay above it '
         'at ${scale * 100}% text',
@@ -625,7 +625,7 @@ void main() {
     });
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the colour name and hex fields draw one height at $scale', (
       tester,
     ) async {

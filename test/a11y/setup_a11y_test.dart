@@ -1,12 +1,30 @@
+import 'package:app_gateway/app_gateway.dart';
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
+import 'package:bambuddy_mobile/core/auth/oidc.dart';
 import 'package:bambuddy_mobile/core/auth/two_factor.dart';
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
+import 'package:bambuddy_mobile/features/setup/gateway_sign_in_screen.dart';
 import 'package:bambuddy_mobile/features/setup/providers.dart';
 import 'package:bambuddy_mobile/features/setup/setup_screen.dart';
+import 'package:bambuddy_mobile/providers.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers.dart';
 import 'a11y_harness.dart';
+
+const _one = ServerProfile(
+  id: 'one',
+  baseUrl: 'https://one.example.com',
+  authMode: AuthMode.none,
+);
+const _two = ServerProfile(
+  id: 'two',
+  baseUrl: 'https://two.example.com',
+  label: 'Workshop on the other side of town',
+  authMode: AuthMode.none,
+);
 
 /// Rendered contrast and touch targets for the first-run setup: the bare
 /// address step, its validation and connection errors, the demo shortcut, the
@@ -58,8 +76,22 @@ void main() {
     arrange: (tester) async {
       await tester.tap(byLogId('setup.demo'));
       await settle(tester);
+      await tester.tap(byLogId('setup.demo_bambuddy'));
+      await settle(tester);
     },
     shows: find.text(pl.signInAndConnect),
+  );
+
+  // The question the shortcut asks first.
+  a11ySurface(
+    'setup, demo server question',
+    demo: false,
+    home: () => const SetupScreen(),
+    arrange: (tester) async {
+      await tester.tap(byLogId('setup.demo'));
+      await settle(tester);
+    },
+    shows: find.text(pl.demoServerBody),
   );
 
   a11ySurface(
@@ -70,13 +102,136 @@ void main() {
     shows: find.text(pl.saveAndConnect),
   );
 
+  for (final (name, code) in [
+    ('behind a gateway', AppErrorCode.edgeAccessRequired),
+    ('refused by a gateway', AppErrorCode.edgeAccessRejected),
+  ]) {
+    a11ySurface(
+      'setup, $name',
+      demo: false,
+      overrides: [
+        noServerProfileOverride,
+        _fixed(
+          SetupState(
+            error: EdgeAccessException(code, host: 'printers.example.com'),
+          ),
+        ),
+      ],
+      home: () => const SetupScreen(),
+      shows: find.text(pl.gatewaySignIn),
+    );
+  }
+
+  a11ySurface(
+    'adding a server that is already added',
+    demo: false,
+    overrides: [
+      noServerProfileOverride,
+      _fixed(const SetupState(savedServer: 'one')),
+    ],
+    home: () => const SetupScreen(adding: true),
+    shows: find.text(pl.serverAlreadyAdded),
+  );
+
+  a11ySurface(
+    'setup, signing in again next to another server',
+    demo: false,
+    overrides: [
+      serverProfileOverride(_one),
+      serversProvider.overrideWithValue(const [_one, _two]),
+    ],
+    home: () => const SetupScreen(),
+    shows: byLogId('setup.server_select'),
+  );
+
+  a11ySurface(
+    'setup, identity providers',
+    demo: false,
+    overrides: [
+      noServerProfileOverride,
+      _fixed(_withProviders(SetupErrorCode.oidcNoAccount)),
+    ],
+    home: () => const SetupScreen(),
+    shows: find.text(pl.oidcNoAccountTitle),
+  );
+
+  a11ySurface(
+    'setup, API key only behind a gateway',
+    demo: false,
+    overrides: [
+      noServerProfileOverride,
+      _fixed(
+        SetupState(
+          probe: _authRequired.probe,
+          baseUrl: 'https://printers.example.com',
+        ),
+      ),
+      initialEdgeAccessProvider.overrideWithValue(
+        buildGatewayCredential(
+          preset: GatewayPreset.authentik,
+          host: 'printers.example.com',
+          first: 'ann',
+          second: 'pw',
+        ),
+      ),
+    ],
+    home: () => const SetupScreen(),
+    shows: find.text(pl.gatewayKeyTitle),
+  );
+
+  a11ySurface(
+    'sign-in window',
+    demo: false,
+    overrides: [
+      noServerProfileOverride,
+      signInPageProvider.overrideWithValue(
+        (
+          url, {
+          required onNavigate,
+          required onOpened,
+          required onLoaded,
+          required onFailed,
+        }) => const SizedBox.expand(),
+      ),
+    ],
+    home: () => GatewaySignInScreen.gateway(
+      server: Uri.parse('https://printers.example.com'),
+    ),
+    shows: find.text('printers.example.com'),
+  );
+
+  a11ySurface(
+    'sign-in window, page not loaded',
+    demo: false,
+    overrides: [
+      noServerProfileOverride,
+      signInPageProvider.overrideWithValue(
+        (
+          url, {
+          required onNavigate,
+          required onOpened,
+          required onLoaded,
+          required onFailed,
+        }) => TextButton(onPressed: onFailed, child: const Text('page')),
+      ),
+    ],
+    home: () => GatewaySignInScreen.gateway(
+      server: Uri.parse('https://printers.example.com'),
+    ),
+    arrange: (tester) async {
+      await tester.tap(find.text('page'));
+      await settle(tester);
+    },
+    shows: find.text(pl.retry),
+  );
+
   a11ySurface(
     'setup, login',
     demo: false,
     overrides: [noServerProfileOverride, _fixed(_authRequired)],
     home: () => const SetupScreen(),
     arrange: (tester) async {
-      await tester.tap(find.text(pl.authModeLogin));
+      await tester.tap(find.text(pl.passwordLabel));
       await settle(tester);
     },
     shows: find.text(pl.signInAndConnect),
@@ -97,7 +252,7 @@ void main() {
     ],
     home: () => const SetupScreen(),
     arrange: (tester) async {
-      await tester.tap(find.text(pl.authModeLogin));
+      await tester.tap(find.text(pl.passwordLabel));
       await settle(tester);
     },
     shows: find.text(pl.errMissingCredentials),
@@ -167,9 +322,24 @@ const _authRequired = SetupState(
     authEnabled: true,
     requiresSetup: false,
     baseUrl: 'http://printers.lan:8000',
+    flavor: null,
   ),
   baseUrl: 'http://printers.lan:8000',
 );
+
+/// Two of them, one named at length: the name is the administrator's.
+SetupState _withProviders(Object? error) => SetupState(
+  probe: _authRequired.probe,
+  baseUrl: _authRequired.baseUrl,
+  error: error,
+  oidcProviders: _providers,
+  usedProvider: _providers.last,
+);
+
+const _providers = [
+  OidcProvider(id: 1, name: 'Google'),
+  OidcProvider(id: 2, name: 'Company account of the Warsaw print shop'),
+];
 
 SetupState _challenge(
   List<TwoFactorMethod> methods, {

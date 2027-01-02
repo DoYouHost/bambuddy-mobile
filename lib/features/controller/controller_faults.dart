@@ -1,3 +1,4 @@
+import 'package:dash_kit/dash_kit.dart';
 import 'scale_to_fit.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:material_ui/material_ui.dart';
@@ -133,15 +134,8 @@ class _ControllerFaultsState extends ConsumerState<ControllerFaults> {
               ?.connected ??
           false;
       if (!connected) return;
-      // Its own route, not the top one: a Stop confirmation opened from the
-      // view may sit above it, and a bare pop would close that instead.
-      final route = ModalRoute.of(context);
-      if (route == null) return;
-      if (route.isCurrent) {
-        Navigator.of(context).pop();
-      } else {
-        Navigator.of(context).removeRoute(route);
-      }
+      // A Stop confirmation opened from the view may sit above it.
+      closeOwnRoute(context);
     });
   }
 

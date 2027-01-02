@@ -58,16 +58,49 @@ class FileCardLead extends StatelessWidget {
   }
 }
 
+/// [textWidth] with everything `Text` adds to [style] by itself; without it the
+/// width measured is not the width drawn.
+double drawnWidth(BuildContext context, String text, [TextStyle? style]) {
+  final own = DefaultTextStyle.of(context).style.merge(style);
+  return textWidth(
+    context,
+    text,
+    own.copyWith(
+      fontWeight: MediaQuery.boldTextOf(context) ? DashWeight.bold : null,
+      letterSpacing: MediaQuery.maybeLetterSpacingOverrideOf(context),
+      wordSpacing: MediaQuery.maybeWordSpacingOverrideOf(context),
+      locale: own.locale ?? Localizations.maybeLocaleOf(context),
+    ),
+  );
+}
+
 /// A card's name over its line of facts.
 class FileCardTitle extends StatelessWidget {
-  const FileCardTitle(this.name, {required this.facts, super.key});
+  const FileCardTitle(
+    this.name, {
+    required this.facts,
+    this.factsIfNoCost,
+    super.key,
+  });
 
   final String name;
   final List<String> facts;
 
+  /// Shown instead of [facts] as long as it cuts off nothing they would show.
+  final List<String>? factsIfNoCost;
+
   @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
+    Widget line(List<String> facts) => Text(
+      facts.join(' · '),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: t.monoLabel,
+    );
+    double widthOf(List<String> facts) =>
+        drawnWidth(context, facts.join(' · '), t.monoLabel);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -79,12 +112,19 @@ class FileCardTitle extends StatelessWidget {
           style: t.titleSm,
         ),
         const SizedBox(height: DashSpace.xs),
-        Text(
-          facts.join(' · '),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: t.monoLabel,
-        ),
+        if (factsIfNoCost case final other?)
+          LayoutBuilder(
+            builder: (context, box) {
+              final width = widthOf(other);
+              return line(
+                width <= box.maxWidth || width <= widthOf(facts)
+                    ? other
+                    : facts,
+              );
+            },
+          )
+        else
+          line(facts),
       ],
     );
   }

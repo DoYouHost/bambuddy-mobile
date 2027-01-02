@@ -8,16 +8,16 @@ import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/error_messages.dart';
 import '../../providers.dart';
-import '../settings/queue_settings_providers.dart';
+import '../settings/server_settings_lock.dart';
 
 /// The server-wide `low_stock_threshold`, shown where the alert is configured
 /// and edited here by whoever may write server settings, as on the web's Low
 /// Stock tile. Everyone else sees the number without the pencil: an API key can
 /// never write it and a named account may lack `settings:update`
-/// ([queueSettingsLockProvider] decides, and a refused write closes it).
+/// ([serverSettingsLockProvider] decides, and a refused write closes it).
 ///
 /// Here and not on the server settings hub, which is where a new server-side
-/// setting normally goes (docs/api-keys-and-settings.md): the number is what the
+/// setting normally goes (docs/20-api-keys-and-settings.md): the number is what the
 /// alert on this screen measures against, and the user chose to change it where
 /// it is read.
 class LowStockThresholdRow extends ConsumerStatefulWidget {
@@ -46,7 +46,7 @@ class _LowStockThresholdRowState extends ConsumerState<LowStockThresholdRow> {
     final l10n = AppLocalizations.of(context);
     final threshold = ref.watch(lowStockThresholdProvider);
     final writable =
-        ref.watch(queueSettingsLockProvider).value == QueueSettingsLock.none;
+        ref.watch(serverSettingsLockProvider).value == ServerSettingsLock.none;
     return Opacity(
       opacity: widget.dimmed ? 0.5 : 1,
       child: Padding(
@@ -113,7 +113,10 @@ class _LowStockThresholdRowState extends ConsumerState<LowStockThresholdRow> {
       final outcome = await runAction(() async {
         // The reply is the whole of `AppSettings`: handing it straight over
         // spares a second read that could fail after a save that worked.
-        settings.adopt(await repository.update({lowStockThresholdKey: value}));
+        settings.adopt(
+          await repository.update({lowStockThresholdKey: value}),
+          from: repository,
+        );
       }, logId: '${LowStockThresholdRow.id}.save');
       if (outcome.messageFor(l10n) case final message?) {
         messenger.snack(message);

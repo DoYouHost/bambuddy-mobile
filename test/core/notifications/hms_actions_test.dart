@@ -1,3 +1,4 @@
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/notifications/background_api.dart';
 import 'package:bambuddy_mobile/core/notifications/hms_actions.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -55,7 +56,7 @@ void main() {
           printerId: 7,
           fullCode: '03008004',
           jobId: '746795586',
-          serverUrl: 'http://a',
+          serverId: serverTag('http://a'),
         ),
       );
       expect(parsed?.printerId, 7);
@@ -66,7 +67,11 @@ void main() {
 
     test('an idle-state fault travels without a job id', () {
       final parsed = parseHmsPayload(
-        hmsPayload(printerId: 7, fullCode: '03008004', serverUrl: 'http://a'),
+        hmsPayload(
+          printerId: 7,
+          fullCode: '03008004',
+          serverId: serverTag('http://a'),
+        ),
       );
       expect(parsed?.jobId, isNull);
     });

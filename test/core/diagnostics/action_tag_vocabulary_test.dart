@@ -42,6 +42,11 @@ void main() {
         'the order the Save button makes before the copies go in — likewise',
     'spool_form.save_threedfp':
         'the filament link the Save button writes after the spool — likewise',
+    'spoolbuddy.weight':
+        'one tap or several of `spoolbuddy.weight_less` / `_more`, sent as one',
+    'printer.liveview':
+        'the camera switch, which the bar, the chip and the "Try again" of its '
+        'snack all begin',
     'threedfp.poll':
         'the poll of a pairing, which runs itself while the code is shown',
   };
@@ -132,7 +137,7 @@ void main() {
   });
 
   test('a tag carries no data and is not a sentence', () {
-    // `docs/diagnostics-log.md`: ids are dotted, lowercase, stable, never
+    // `docs/10-diagnostics-log.md`: ids are dotted, lowercase, stable, never
     // localized, and carry no data — `archive.card`, not `archive.card.MyModel`.
     final grammar = RegExp(r'^[a-z0-9_]+(\.[a-z0-9_]+)*$');
     for (final tag in actions) {

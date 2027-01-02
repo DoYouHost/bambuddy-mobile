@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -53,7 +54,7 @@ class WearRelayEngine {
   WearRelayHandler? _handler;
   Dio? _dio;
   bool _dioOpened = false;
-  AuthMode? _authMode;
+  ServerProfile? _profile;
 
   /// True until the first request is handled — that one, and only that one, is
   /// the request that woke this process.
@@ -79,7 +80,7 @@ class WearRelayEngine {
     // path stops paying a prefs reload per request for it.
     final recording = _mayRecord ? await startActionRecording() : null;
     _mayRecord = recording != null;
-    final started = DateTime.now();
+    final started = clock.now();
     var outcome = _WakeOutcome.answered;
     try {
       if (cold && !req.mayRunOnWake) {
@@ -94,16 +95,17 @@ class WearRelayEngine {
       if (!_dioOpened) {
         _dioOpened = true;
         _dio = await _openDio();
-        _authMode = _dio == null
+        _profile = _dio == null
             ? null
             : SettingsRepository(
                 await SharedPreferences.getInstance(),
-              ).loadProfile()?.authMode;
+              ).loadProfile();
       }
       final handler = _handler ??= WearRelayHandler(
         watch: _watch,
         dio: () => _dio,
-        authMode: () => _authMode,
+        authMode: () => _profile?.authMode,
+        serverId: () => _profile?.id,
       );
       await handler.handle(req);
       return true;
@@ -133,7 +135,7 @@ class WearRelayEngine {
       'wear_wake',
       fields: {
         'action': req.action.name,
-        'ms': DateTime.now().difference(since).inMilliseconds,
+        'ms': clock.now().difference(since).inMilliseconds,
         // The engine boot is in here only when `cold` — the number is why a
         // watch that waited says the phone was slow, and the `outcome` is why
         // one that waited in vain got nothing.

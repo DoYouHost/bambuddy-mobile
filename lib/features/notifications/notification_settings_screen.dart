@@ -117,9 +117,7 @@ class NotificationSettingsScreen extends ConsumerWidget {
                 else
                   SettingsSlider(
                     tag: 'notifications.threshold',
-                    label: l10n.notifLowFilamentThreshold(
-                      prefs.lowFilamentThreshold,
-                    ),
+                    label: l10n.notifLowFilamentThreshold,
                     value: prefs.lowFilamentThreshold,
                     min: 1,
                     max: 50,
@@ -128,9 +126,7 @@ class NotificationSettingsScreen extends ConsumerWidget {
                   ),
                 SettingsSlider(
                   tag: 'notifications.threshold',
-                  label: l10n.notifHumidityThreshold(
-                    prefs.amsHumidityThreshold,
-                  ),
+                  label: l10n.notifHumidityThreshold,
                   value: prefs.amsHumidityThreshold,
                   min: 20,
                   max: 90,
@@ -139,7 +135,7 @@ class NotificationSettingsScreen extends ConsumerWidget {
                 ),
                 SettingsSlider(
                   tag: 'notifications.threshold',
-                  label: l10n.notifBedCooledThreshold(prefs.bedCooledTemp),
+                  label: l10n.notifBedCooledThreshold,
                   value: prefs.bedCooledTemp,
                   min: 25,
                   max: 60,
@@ -307,37 +303,12 @@ class _BlockedBanner extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.only(bottom: DashSpace.md),
-      padding: const EdgeInsets.symmetric(
-        horizontal: DashSpace.md,
-        vertical: DashSpace.md,
-      ),
-      decoration: BoxDecoration(
-        color: scheme.errorContainer,
-        borderRadius: BorderRadius.circular(DashRadius.md),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            Icons.notifications_off_outlined,
-            size: DashIcon.md,
-            color: scheme.onErrorContainer,
-          ),
-          const SizedBox(width: DashSpace.md),
-          Expanded(
-            child: Text(
-              text,
-              style: DashTokens.of(
-                context,
-              ).body.copyWith(color: scheme.onErrorContainer),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: DashSpace.md),
+    child: DashBanner(
+      id: 'notifications.blocked',
+      title: text,
+      icon: Icons.notifications_off_outlined,
+    ),
+  );
 }

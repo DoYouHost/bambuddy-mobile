@@ -265,9 +265,10 @@ class _SupplierPickerSheet extends ConsumerWidget {
               leading: const Icon(Icons.add),
               title: Text(l10n.inventorySupplierNew),
               onTap: () async {
-                final navigator = Navigator.of(context);
                 final created = await _openSupplierForm(context);
-                if (created != null) navigator.pop(created);
+                if (created != null && context.mounted) {
+                  closeOwnRoute(context, created);
+                }
               },
             ).tagged('supplier_picker.new'),
             if (list.isLoading && !list.hasValue)

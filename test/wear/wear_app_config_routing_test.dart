@@ -1,14 +1,19 @@
+import 'package:app_gateway/app_gateway.dart';
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:app_util/app_util.dart' show CustomCa;
 import 'package:bambuddy_mobile/core/api/client_cert.dart';
-import 'package:bambuddy_mobile/core/api/custom_ca.dart';
 import 'package:bambuddy_mobile/core/api/edge_access.dart';
 import 'package:bambuddy_mobile/core/api/tls_overrides.dart';
 
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
+import 'package:bambuddy_mobile/core/settings/settings_repository.dart';
 import 'package:bambuddy_mobile/core/watch/watch_config_sync.dart';
 import 'package:bambuddy_mobile/providers.dart';
+import 'package:bambuddy_mobile/wear/screens/wear_home.dart';
+import 'package:bambuddy_mobile/wear/screens/wear_setup_screen.dart';
 import 'package:bambuddy_mobile/wear/wear_app.dart';
 import 'package:bambuddy_mobile/wear/wear_colours.dart';
 import 'package:bambuddy_mobile/wear/wear_theme.dart';
@@ -58,6 +63,31 @@ class _CountingProfile extends ServerProfileNotifier {
   }
 }
 
+/// Stores the profile, and then no secret: the Keystore refuses.
+class _HalfApplied extends FakeWatchConfigSync {
+  late SettingsRepository settings;
+
+  @override
+  Future<void> apply(WatchConfig config) async {
+    await settings.saveProfile(config.profile);
+    throw StateError('keystore');
+  }
+}
+
+/// A watch has no WebView to ask, and the real channel answers a test never.
+class _NoCookies implements GatewayCookieJar {
+  const _NoCookies();
+
+  @override
+  Future<String?> header(Uri url) async => null;
+
+  @override
+  Future<void> flush() async {}
+
+  @override
+  Future<void> clear() async {}
+}
+
 void main() {
   late FakeWatchConfigSync sync;
 
@@ -70,23 +100,35 @@ void main() {
     WidgetTester tester, {
     ServerProfile? profile,
     ServerProfileNotifier? notifier,
-  }) => pumpWear(
-    tester,
-    const WearApp(),
-    wrapInApp: false,
-    overrides: [
-      if (notifier != null)
-        serverProfileProvider.overrideWith(() => notifier)
-      else
-        serverProfileOverride(profile),
-      watchConfigSyncProvider.overrideWithValue(sync),
-      // The fake's empty fleet keeps `WearHome` off the network: it renders
-      // its "no printers" message instead of polling.
-      wearTransportProvider.overrideWith(
-        (ref) => HybridWearTransport(relay: FakeWearTransport()),
-      ),
-    ],
-  );
+  }) async {
+    final container = await pumpWear(
+      tester,
+      const WearApp(),
+      wrapInApp: false,
+      overrides: [
+        if (notifier != null)
+          serverProfileProvider.overrideWith(() => notifier)
+        else
+          serverProfileOverride(profile),
+        watchConfigSyncProvider.overrideWithValue(sync),
+        // The fake's empty fleet keeps `WearHome` off the network: it renders
+        // its "no printers" message instead of polling.
+        wearTransportProvider.overrideWith(
+          (ref) => HybridWearTransport(relay: FakeWearTransport()),
+        ),
+        edgeCookieJarProvider.overrideWithValue(const _NoCookies()),
+        // The platform is asked whether a service runs, and a test answers never.
+        inertBackgroundMonitorOverride,
+      ],
+    );
+    // On disk too: what an adopted config brought is stored per server.
+    if (profile != null) {
+      await container
+          .read(sharedPreferencesProvider)
+          .setString('server_profile', jsonEncode(profile.toJson()));
+    }
+    return container;
+  }
 
   testWidgets('a push for the server already running is adopted silently', (
     tester,
@@ -118,7 +160,9 @@ void main() {
     tester,
   ) async {
     final profile = _CountingProfile(_workshop);
-    await pumpApp(tester, notifier: profile);
+    final container = await pumpApp(tester, notifier: profile);
+    // As the real sync leaves it; the fake one stores nothing.
+    await container.read(settingsRepositoryProvider).saveProfile(_workshop);
     expect(profile.builds, 1);
 
     // Re-reading the profile rebuilds `wearTransportProvider` with it, which
@@ -131,6 +175,151 @@ void main() {
 
     expect(sync.applied.single.apiKey, 'bb_rotated');
     expect(profile.builds, 1, reason: 'nothing about the server changed');
+  });
+
+  group('a sign-out on the phone', () {
+    setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+    tearDown(() => useTls(null, null));
+
+    final token = ServiceToken(
+      host: 'workshop.local',
+      clientId: 'abc.access',
+      clientSecret: 's3cret',
+    );
+
+    /// The watch on [_workshop] for real: stored, with its secret and what the
+    /// phone sent along.
+    Future<ProviderContainer> onWorkshop(WidgetTester tester) async {
+      final container = await pumpApp(tester);
+      await container.read(serverProfileProvider.notifier).save(_workshop);
+      await container
+          .read(credentialsStoreProvider)
+          .forServer(_workshop.id)
+          .writeApiKey('bb_secret');
+      await container.read(tlsIdentityProvider.notifier).setEdge(token);
+      await tester.pumpAndSettle();
+      expect(find.byType(WearHome), findsOneWidget);
+      return container;
+    }
+
+    void expectLeft(ProviderContainer container) {
+      expect(find.byType(WearSetupScreen), findsOneWidget);
+      expect(container.read(serverProfileProvider), isNull);
+      expect(container.read(settingsRepositoryProvider).loadProfile(), isNull);
+      expect(container.read(edgeAccessProvider), isNull);
+    }
+
+    testWidgets('signs the watch out of that server, whatever is open', (
+      tester,
+    ) async {
+      final container = await onWorkshop(tester);
+      unawaited(
+        Navigator.of(tester.element(find.byType(WearHome))).push(
+          MaterialPageRoute<void>(builder: (_) => const Text('a printer')),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      sync.signOuts.add({_workshop.id});
+      await tester.pumpAndSettle();
+
+      expectLeft(container);
+      expect(find.text('a printer'), findsNothing);
+      expect(
+        await container
+            .read(credentialsStoreProvider)
+            .forServer(_workshop.id)
+            .readApiKey(),
+        isNull,
+      );
+    });
+
+    testWidgets('of another server leaves the watch where it is', (
+      tester,
+    ) async {
+      final container = await onWorkshop(tester);
+
+      sync.signOuts.add({_garage.id});
+      await tester.pumpAndSettle();
+
+      expect(find.byType(WearHome), findsOneWidget);
+      expect(container.read(edgeAccessProvider), token);
+    });
+
+    testWidgets('of one left over on the watch takes that one alone', (
+      tester,
+    ) async {
+      final container = await onWorkshop(tester);
+      final settings = container.read(settingsRepositoryProvider);
+      await settings.saveProfile(_garage);
+      await settings.saveProfile(_workshop);
+      await container
+          .read(credentialsStoreProvider)
+          .forServer(_garage.id)
+          .writeApiKey('left');
+
+      sync.signOuts.add({_garage.id});
+      await tester.pumpAndSettle();
+
+      expect([for (final s in settings.loadServers()) s.id], [_workshop.id]);
+      expect(
+        await container
+            .read(credentialsStoreProvider)
+            .forServer(_garage.id)
+            .readApiKey(),
+        isNull,
+      );
+      expect(find.byType(WearHome), findsOneWidget);
+    });
+
+    testWidgets('of some other server does not undo a handover that stopped '
+        'half-way', (tester) async {
+      final half = sync = _HalfApplied();
+      final container = await pumpApp(
+        tester,
+        notifier: ServerProfileNotifier(),
+      );
+      half.settings = container.read(settingsRepositoryProvider);
+      await half.settings.saveProfile(_workshop);
+      container.invalidate(serverProfileProvider);
+      await tester.pumpAndSettle();
+      final pending = container.read(pendingWatchConfigProvider.notifier);
+      await expectLater(pending.adopt(_configFor(_garage)), throwsStateError);
+      await tester.pumpAndSettle();
+
+      sync.signOuts.add({'somewhere else'});
+      await tester.pumpAndSettle();
+
+      expect(container.read(serverProfileProvider)?.baseUrl, _garage.baseUrl);
+      expect(
+        [for (final s in half.settings.loadServers()) s.baseUrl],
+        [_garage.baseUrl],
+      );
+    });
+
+    testWidgets('withdraws an offer of that server', (tester) async {
+      final container = await pumpApp(tester);
+      final offered = _garage.withId(_garage.id);
+      sync.pushes.add(_configFor(offered));
+      await tester.pumpAndSettle();
+      expect(container.read(pendingWatchConfigProvider), isNotNull);
+
+      sync.signOuts.add({_garage.id});
+      await tester.pumpAndSettle();
+
+      expect(container.read(pendingWatchConfigProvider), isNull);
+    });
+
+    testWidgets('while the watch app was closed is heard at its start', (
+      tester,
+    ) async {
+      sync = FakeWatchConfigSync(latchedSignedOut: {_workshop.id});
+      final container = await pumpApp(tester, profile: _workshop);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(WearSetupScreen), findsOneWidget);
+      expect(container.read(serverProfileProvider), isNull);
+    });
   });
 
   group('the CA', () {
@@ -297,7 +486,7 @@ void main() {
       clientId: 'abc.access',
       clientSecret: 's3cret',
     );
-    WatchConfig withEdge(EdgeAccess? edge) =>
+    WatchConfig withEdge(GatewayCredential? edge) =>
         WatchConfig(profile: _workshop, apiKey: 'bb_secret', edge: edge);
 
     testWidgets('rides along on a silent adopt, stored and presented', (

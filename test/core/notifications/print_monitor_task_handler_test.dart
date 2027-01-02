@@ -1,6 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:app_server/app_server.dart';
+import 'package:bambuddy_mobile/core/api/tls_overrides.dart';
 import 'package:app_util/app_util.dart' show DemoHttpClientAdapter;
 import 'package:bambuddy_mobile/core/diagnostics/report_config.dart';
 import 'package:bambuddy_mobile/core/format/datetime_format.dart';
@@ -11,7 +15,11 @@ import 'package:bambuddy_mobile/features/notifications/print_monitor.dart'
     show alertBandWidth;
 import 'package:bambuddy_mobile/core/notifications/background_sync.dart';
 import 'package:bambuddy_mobile/core/notifications/notification_prefs.dart';
+import 'package:bambuddy_mobile/core/models/printer_provider.dart';
 import 'package:bambuddy_mobile/core/notifications/print_monitor_task_handler.dart';
+import 'package:bambuddy_mobile/core/notifications/server_watch.dart';
+import 'package:bambuddy_mobile/core/widget/widget_publisher.dart';
+import 'package:bambuddy_mobile/core/widget/widget_store.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 // Not re-exported by the library above, and the only seam the plugin offers:
 // swapping this out is what keeps `stopService` off a channel no test has.
@@ -24,6 +32,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers.dart';
+import '../../helpers/two_addresses.dart';
 
 /// Stands in for the plugin's platform channel, which a test has no engine for.
 ///
@@ -97,6 +106,95 @@ void main() {
     });
   });
 
+  test(
+    'the service changes address on its own, and hears of an edit',
+    () async {
+      final mocked = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = mocked);
+      addTearDown(() => useTls(null, null));
+      final remote = await HeardServer.start();
+      final home = await HeardServer.start();
+      final network = FakeNetwork(const NotOnWifi());
+      final networks = FakeHomeNetworks();
+      Future<void> store({String? localUrl}) async =>
+          (await SharedPreferences.getInstance()).setString(
+            'server_profile',
+            jsonEncode(
+              ServerProfile(
+                id: 'srv',
+                baseUrl: remote.url,
+                localUrl: localUrl,
+                authMode: AuthMode.none,
+              ).toJson(),
+            ),
+          );
+      SharedPreferences.setMockInitialValues({});
+      await store();
+      final handler = PrintMonitorTaskHandler(
+        homeNetworks: networks,
+        network: network,
+      );
+      addTearDown(() => handler.onDestroy(DateTime.now(), false));
+      await handler.onStart(DateTime.now(), TaskStarter.developer);
+      await until(() => remote.hasSocket, 'the socket');
+      expect((network.reads, networks.reads), (0, 0), reason: 'one address');
+
+      // The app, in its own isolate.
+      networks.saved = {
+        'srv': ['Home'],
+      };
+      await store(localUrl: home.url);
+      handler.onReceiveData(BackgroundSync.servers.message);
+      await until(() => network.reads > 0, 'the network');
+      expect(home.asked, isEmpty);
+
+      network.move(homeWifi);
+      await until(() => home.hasSocket, 'the socket at home');
+      await until(() => !remote.hasSocket, 'the old one closed');
+
+      network.move(const NotOnWifi());
+      await until(() => remote.hasSocket, 'the socket away from home');
+    },
+  );
+
+  test('an edit made while the service starts is not lost', () async {
+    final mocked = HttpOverrides.current;
+    HttpOverrides.global = null;
+    addTearDown(() => HttpOverrides.global = mocked);
+    addTearDown(() => useTls(null, null));
+    final remote = await HeardServer.start();
+    final home = await HeardServer.start();
+    SharedPreferences.setMockInitialValues({
+      'server_profile': jsonEncode(
+        ServerProfile(
+          id: 'srv',
+          baseUrl: remote.url,
+          localUrl: home.url,
+          authMode: AuthMode.none,
+        ).toJson(),
+      ),
+    });
+    final networks = _SlowNetworks();
+    final handler = PrintMonitorTaskHandler(
+      homeNetworks: networks,
+      network: FakeNetwork(homeWifi),
+    );
+    addTearDown(() => handler.onDestroy(DateTime.now(), false));
+    final started = handler.onStart(DateTime.now(), TaskStarter.developer);
+    await until(() => networks.reads > 0, 'the service reading the networks');
+
+    networks.saved = {
+      'srv': ['Home'],
+    };
+    handler.onReceiveData(BackgroundSync.servers.message);
+    await pumpEventQueue();
+    networks.gate.complete();
+    await started;
+
+    await until(() => home.hasSocket, 'the socket at home');
+  });
+
   // The wiring itself, on the demo: its server lives in the process, so the
   // service can really start, fetch the printer list and publish. The real tick
   // is half an hour; here it is a few hundred milliseconds.
@@ -162,6 +260,27 @@ void main() {
 
     bool showsTwoPrinting() => now()?['title'] == '2 printing';
 
+    test('the monitor is told each listed printer\'s firmware', () async {
+      // Only a Printbuddy's demo has a printer that is not a Bambu.
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'server_profile',
+        jsonEncode(
+          const ServerProfile(
+            baseUrl: DemoConfig.printbuddyBaseUrl,
+            authMode: AuthMode.none,
+          ).toJson(),
+        ),
+      );
+      handler = PrintMonitorTaskHandler();
+      await handler!.onStart(DateTime.now(), TaskStarter.developer);
+
+      await until(() => handler!.providers.isNotEmpty, what: 'the roster');
+
+      expect(handler!.providers[1], PrinterProvider.bambu);
+      expect(handler!.providers[9], PrinterProvider.klipper);
+    });
+
     test(
       'stops being counted on the ongoing notification, and stays gone',
       () async {
@@ -196,6 +315,97 @@ void main() {
         );
       },
     );
+
+    group('the widgets', () {
+      const widgets = MethodChannel('home_widget');
+      late int writes, asked;
+      late bool refuse;
+      Future<void>? held;
+
+      setUp(() {
+        writes = asked = 0;
+        refuse = false;
+        held = null;
+        WidgetPublisher.forget();
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(widgets, (call) async {
+              final args = call.arguments;
+              // The publisher reads the same key, for the covers now drawn.
+              if (call.method == 'saveWidgetData' &&
+                  args is Map &&
+                  args['id'] == 'fleet') {
+                asked++;
+                if (refuse) throw PlatformException(code: 'x');
+                writes++;
+              }
+              if (call.method == 'getInstalledWidgets') {
+                if (held case final h?) await h;
+                return [
+                  {
+                    'widgetId': 5,
+                    'androidClassName': 'a.${WidgetStore.singleProvider}',
+                    'label': '',
+                  },
+                ];
+              }
+              return call.method == 'getWidgetData' ? null : true;
+            });
+        addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(widgets, null);
+          WidgetPublisher.coverRetryEvery = const Duration(minutes: 1);
+        });
+      });
+
+      test(
+        'what was being written when the service ended is dropped',
+        () async {
+          final slow = Completer<void>();
+          held = slow.future;
+          await handler!.onStart(DateTime.now(), TaskStarter.developer);
+          await until(showsTwoPrinting, what: 'two printers printing');
+          await handler!.onDestroy(DateTime.now(), false);
+          slow.complete();
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+          expect(writes, 0);
+        },
+      );
+
+      // The refresh tick is 150 ms here, the demo's frames 3 s apart.
+      test('a refused write is made good without a new frame', () async {
+        refuse = true;
+        await handler!.onStart(DateTime.now(), TaskStarter.developer);
+        await until(() => asked > 0, what: 'the refused write');
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        refuse = false;
+        await Future<void>.delayed(const Duration(seconds: 1));
+        expect(writes, greaterThan(0));
+      });
+
+      // No path provider here, so every cover fails.
+      test('a missing cover is asked for again with no new frame', () async {
+        WidgetPublisher.coverRetryEvery = const Duration(milliseconds: 100);
+        await handler!.onStart(DateTime.now(), TaskStarter.developer);
+        await until(() => writes > 0, what: 'the first write');
+        // The demo's first frames, one per printer, are over by then.
+        await Future<void>.delayed(const Duration(seconds: 1));
+        final before = writes;
+        await Future<void>.delayed(const Duration(seconds: 1));
+        expect(writes - before, greaterThanOrEqualTo(5));
+
+        refuse = true;
+        asked = 0;
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        expect(asked, lessThan(30), reason: 'a refused write is no busy loop');
+        refuse = false;
+
+        await handler!.onDestroy(DateTime.now(), false);
+        await pumpEventQueue();
+        final after = writes;
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        expect(writes, after, reason: 'none once the service has ended');
+      });
+    });
 
     // No frame follows when every printer is gone, so nothing but the roster
     // check can end the notification.
@@ -600,4 +810,16 @@ void main() {
       expect(records.last['native'], false);
     });
   });
+}
+
+/// Answers its first read late, with what was stored when it was asked.
+class _SlowNetworks extends FakeHomeNetworks {
+  final gate = Completer<void>();
+
+  @override
+  Future<List<String>> read(String serverId) async {
+    final stored = await super.read(serverId);
+    await gate.future;
+    return stored;
+  }
 }

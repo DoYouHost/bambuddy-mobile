@@ -1,20 +1,25 @@
+import 'package:bambuddy_mobile/core/format/duration_format.dart';
 import 'package:bambuddy_mobile/core/models/cost_center.dart';
 import 'package:bambuddy_mobile/core/models/library_file.dart';
 import 'package:bambuddy_mobile/core/models/library_folder.dart';
 import 'package:bambuddy_mobile/core/models/library_stats.dart';
 import 'package:bambuddy_mobile/core/models/library_tag.dart';
+import 'package:bambuddy_mobile/core/models/plate_list.dart';
 import 'package:bambuddy_mobile/core/api/server_version_service.dart';
 import 'package:bambuddy_mobile/data/library_repository.dart';
 import 'package:bambuddy_mobile/data/queue_repository.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/files/file_manager_providers.dart';
 import 'package:bambuddy_mobile/features/files/file_manager_screen.dart';
+import 'package:bambuddy_mobile/features/files/version_group_tile.dart';
 import 'package:bambuddy_mobile/features/pipelines/pipelines_providers.dart';
 import 'package:bambuddy_mobile/features/slicer/slice_providers.dart';
 import 'package:bambuddy_mobile/features/queue/queue_edit_screen.dart';
+import 'package:bambuddy_mobile/l10n/app_localizations.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart' show StateProvider;
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -29,8 +34,13 @@ class _FakeNotifier extends FileManagerNotifier {
   _FakeNotifier(this._state);
   final FileManagerState _state;
 
+  int refreshes = 0;
+
   @override
   Future<FileManagerState> build() async => _state;
+
+  @override
+  Future<void> refresh() async => refreshes++;
 }
 
 LibraryFile _file({
@@ -43,6 +53,8 @@ LibraryFile _file({
   int photoCount = 0,
   String? externalUrl,
   int? folderId,
+  int? printTimeSeconds,
+  String? createdBy,
 }) => LibraryFile(
   id: id,
   folderId: folderId,
@@ -55,6 +67,9 @@ LibraryFile _file({
   variantGroupId: variantGroupId,
   photoCount: photoCount,
   externalUrl: externalUrl,
+  printTimeSeconds: printTimeSeconds,
+  slicedForModel: createdBy == null ? null : 'P2S',
+  createdByUsername: createdBy,
 );
 
 void main() {
@@ -69,6 +84,9 @@ void main() {
     List<LibraryTag>? tags = const [],
     bool fileExtras = false,
     Size size = const Size(411, 866),
+    List<Override> extra = const [],
+    double textScale = 1,
+    Locale? locale,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -89,7 +107,13 @@ void main() {
         slicerEnabledProvider.overrideWithValue(AsyncValue.data(slicerEnabled)),
         canRunPipelinesProvider.overrideWithValue(AsyncData(canRunPipelines)),
         libraryFileExtrasProvider.overrideWithValue(AsyncData(fileExtras)),
+        ...extra,
       ],
+      builder: (context, child) => Localizations.override(
+        context: context,
+        locale: locale,
+        child: textScaled(textScale)(context, child),
+      ),
     );
     await tester.pumpAndSettle();
   }
@@ -174,6 +198,71 @@ void main() {
         expect(find.byIcon(Icons.account_tree_outlined), findsOneWidget);
       },
     );
+  });
+
+  group('a refresh', () {
+    late ScriptedAdapter server;
+    late ProviderContainer container;
+
+    setUp(() async {
+      // Every listing holds as many files as requests made so far, so a list
+      // read again is told from one carried over.
+      var asked = 0;
+      server = ScriptedAdapter((o) {
+        if (!o.path.endsWith('/files')) return jsonReply(const <Object>[]);
+        asked++;
+        return jsonReply([
+          for (var i = 1; i <= asked; i++)
+            {
+              'id': i,
+              'filename': 'benchy $i.3mf',
+              'file_type': '3mf',
+              'file_size': 1,
+              'print_count': 0,
+            },
+        ]);
+      });
+      container = ProviderContainer(
+        overrides: [
+          noServerProfileOverride,
+          libraryRepositoryProvider.overrideWithValue(
+            LibraryRepository(testDio()..httpClientAdapter = server),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(fileManagerProvider, (_, _) {});
+      await container.read(fileManagerProvider.future);
+    });
+
+    FileManagerNotifier notifier() =>
+        container.read(fileManagerProvider.notifier);
+    FileManagerState state() =>
+        container.read(fileManagerProvider).requireValue;
+
+    test('keeps the search and the type filter, and reads again', () async {
+      await notifier().setQuery('benchy');
+      notifier().setType('3mf');
+      final before = state().allFiles!.length;
+
+      await notifier().refresh();
+
+      expect(state().query, 'benchy');
+      expect(state().typeFilter, '3mf');
+      expect(state().allFiles!.length, greaterThan(before));
+    });
+
+    test('keeps what was typed and picked while it was loading', () async {
+      final reload = notifier().refresh();
+      final search = notifier().setQuery('benchy');
+      notifier().setType('3mf');
+      await Future.wait([reload, search]);
+
+      expect(state().query, 'benchy');
+      expect(state().typeFilter, '3mf');
+      expect(state().allFiles, isNotNull);
+      expect(state().searching, isFalse);
+    });
   });
 
   group('selection mode', () {
@@ -967,6 +1056,44 @@ void main() {
       expect(find.text(pl.sliceAction), findsNothing);
     });
 
+    testWidgets('backing out of the slice form reloads nothing', (
+      tester,
+    ) async {
+      final file = _file();
+      await pump(tester, file: file);
+      final notifier =
+          ProviderScope.containerOf(
+                tester.element(find.byType(FileManagerScreen)),
+              ).read(fileManagerProvider.notifier)
+              as _FakeNotifier;
+      await openFileSheet(tester, file);
+      await tester.tap(byLogId('file_actions.slice'));
+      await tester.pump(const Duration(seconds: 1));
+
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pumpAndSettle();
+
+      expect(notifier.refreshes, 0);
+    });
+
+    testWidgets('a started slice reloads the listing', (tester) async {
+      final file = _file();
+      await pump(tester, file: file);
+      final notifier =
+          ProviderScope.containerOf(
+                tester.element(find.byType(FileManagerScreen)),
+              ).read(fileManagerProvider.notifier)
+              as _FakeNotifier;
+      await openFileSheet(tester, file);
+      await tester.tap(byLogId('file_actions.slice'));
+      await tester.pump(const Duration(seconds: 1));
+
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop(true);
+      await tester.pumpAndSettle();
+
+      expect(notifier.refreshes, 1);
+    });
+
     testWidgets('a gcode file offers printing, not slicing', (tester) async {
       // Already sliced: there is nothing to re-slice, so the row is gone.
       final file = _file(filename: 'ready.gcode', fileType: 'gcode');
@@ -1499,7 +1626,7 @@ void main() {
       expect(byLogId('files.move_target'), findsWidgets, reason: 'still open');
     });
 
-    for (final scale in const [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('a deep tree with long names lays out at ${scale}x text', (
         tester,
       ) async {
@@ -1524,6 +1651,303 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+  });
+
+  group('print time', () {
+    const name = 'part4_panel_clips_P2S.gcode.3mf';
+    LibraryFile sliced({
+      String filename = name,
+      int? seconds = 5040,
+      String type = 'gcode.3mf',
+    }) => _file(
+      filename: filename,
+      fileType: type,
+      printTimeSeconds: seconds,
+      createdBy: 'anna',
+    );
+    PlateList plates(List<int?> times) => PlateList.fromJson({
+      'plates': [
+        for (final (i, time) in times.indexed)
+          {'index': i + 1, 'print_time_seconds': time},
+      ],
+    });
+    Override answering(
+      PlateList list, {
+      Duration after = Duration.zero,
+      List<Object>? asked,
+    }) => plateListProvider.overrideWith((ref, key) async {
+      asked?.add(key);
+      await Future<void>.delayed(after);
+      return list;
+    });
+    Finder besidePrint(int seconds) => find.descendant(
+      of: byLogId('file_actions.print'),
+      matching: find.text(formatSeconds(pl, seconds)),
+    );
+
+    testWidgets('takes the place of a type the name already says', (
+      tester,
+    ) async {
+      await pump(tester, file: sliced());
+      expect(
+        find.text('${formatSeconds(pl, 5040)} · 1.0 KB · P2S · anna'),
+        findsOneWidget,
+      );
+    });
+
+    for (final (why, file) in [
+      ('a type the name does not say', sliced(filename: 'clips.3mf')),
+      ('a zero time', sliced(seconds: 0)),
+      ('no time', sliced(seconds: null)),
+    ]) {
+      testWidgets('leaves the row as it was for $why', (tester) async {
+        await pump(tester, file: file);
+        expect(find.text('GCODE.3MF · 1.0 KB · P2S · anna'), findsOneWidget);
+      });
+    }
+
+    /// The row's line of facts, and whether the row cut any of it.
+    (String, bool) facts(WidgetTester tester) {
+      final line = find.textContaining(' · P2S · anna');
+      return (
+        tester.widget<Text>(line).data!,
+        tester
+            .renderObject<RenderParagraph>(
+              find.descendant(of: line, matching: find.byType(RichText)),
+            )
+            .didExceedMaxLines,
+      );
+    }
+
+    // `3mf` is what servers before #1600 stored for a sliced upload.
+    for (final (type, width) in [
+      ('gcode.3mf', 360.0),
+      ('3mf', 360.0),
+      ('3mf', 290.0),
+    ]) {
+      for (final locale in AppLocalizations.supportedLocales) {
+        testWidgets('cuts nothing off a $type row, $locale, $width dp', (
+          tester,
+        ) async {
+          Future<(String, bool)> row(int? seconds) async {
+            await tester.pumpWidget(const SizedBox());
+            await pump(
+              tester,
+              file: sliced(seconds: seconds, type: type),
+              locale: locale,
+              size: Size(width, 780),
+            );
+            return facts(tester);
+          }
+
+          final (_, cutBefore) = await row(null);
+          final (line, cut) = await row(45900);
+          expect(cut && !cutBefore, isFalse, reason: line);
+        });
+      }
+    }
+
+    // Every width at once: the line changes its mind at one of them, and a line
+    // measured otherwise than it is drawn is cut only right there.
+    for (final (how, media)
+        in <(String, MediaQueryData Function(MediaQueryData))>[
+          ('plain', (m) => m),
+          ('bold', (m) => m.copyWith(boldText: true)),
+          (
+            'spaced',
+            (m) => m.applyTextStyleOverrides(
+              lineHeightScaleFactorOverride: null,
+              letterSpacingOverride: 1.5,
+              wordSpacingOverride: 4,
+              paragraphSpacingOverride: null,
+            ),
+          ),
+        ]) {
+      for (final scale in [1.0, ...testTextScales]) {
+        testWidgets('is cut at no width the type is not, $how text $scale', (
+          tester,
+        ) async {
+          const rest = ['1.0 KB', 'P2S', 'anna'];
+          const widths = 900;
+          Future<List<(String, bool)>> lines(List<String>? other) async {
+            await pumpPhone(
+              tester,
+              SingleChildScrollView(
+                child: Column(
+                  children: [
+                    for (var width = 1; width <= widths; width++)
+                      SizedBox(
+                        width: width.toDouble(),
+                        child: FileCardTitle(
+                          'a',
+                          facts: const ['3MF', ...rest],
+                          factsIfNoCost: other,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              builder: (context, child) => textScaled(scale)(
+                context,
+                Builder(
+                  builder: (context) => MediaQuery(
+                    data: media(MediaQuery.of(context)),
+                    child: child!,
+                  ),
+                ),
+              ),
+            );
+            return [
+              for (final line in tester.renderObjectList<RenderParagraph>(
+                find.descendant(
+                  of: find.textContaining(' · anna'),
+                  matching: find.byType(RichText),
+                ),
+              ))
+                (line.text.toPlainText(), line.didExceedMaxLines),
+            ];
+          }
+
+          tester.view.physicalSize = const Size(1000, 800);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          final before = await lines(null);
+          final after = await lines(const ['12h 45min', ...rest]);
+          expect(after, hasLength(widths));
+          expect(after.first.$1, startsWith('3MF'));
+          expect(after.last.$1, startsWith('12h'));
+          expect([
+            for (final (i, (_, cut)) in after.indexed)
+              if (cut && !before[i].$2) i + 1,
+          ], isEmpty);
+        });
+      }
+    }
+
+    testWidgets('gives way to a short type when the row is full', (
+      tester,
+    ) async {
+      final file = sliced(seconds: 45900, type: '3mf');
+      await pump(tester, file: file, size: const Size(290, 780));
+      expect(facts(tester).$1, startsWith('3MF · '));
+    });
+
+    testWidgets('beside Print is that of the plate the form opens on', (
+      tester,
+    ) async {
+      final file = sliced(seconds: 11700);
+      await pump(
+        tester,
+        file: file,
+        extra: [
+          answering(plates([7500, 4200])),
+        ],
+      );
+      await openFileSheet(tester, file);
+      expect(besidePrint(7500), findsOneWidget);
+      expect(besidePrint(11700), findsNothing);
+    });
+
+    for (final scale in [1.0, ...testTextScales]) {
+      for (final locale in AppLocalizations.supportedLocales) {
+        testWidgets('moves nothing in the menu, $locale, text $scale', (
+          tester,
+        ) async {
+          final asked = <Object>[];
+          await pump(
+            tester,
+            file: sliced(seconds: 45900),
+            size: const Size(360, 780),
+            textScale: scale,
+            locale: locale,
+            extra: [
+              answering(
+                plates([null]),
+                after: const Duration(seconds: 5),
+                asked: asked,
+              ),
+            ],
+          );
+          await tester.tap(find.text(name));
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          List<Rect> tiles() => [
+            for (final id in ['print', 'preview_gcode'])
+              tester.getRect(byLogId('file_actions.$id')),
+          ];
+          final before = tiles();
+          final texts = find.descendant(
+            of: byLogId('file_actions.print'),
+            matching: find.byType(Text),
+          );
+          expect(texts, findsOneWidget);
+          await tester.pump(const Duration(seconds: 5));
+          await tester.pumpAndSettle();
+          expect(texts, findsNWidgets(2));
+          expect(tiles(), before);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
+    for (final width in [200.0, 240.0, 320.0]) {
+      testWidgets('never pushes the word Print out, $width dp', (tester) async {
+        for (final locale in AppLocalizations.supportedLocales) {
+          final heights = <double>{};
+          for (final time in [null, 45900]) {
+            await tester.pumpWidget(const SizedBox());
+            await pump(
+              tester,
+              file: sliced(seconds: 45900),
+              size: Size(width, 780),
+              textScale: testTextScales.last,
+              locale: locale,
+              extra: [
+                answering(time == null ? PlateList.none : plates([time])),
+              ],
+            );
+            // Whatever the list behind the sheet does this narrow is not it.
+            tester.takeException();
+            await tester.tap(find.text(name));
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: '$locale $time');
+            heights.add(tester.getSize(byLogId('file_actions.print')).height);
+            final shown = find.descendant(
+              of: byLogId('file_actions.print'),
+              matching: find.byType(FittedBox),
+            );
+            if (shown.evaluate().isEmpty) continue;
+            final text = find.descendant(
+              of: shown,
+              matching: find.byType(RichText),
+            );
+            expect(
+              tester.getRect(text).width,
+              greaterThanOrEqualTo(
+                tester.getSize(text).width / testTextScales.last - 0.01,
+              ),
+              reason: '$locale: too small to read',
+            );
+          }
+          expect(heights, hasLength(1), reason: '$locale');
+        }
+      });
+    }
+
+    testWidgets('asks for no plates when the file has no time', (tester) async {
+      final asked = <Object>[];
+      final file = sliced(seconds: null);
+      await pump(
+        tester,
+        file: file,
+        extra: [
+          answering(plates([null]), asked: asked),
+        ],
+      );
+      await openFileSheet(tester, file);
+      expect(byLogId('file_actions.print'), findsOneWidget);
+      expect(asked, isEmpty);
+    });
   });
 }
 

@@ -53,7 +53,9 @@ void main() {
     test('a bound spool gives its slot a name and grams', () async {
       // The seed loads PLA in AMS 0 slot 1 (global 0).
       final printerId =
-          ((await dio.get<List<dynamic>>('/api/v1/printers/')).data!.first
+          ((await dio.get<List<dynamic>>(
+                    '/api/v1/printers/',
+                  )).data!.firstWhere(isSeededRow)
                   as Map<String, dynamic>)['id']
               as int;
       final shelf = NativeInventorySource(dio);
@@ -94,7 +96,9 @@ void main() {
 
     test('a re-read is accepted for the seeded printer', () async {
       final printerId =
-          ((await dio.get<List<dynamic>>('/api/v1/printers/')).data!.first
+          ((await dio.get<List<dynamic>>(
+                    '/api/v1/printers/',
+                  )).data!.firstWhere(isSeededRow)
                   as Map<String, dynamic>)['id']
               as int;
       await expectLater(

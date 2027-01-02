@@ -1218,7 +1218,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get archiveFilamentSaved => '耗材重量已保存';
 
   @override
-  String get archiveFilamentUnsupported => '该服务器尚不支持手动填写耗材重量，请更新 bambuddy。';
+  String get archiveFilamentUnsupported => '该服务器尚不支持手动填写耗材重量，请更新服务器。';
 
   @override
   String get archiveHasTimelapse => '有延时摄影';
@@ -1862,14 +1862,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String widgetMultiMore(int count) {
-    return '还有 $count 台';
-  }
-
-  @override
-  String get widgetMultiGaugeLabel => '打印中';
-
-  @override
   String widgetMultiIdleCount(int count) {
     return '$count 台空闲';
   }
@@ -1926,12 +1918,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get serverRequiresAuth => '该服务器需要身份验证';
-
-  @override
-  String get authModeApiKey => 'API 密钥（推荐）';
-
-  @override
-  String get authModeLogin => '用户名与密码';
 
   @override
   String get apiKeyExplain => 'API 密钥不会过期且权限受限。请在服务器上创建：设置 → API 密钥。';
@@ -2129,7 +2115,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get errMalformedResponse => '服务器返回内容格式错误';
 
   @override
-  String get errNotBambuddy => '该地址不是 Bambuddy 服务器——请检查端口，并去掉地址后面的路径。';
+  String get errNotBambuddy => '该地址不是兼容 Bambuddy 的服务器——请检查端口，并去掉地址后面的路径。';
 
   @override
   String get errInvalidCredentials => '用户名或密码错误';
@@ -2164,9 +2150,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String notifOngoingBody(int percent, String eta) {
     return '$percent% · 预计 $eta 完成';
   }
-
-  @override
-  String get notifEtaSoon => '即将完成';
 
   @override
   String get demoSettingsSection => '演示';
@@ -3375,8 +3358,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get inventoryBulkEditUnsupported =>
-      '该服务器版本过旧，不支持批量编辑。请更新 bambuddy，或逐个编辑料盘。';
+  String get inventoryBulkEditUnsupported => '该服务器版本过旧，不支持批量编辑。请更新服务器，或逐个编辑料盘。';
 
   @override
   String get inventoryBulkEditConfirmSuppliers => '供应商会添加到每个所选料盘。';
@@ -3464,7 +3446,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inventoryLabelsShare => '分享 PDF 而不打印';
 
   @override
-  String get inventoryLabelsPickTemplate => '选择要打印的标签尺寸：';
+  String get inventoryLabelsPickTemplate => '打印到什么上面？';
 
   @override
   String inventoryLabelsTooMany(int max) {
@@ -6221,7 +6203,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get plateClearNeedsOnline =>
-      '该服务器仅在打印机连接时才能释放打印板状态。请更新 bambuddy，以便在打印机断电时也能操作。';
+      '该服务器仅在打印机连接时才能释放打印板状态。请更新服务器，以便在打印机断电时也能操作。';
 
   @override
   String get pfmTitle => '文件管理';
@@ -8066,7 +8048,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get outcomeCleared => '判定已移除';
 
   @override
-  String get outcomeUnsupported => '服务器未保存该判定。请更新 bambuddy 以记录打印结果。';
+  String get outcomeUnsupported => '服务器未保存该判定。请更新服务器以记录打印结果。';
 
   @override
   String get queueOptConfirmOutcome => '询问打印结果';
@@ -10207,107 +10189,46 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get errEdgeAccessRequired => '服务器位于 Cloudflare Access 之后';
+  String get errEdgeAccessRequired => '服务器位于登录网关之后';
 
   @override
-  String get errEdgeAccessRejected => 'Cloudflare Access 未接受已保存的凭据';
-
-  @override
-  String get edgeAccessTitle => 'Cloudflare Access';
+  String get errEdgeAccessRejected => '登录网关拒绝了已保存的登录或凭据';
 
   @override
   String get edgeAccessSetUp => '设置';
 
   @override
-  String get edgeAccessServiceToken => '服务令牌';
-
-  @override
-  String get edgeAccessServiceTokenHint => '可在后台运行，因此提醒和手表照常工作。';
-
-  @override
-  String get edgeAccessClientId => '客户端 ID';
-
-  @override
-  String get edgeAccessClientSecret => '客户端密钥';
-
-  @override
-  String edgeAccessFor(String host) {
-    return '用于 $host';
-  }
-
-  @override
-  String edgeAccessConfigured(String host) {
-    return '$host 的服务令牌';
-  }
-
-  @override
-  String get edgeAccessSave => '保存';
-
-  @override
-  String get edgeAccessRemove => '移除';
-
-  @override
-  String get edgeAccessRemoveTitle => '移除 Cloudflare Access？';
-
-  @override
   String get edgeAccessRemoveMessage => '重新设置之前，应用无法连接此服务器。';
-
-  @override
-  String get edgeAccessRecommended => '推荐';
-
-  @override
-  String get edgeAccessBrowser => '浏览器登录';
-
-  @override
-  String get edgeAccessBrowserHint => '会过期，需要手动重新登录。';
 
   @override
   String get edgeAccessSignIn => '登录';
 
   @override
-  String get edgeAccessWarnTitle => '浏览器登录会过期';
-
-  @override
-  String get edgeAccessWarnMessage =>
-      'Cloudflare 会话结束后，提醒、常驻通知、小组件和手表将停止工作，直到重新登录。服务令牌无需登录。部分提供商（包括 Google）拒绝在内嵌浏览器中登录；此时请改用服务令牌。';
-
-  @override
-  String get edgeAccessWarnConfirm => '仍然继续';
-
-  @override
-  String get edgeAccessWarnUseToken => '使用服务令牌';
-
-  @override
   String get edgeAccessSignInFailed => '页面未能加载。';
 
   @override
-  String edgeAccessConfiguredBrowser(String host) {
-    return '$host 的浏览器登录';
-  }
-
-  @override
-  String get notifEdgeSessionTitle => 'Cloudflare 会话已过期';
+  String get notifEdgeSessionTitle => '网关登录已过期';
 
   @override
   String get notifEdgeSessionBody => '提醒已关闭。请重新登录以恢复。';
 
   @override
-  String get notifEvtEdgeSession => 'Cloudflare Access';
+  String get notifEvtEdgeSession => '登录网关';
 
   @override
-  String get notifEvtEdgeSessionDesc => 'Cloudflare 不再接受应用的登录或服务令牌、提醒停止时';
+  String get notifEvtEdgeSessionDesc => '登录网关不再接受应用的登录或固定凭据、提醒停止时';
 
   @override
-  String get edgeSessionBanner => 'Cloudflare 会话已过期';
+  String get edgeSessionBanner => '网关登录已过期';
 
   @override
-  String get notifEdgeTokenTitle => 'Cloudflare 拒绝了服务令牌';
+  String get notifEdgeTokenTitle => '网关拒绝了固定凭据';
 
   @override
-  String get notifEdgeTokenBody => '提醒已关闭。请更换服务令牌以恢复。';
+  String get notifEdgeTokenBody => '提醒已关闭。请更换固定凭据以恢复。';
 
   @override
-  String get edgeTokenBanner => 'Cloudflare 拒绝了服务令牌';
+  String get edgeTokenBanner => '网关拒绝了固定凭据';
 
   @override
   String get amsUnloadAll => '全部卸载';
@@ -11518,9 +11439,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get labelServerPrintNote => '将在标签打印机上以黑白打印。';
 
   @override
-  String get labelServerPrintMono => '标签打印机始终以黑白打印。';
-
-  @override
   String labelServerPrintWrongTape(String media) {
     return '标签打印机装的是 $media 标签带。';
   }
@@ -11647,67 +11565,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get newsPostGone => '这篇文章已不可用。';
 
   @override
-  String get usageSectionTitle => '使用统计';
-
-  @override
-  String get usageSwitchTitle => '匿名使用统计';
-
-  @override
   String get usageSwitchDesc => '每天一次：使用了哪些界面和按钮。不含打印机名称、文件或密码。关闭后不会发送任何内容。';
-
-  @override
-  String get usageDetailsTitle => '发送的内容';
-
-  @override
-  String get usageDetailsSubtitle => '清单和示例';
-
-  @override
-  String get usagePromptTitle => '帮助改进应用？';
 
   @override
   String get usagePromptBody => '我们每天发送一次匿名记录，说明使用了哪些界面和按钮。不含打印机名称、文件或密码。';
 
   @override
-  String get usagePromptDetails => '具体发送哪些内容';
-
-  @override
-  String get usagePromptAllow => '同意';
-
-  @override
-  String get usagePromptDecline => '不用了';
-
-  @override
-  String get usageSentHeader => '发送';
-
-  @override
-  String get usageSentScreens => '打开过的界面';
-
-  @override
   String get usageSentScreensEx => '例如：队列';
-
-  @override
-  String get usageSentTaps => '按下过的按钮';
 
   @override
   String get usageSentTapsEx => '例如：添加到队列';
 
   @override
-  String get usageSentWrites => '服务器接受的写入操作';
-
-  @override
   String get usageSentWritesEx => '例如：开始打印';
-
-  @override
-  String get usageSentSystem => '应用和 Android 版本、语言';
-
-  @override
-  String get usageSentNote => '每天最多一次，不含次数和使用时间。';
-
-  @override
-  String get usageExampleHeader => '示例：一天';
-
-  @override
-  String get usageNotSentHeader => '不发送';
 
   @override
   String get usageNotSentNames => '打印机、文件和耗材的名称';
@@ -11716,11 +11586,1222 @@ class AppLocalizationsZh extends AppLocalizations {
   String get usageNotSentSecrets => '服务器地址、密码和密钥';
 
   @override
-  String get usageNotSentDevice => '手机型号';
-
-  @override
   String get usageSentServer => 'bambuddy 服务器版本，仅数字';
 
   @override
-  String get usageServerNote => '使用开源软件 Aptabase 统计，数据保存在开发者自己的服务器上。';
+  String get addPrinterType => '打印机类型';
+
+  @override
+  String get addPrinterHost => '主机名或 IP 地址';
+
+  @override
+  String get addPrinterPrinterUuid => '打印机 UUID';
+
+  @override
+  String get addPrinterOctoprintUrl => 'OctoPrint 网址';
+
+  @override
+  String get addPrinterApiUrl => 'API 网址（可选）';
+
+  @override
+  String get addPrinterApiUrlHelp => '仅在使用其他端口或反向代理时填写。';
+
+  @override
+  String get addPrinterTokenOptional => 'API 令牌（可选）';
+
+  @override
+  String get addPrinterApiKey => 'API 密钥';
+
+  @override
+  String get addPrinterPassword => '密码或 API 密钥';
+
+  @override
+  String get addPrinterAccessToken => '访问令牌';
+
+  @override
+  String get addPrinterUsername => '用户名';
+
+  @override
+  String get addPrinterUsernameHelp => '留空则使用 maker。';
+
+  @override
+  String get addPrinterRevealSecret => '显示密钥或令牌';
+
+  @override
+  String get addPrinterHideSecret => '隐藏密钥或令牌';
+
+  @override
+  String get addPrinterConnectionNoteHttp =>
+      '服务器会在保存前验证连接，因此地址或密钥有误时会报错，且不会创建任何内容。';
+
+  @override
+  String get addPrinterErrConnectionHttp => '无法连接到打印机。请检查地址以及密钥或令牌。';
+
+  @override
+  String get addPrinterErrOctoprintKey =>
+      'OctoPrint 未接受该 API 密钥。请从其设置中复制用户或应用密钥。';
+
+  @override
+  String addPrinterErrOctoprintPermissions(String permissions) {
+    return 'OctoPrint 密钥缺少权限：$permissions。';
+  }
+
+  @override
+  String get editPrinterPowerWatts => '打印时功率 (W)';
+
+  @override
+  String get editPrinterPowerWattsHelp => '平均功耗，用于估算能耗。留空表示不设置。';
+
+  @override
+  String get editPrinterPowerWattsInvalid => '请输入 0 到 10000 之间的数字';
+
+  @override
+  String get controllerMoveUnsupported => '这台打印机的固件不接受移动指令。';
+
+  @override
+  String get controllerNoTargetControl => '这台打印机的固件不接受在此设置目标温度。';
+
+  @override
+  String get cameraNotSetUp => '此打印机尚未设置摄像头';
+
+  @override
+  String get pfmUpload => '上传文件';
+
+  @override
+  String get pfmUploading => '正在上传…';
+
+  @override
+  String get pfmUploadUnsupported => '只能向打印机发送 G-code、BGCode 和 3MF 文件';
+
+  @override
+  String pfmUploaded(String name) {
+    return '已上传 $name';
+  }
+
+  @override
+  String get pfmUploadExistsTitle => '打印机上已有此文件';
+
+  @override
+  String pfmUploadExistsBody(String name) {
+    return '此文件夹中已有 $name。';
+  }
+
+  @override
+  String get pfmKeepBoth => '保留两者';
+
+  @override
+  String get pfmReplace => '替换';
+
+  @override
+  String get pfmKeepBothDesc => '将新文件保存为带编号的副本。';
+
+  @override
+  String get pfmReplaceDesc => '覆盖打印机上的文件。';
+
+  @override
+  String get pfmPrint => '打印';
+
+  @override
+  String get pfmPrintConfirmTitle => '开始打印？';
+
+  @override
+  String pfmPrintConfirmBody(String file, String printer) {
+    return '现在在 $printer 上打印 $file？确认后立即开始。';
+  }
+
+  @override
+  String pfmPrintStarted(String file) {
+    return '正在打印 $file';
+  }
+
+  @override
+  String get demoServerBody => '你使用哪种服务器？';
+
+  @override
+  String get demoBambuddyDesc => 'Bambu Lab 打印机';
+
+  @override
+  String get demoPrintbuddyDesc => '还支持 Klipper 和 OctoPrint';
+
+  @override
+  String editPrinterAbrasiveWearCost(String currency) {
+    return '磨蚀性耗材每打印小时磨损成本（$currency）';
+  }
+
+  @override
+  String get editPrinterAbrasiveWearCostHelp =>
+      '适用于碳纤维或玻璃纤维耗材（CF、GF）：按其在该次打印中的占比计费。留空则使用常规费率。';
+
+  @override
+  String queueTimeUpTo(String duration) {
+    return '最长 $duration';
+  }
+
+  @override
+  String get queueSortPosition => '顺序';
+
+  @override
+  String get queueSortSchedule => '计划';
+
+  @override
+  String get queueSortPrintTime => '打印时间';
+
+  @override
+  String get queueSortShortestFirst => '已开启“最短任务优先”，因此由服务器决定顺序。';
+
+  @override
+  String get queueTimesTitle => '各打印机型号的打印时间';
+
+  @override
+  String get ctrlDryDryerSlots => '烘干料槽';
+
+  @override
+  String get ctrlDrySlotNotLoaded => '未装载';
+
+  @override
+  String get ctrlDrySlotBypass => '旁路';
+
+  @override
+  String ctrlDryAgoDays(int count) {
+    return '$count天前';
+  }
+
+  @override
+  String ctrlDryAgoHours(int count) {
+    return '$count小时前';
+  }
+
+  @override
+  String get ctrlDryPlanLoading => '正在加载推荐设置…';
+
+  @override
+  String get ctrlDryPlanFailed => '无法加载推荐设置，改用材料预设';
+
+  @override
+  String get ctrlDryPlanNoSettings => '烘干器中的料盘都没有烘干设置，改用材料预设';
+
+  @override
+  String ctrlDryOverLimit(int count, int temp, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$temp°C 高于料槽 $slots 可承受的温度',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryWantsTemp(String spool, int temp) {
+    return '$spool 需要 $temp°C，只能部分烘干';
+  }
+
+  @override
+  String ctrlDryWantsTempSlots(String slots, int temp) {
+    return '料槽 $slots 需要 $temp°C，只能部分烘干';
+  }
+
+  @override
+  String ctrlDryTimeBy(int count, int hours, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$hours 小时由料槽 $slots 决定',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryPullOut(int temp, String spools, int safeTemp) {
+    return '$temp°C 需要先把 $spools 的耗材末端从 AMS 入口拉出；保持装载时烘干器限制在 $safeTemp°C。';
+  }
+
+  @override
+  String ctrlDryPullOutFirst(int temp) {
+    return '使用 $temp°C，我会拉出';
+  }
+
+  @override
+  String ctrlDryKeepLoaded(int temp) {
+    return '使用 $temp°C，保持装载';
+  }
+
+  @override
+  String ctrlDryNotFullyDryable(String spool) {
+    return '此 AMS 无法将 $spool 完全烘干。';
+  }
+
+  @override
+  String ctrlDryNoSettingsFor(String spool) {
+    return '$spool 没有烘干设置，不计入温度。';
+  }
+
+  @override
+  String ctrlDrySpoolSlot(String spool, int slot) {
+    return '$spool（料槽 $slot）';
+  }
+
+  @override
+  String ctrlDrySlotN(int slot) {
+    return '料槽 $slot';
+  }
+
+  @override
+  String get ctrlDryStatNow => '当前';
+
+  @override
+  String ctrlDryLeft(String time) {
+    return '剩余 $time';
+  }
+
+  @override
+  String ctrlDryOfTotal(String time) {
+    return '共 $time';
+  }
+
+  @override
+  String get ctrlDryRestart => '重新开始';
+
+  @override
+  String get ctrlDryRestartNotIdle => 'AMS 尚未完成停止上一个周期，因此没有启动新周期。请稍后再试。';
+
+  @override
+  String ctrlDrySpools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个料盘',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ctrlDryStopTitle => '停止烘干？';
+
+  @override
+  String ctrlDryStopBody(String ams) {
+    return '$ams 将立即停止加热，周期结束。';
+  }
+
+  @override
+  String get ctrlDrySlotAssign => '打开料槽以分配料盘';
+
+  @override
+  String get ctrlDryDryerSlotsUnknown => 'AMS 尚未报告其烘干器加热哪些料槽';
+
+  @override
+  String get ctrlDryRotate => '烘干时旋转料盘';
+
+  @override
+  String get ctrlDryRotateUnavailable => '此 AMS 有料槽已装载到工具头，料盘无法旋转。请先退回耗材。';
+
+  @override
+  String get externalSlotsTitle => '外置槽位';
+
+  @override
+  String get externalSlotsEdit => '命名并链接外置槽位';
+
+  @override
+  String get externalSlotsIntro =>
+      '为每个外置入口设置名称，也可以添加指向供料设备（送料器、干燥箱）页面的链接。链接可在槽位面板中打开。';
+
+  @override
+  String get externalSlotNameLink => '名称和链接';
+
+  @override
+  String get externalSlotName => '名称';
+
+  @override
+  String get externalSlotLink => '链接（可选）';
+
+  @override
+  String get externalSlotLinkInvalid => '请使用以 http:// 或 https:// 开头的地址。';
+
+  @override
+  String get externalSlotSave => '保存';
+
+  @override
+  String get externalSlotSaveFailed => '无法保存。请检查链接后重试。';
+
+  @override
+  String get externalSlotSaveError => '无法保存。请重试。';
+
+  @override
+  String get externalSlotLoadFailed => '无法加载名称。请重试。';
+
+  @override
+  String externalSlotOpen(String name) {
+    return '打开$name';
+  }
+
+  @override
+  String get externalSlotHasLink => '含链接';
+
+  @override
+  String sliceMixedHeading(int count) {
+    return '混色耗材 · $count';
+  }
+
+  @override
+  String get sliceMixedHint => '由上方耗材的薄层交替打印而成，并未装入任何槽位。';
+
+  @override
+  String sliceMixedSlot(String n) {
+    return '槽位 $n';
+  }
+
+  @override
+  String get sliceMixedTuned => '已调整';
+
+  @override
+  String get sliceMixedUnused => '不在此盘上';
+
+  @override
+  String sliceMixedTuneTitle(String n) {
+    return '调整槽位 $n';
+  }
+
+  @override
+  String sliceMixedShareOf(String name) {
+    return '$name 的占比';
+  }
+
+  @override
+  String sliceMixedRemainder(String name, int percent) {
+    return '$name：$percent%（其余）';
+  }
+
+  @override
+  String sliceMixedGradientStart(String name) {
+    return '起点 · $name';
+  }
+
+  @override
+  String sliceMixedGradientEnd(String name) {
+    return '终点 · $name';
+  }
+
+  @override
+  String get sliceMixedMinShare => '每种耗材至少保留 1%。';
+
+  @override
+  String get sliceMixedBefore => '之前';
+
+  @override
+  String get sliceMixedAfter => '新';
+
+  @override
+  String get sliceMixedReset => '重置';
+
+  @override
+  String get sliceMixedSave => '保存';
+
+  @override
+  String get sliceMixedTune => '调整';
+
+  @override
+  String get sliceMixedSublayerOff => '关闭混色子层后，渐变混色会以 50/50 交替层打印。';
+
+  @override
+  String get sliceMixedTurnOn => '开启';
+
+  @override
+  String get sliceMixedVariableLayer => '混色子层已启用。与可变层高一同使用可能影响打印质量。';
+
+  @override
+  String get sliceMixedOrca =>
+      'OrcaSlicer 无法切片混色耗材。请在设置中将切片器切换为 Bambu Studio 后再切片此项目。';
+
+  @override
+  String sliceMixedShare(String name, int percent) {
+    return '$name $percent%';
+  }
+
+  @override
+  String sliceMixedGradientRecipe(String from, String to, int start, int end) {
+    return '$from → $to，$start% → $end%';
+  }
+
+  @override
+  String sliceFilamentSettingsOpen(String slot) {
+    return '耗材设置：$slot';
+  }
+
+  @override
+  String sliceFilamentSettingsTitle(String slot) {
+    return '$slot 设置';
+  }
+
+  @override
+  String get sliceFilamentSettingsHint => '仅用于本次切片。留空的项沿用预设的值。';
+
+  @override
+  String sliceFilamentSettingsUseFile(int count) {
+    return '使用文件中的耗材设置（$count）';
+  }
+
+  @override
+  String get sliceFilamentSettingsUseFileHint =>
+      '文件作者为此耗材修改的内容，针对制作该文件的打印机调校。你输入的值优先。';
+
+  @override
+  String sliceFilamentSettingsFileValue(String value) {
+    return '文件：$value';
+  }
+
+  @override
+  String sliceFilamentSettingsUseFileValue(
+    String setting,
+    String value,
+    String slot,
+  ) {
+    return '为 $slot 使用文件中的$setting（$value）';
+  }
+
+  @override
+  String get sliceFilamentSettingsFromPreset => '来自预设';
+
+  @override
+  String get sliceFilamentSettingsNotNumber => '请输入数字';
+
+  @override
+  String get sliceFilamentSettingsNotWhole => '请输入整数';
+
+  @override
+  String sliceFilamentSettingsRange(String min, String max) {
+    return '$min 至 $max';
+  }
+
+  @override
+  String sliceFilamentSettingsRangeAbove(String min, String max) {
+    return '大于 $min，最大 $max';
+  }
+
+  @override
+  String get sliceFilamentSettingsReset => '重置';
+
+  @override
+  String sliceFilamentSettingsResetField(String setting) {
+    return '重置$setting';
+  }
+
+  @override
+  String get sliceFilamentSettingsSave => '保存';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperature => '喷嘴温度';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperatureFirstLayer => '喷嘴温度，首层';
+
+  @override
+  String get sliceFilamentSettingFlowRatio => '流量比例';
+
+  @override
+  String get sliceFilamentSettingRetractionLength => '回抽长度';
+
+  @override
+  String get sliceFilamentSettingMaxVolumetricSpeed => '最大体积速度';
+
+  @override
+  String get certProblemTitle => '证书问题';
+
+  @override
+  String get certCauseWrongAddress => '证书对应的是另一个地址';
+
+  @override
+  String get certCauseExpired => '证书已过期';
+
+  @override
+  String get certCauseNotYetValid => '证书尚未生效';
+
+  @override
+  String get certCauseIncompleteChain => '服务器没有发送完整的证书链';
+
+  @override
+  String get certCauseUnknownIssuer => '此手机不信任该签发机构';
+
+  @override
+  String certHintWrongAddress(String name, String host) {
+    return '服务器发送的证书签发给 $name，而你连接的是 $host。请改用该名称。';
+  }
+
+  @override
+  String get certHintWrongAddressNoName => '证书签发给的名称与你连接时使用的不同。请使用证书中的名称。';
+
+  @override
+  String get certHintIncompleteChain =>
+      '服务器只发送了自己的证书，还应发送完整证书链：请使用 fullchain.pem 而不是 cert.pem。';
+
+  @override
+  String get certHintUnknownIssuer =>
+      '如果这是你自己的证书颁发机构，请导入它的证书。服务器遗漏中间证书时，公共机构的证书也会出同样的问题。';
+
+  @override
+  String certHintExpired(String date) {
+    return '已于 $date 过期。请检查服务器和这部手机的时钟。';
+  }
+
+  @override
+  String certHintNotYetValid(String date) {
+    return '将于 $date 生效。请检查这部手机的时钟。';
+  }
+
+  @override
+  String get certHintOther => '此手机无法验证该证书。请与你期望的证书对比。';
+
+  @override
+  String get certSheetSent => '服务器发送的内容';
+
+  @override
+  String get certIssuedTo => '签发给';
+
+  @override
+  String get certIssuedBy => '签发者';
+
+  @override
+  String get certValid => '有效期';
+
+  @override
+  String get certFingerprint => '指纹 (SHA-256)';
+
+  @override
+  String get certCopyFingerprint => '复制指纹';
+
+  @override
+  String get certFingerprintCopied => '已复制指纹';
+
+  @override
+  String get certViewNote => '查看证书并不代表信任它。';
+
+  @override
+  String get certUnavailable => '无法从服务器读取证书。';
+
+  @override
+  String get certHintClock => '请检查服务器和这部手机的时钟。';
+
+  @override
+  String get queueSettingsWakeTitle => '为等待确认打印板的打印机开机';
+
+  @override
+  String get queueSettingsWakeDesc =>
+      '针对排在某一台打印机上的任务。关闭：已关机的打印机会一直保持关机，直到确认打印板。开启：仍会开机，例如通过摄像头检查打印板。';
+
+  @override
+  String get archiveSettingsTitle => '归档';
+
+  @override
+  String get serverSettingsArchiveSubtitle => '保存在打印机上的延时摄影';
+
+  @override
+  String get archiveDeleteTimelapseTitle => '从打印机删除延时摄影';
+
+  @override
+  String get archiveDeleteTimelapseDesc =>
+      '延时摄影存入归档并核对大小后，会从打印机存储中删除。关闭则把视频保留在打印机上。';
+
+  @override
+  String get sliceOnePerPlate => '每块打印板一个文件';
+
+  @override
+  String get sliceOnePerPlateHint => '每块打印板单独保存为带编号的文件。';
+
+  @override
+  String get sliceAllPlatesSeparateHint => '耗材覆盖项目的全部槽位。';
+
+  @override
+  String sliceAllPlatesSeparate(int count) {
+    return '将 $count 块打印板切分为单独的文件';
+  }
+
+  @override
+  String sliceDoneFiles(int count) {
+    return '已保存为 $count 个文件';
+  }
+
+  @override
+  String get queueEditAlsoPrintOn => '同时可在以下机型打印';
+
+  @override
+  String sliceObjectCount(int count) {
+    return '编辑数：$count';
+  }
+
+  @override
+  String get sliceObjectNoSource => '此归档未保存切片前的源模型，几何控制不可用。';
+
+  @override
+  String sliceObjectFallback(int index) {
+    return '模型 $index';
+  }
+
+  @override
+  String get sliceObjectsEmpty => '未在此文件中找到可旋转的模型。';
+
+  @override
+  String sliceObjectRotationAxis(String axis) {
+    return '$axis 轴旋转角度（度）';
+  }
+
+  @override
+  String sliceObjectRotateMinus(String axis, int degrees) {
+    return '绕 $axis 轴旋转 −$degrees 度';
+  }
+
+  @override
+  String sliceObjectRotatePlus(String axis, int degrees) {
+    return '绕 $axis 轴旋转 +$degrees 度';
+  }
+
+  @override
+  String sliceObjectPositionAxis(String axis) {
+    return '$axis 轴位置（mm）';
+  }
+
+  @override
+  String get sliceObjectReset => '重置模型';
+
+  @override
+  String get sliceObjectResetAll => '重置所有更改';
+
+  @override
+  String get sliceObjectRotate => '旋转';
+
+  @override
+  String get sliceObjectMove => '移动';
+
+  @override
+  String get sliceObjectDegreesHint => '角度会在文件保存的朝向基础上叠加，并按 X、Y、Z 的顺序应用。';
+
+  @override
+  String get sliceObjectOrientLocked => '预览和切片期间的旋转由自动摆正控制。手动旋转将暂时被忽略。';
+
+  @override
+  String get sliceObjectArrangeLocked => '预览和切片期间的摆放由自动排布控制。手动移动将暂时被忽略。';
+
+  @override
+  String get sliceObjects => '旋转和移动模型';
+
+  @override
+  String get sliceObjectsDone => '完成';
+
+  @override
+  String get sliceModelError => '无法加载模型';
+
+  @override
+  String sliceModelHttpError(int status) {
+    return '服务器未提供模型文件（$status）。';
+  }
+
+  @override
+  String get labelGroupPrinter => '标签打印机';
+
+  @override
+  String get labelGroupSheet => '不干胶纸张，普通打印机';
+
+  @override
+  String get labelGroupAms => 'AMS 支架';
+
+  @override
+  String get labelMoreOptions => '更多选项';
+
+  @override
+  String get labelServerPrinterSetUp => '设置服务器打印机';
+
+  @override
+  String get inventoryLabelsDymo99012 => 'DYMO 99012 / 99013 (89 × 36 mm)';
+
+  @override
+  String get inventoryLabelsDymo11352 => 'DYMO 11352 (54 × 25 mm)';
+
+  @override
+  String get inventoryLabelsDymoHint => '每页一张；请用 DYMO 驱动打印。';
+
+  @override
+  String get labelSheetPage4x6 => '4 × 6 英寸';
+
+  @override
+  String stepLower(String step) {
+    return '降低 $step';
+  }
+
+  @override
+  String stepRaise(String step) {
+    return '升高 $step';
+  }
+
+  @override
+  String stepDecrease(String step) {
+    return '减少 $step';
+  }
+
+  @override
+  String stepIncrease(String step) {
+    return '增加 $step';
+  }
+
+  @override
+  String get dryTempLess => '温度：降低 1°C';
+
+  @override
+  String get dryTempMore => '温度：升高 1°C';
+
+  @override
+  String get dryTimeLess => '时间：缩短一小时';
+
+  @override
+  String get dryTimeMore => '时间：延长一小时';
+
+  @override
+  String get colorNameTeal => '蓝绿色';
+
+  @override
+  String get colorWheelHint => '色轮。也可以直接输入 HEX 颜色代码';
+
+  @override
+  String pickerIconName(String icon) {
+    String _temp0 = intl.Intl.selectLogic(icon, {
+      'droplet': '水滴',
+      'flame': '火焰',
+      'ruler': '直尺',
+      'sparkles': '闪光',
+      'square': '方形',
+      'cable': '线缆',
+      'wrench': '扳手',
+      'calendar': '日历',
+      'timer': '计时器',
+      'cog': '齿轮',
+      'fan': '风扇',
+      'zap': '闪电',
+      'wind': '风',
+      'thermometer': '温度计',
+      'layers': '图层',
+      'box': '盒子',
+      'target': '靶心',
+      'refreshcw': '刷新',
+      'settings': '设置',
+      'filter': '过滤器',
+      'circledot': '圆圈中的点',
+      'globe': '地球',
+      'link': '链接',
+      'externallink': '外部链接',
+      'book': '书',
+      'filetext': '文档',
+      'home': '房屋',
+      'star': '星形',
+      'heart': '心形',
+      'bookmark': '书签',
+      'shoppingcart': '购物车',
+      'music': '音符',
+      'video': '视频',
+      'image': '图片',
+      'camera': '相机',
+      'map': '地图',
+      'compass': '指南针',
+      'coffee': '咖啡',
+      'gift': '礼物',
+      'cloud': '云',
+      'database': '数据库',
+      'folder': '文件夹',
+      'mail': '信封',
+      'phone': '电话',
+      'user': '人物',
+      'users': '多人',
+      'server': '服务器',
+      'terminal': '终端',
+      'code': '代码',
+      'other': '图标',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get sliceCopies => '盘面份数';
+
+  @override
+  String get sliceCopiesHint => '切片器在同一热床上排布。放不下时切片失败。';
+
+  @override
+  String get sliceObjectCopiesLocked => '副本由切片软件排布，手动移动将被忽略。';
+
+  @override
+  String get airPurifier => '空气净化器';
+
+  @override
+  String get airPurifierFan => '风扇';
+
+  @override
+  String airPurifierFanRpm(String rpm) {
+    return '$rpm 转/分';
+  }
+
+  @override
+  String get airPurifierFilterUsed => '滤芯已用';
+
+  @override
+  String get airPurifierModeMax => '最大';
+
+  @override
+  String get airPurifierModeStandard => '标准';
+
+  @override
+  String get airPurifierModeSilent => '静音';
+
+  @override
+  String get airPurifierModeOff => '关闭';
+
+  @override
+  String get spoolbuddyTitle => 'SpoolBuddy';
+
+  @override
+  String get serverSettingsSpoolbuddySubtitle => '开始扫描的重量';
+
+  @override
+  String get scanStartWeight => '开始扫描重量';
+
+  @override
+  String get scanStartWeightDesc => '更轻的物品会被忽略，例如防尘盖。';
+
+  @override
+  String get scanStartWeightFailed => '无法保存重量';
+
+  @override
+  String get scanStartWeightLess => '减少重量';
+
+  @override
+  String get scanStartWeightMore => '增加重量';
+
+  @override
+  String get spoolbuddyNone => '没有支持此设置的 SpoolBuddy';
+
+  @override
+  String get liveviewChamber => '腔体';
+
+  @override
+  String liveviewNow(String camera) {
+    return '实时画面：$camera';
+  }
+
+  @override
+  String liveviewSwitching(String camera) {
+    return '正在切换到$camera…';
+  }
+
+  @override
+  String liveviewSwitched(String camera) {
+    return '实时画面：$camera。Bambu Studio 和 Handy 也已切换。';
+  }
+
+  @override
+  String get liveviewNotConfirmed => '打印机未确认切换，可能正忙。';
+
+  @override
+  String liveviewChangedElsewhere(String camera) {
+    return '实时画面已在别处切换：$camera';
+  }
+
+  @override
+  String get editPrinterDetectionCamera => '故障检测摄像头';
+
+  @override
+  String get editPrinterDetectionCameraHelp => '此摄像头处于实时画面时，检测才会运行。';
+
+  @override
+  String get editPrinterDetectionAtStart => '打印时启用该摄像头';
+
+  @override
+  String get editPrinterDetectionAtStartHelp => 'Bambu Studio 和 Handy 也会切换。';
+
+  @override
+  String get aiDetectionPaused => '检测已暂停';
+
+  @override
+  String aiDetectionPausedWhy(String wanted, String live) {
+    return '故障检测使用“$wanted”摄像头，但当前实时画面是“$live”。';
+  }
+
+  @override
+  String aiDetectionSwitchBack(String camera) {
+    return '切换到：$camera';
+  }
+
+  @override
+  String aiDetectionReadLive(String camera) {
+    return '改用检测摄像头：$camera';
+  }
+
+  @override
+  String get aiDetectionReadLiveHelp => '实时画面保持不变。';
+
+  @override
+  String get plateCheckTitle => '打印板检查';
+
+  @override
+  String get plateCheckSwitch => '打印前检查';
+
+  @override
+  String get plateCheckSwitchHint => '打印板上有物体时，服务器会暂停打印。';
+
+  @override
+  String get plateCheckEmpty => '打印板看起来是空的';
+
+  @override
+  String get plateCheckNotEmpty => '打印板上有物体';
+
+  @override
+  String plateCheckDifference(String difference) {
+    return '差异：$difference';
+  }
+
+  @override
+  String plateCheckConfidence(String confidence) {
+    return '可信度：$confidence';
+  }
+
+  @override
+  String get plateCheckNow => '立即检查';
+
+  @override
+  String get plateCheckRunning => '正在检查打印板';
+
+  @override
+  String get plateCheckEditArea => '更改区域';
+
+  @override
+  String plateCheckPhotos(int count, int max) {
+    return '空打印板照片（$count/$max）';
+  }
+
+  @override
+  String get plateCheckUnnamed => '未命名';
+
+  @override
+  String get plateCheckAddPhoto => '添加照片';
+
+  @override
+  String get plateCheckFirstTitle => '拍一张空打印板的照片';
+
+  @override
+  String get plateCheckFirstBody => '请先清空打印板。服务器会在每次打印前将打印板与这张照片比较。';
+
+  @override
+  String plateCheckNoPhotoFrom(String camera) {
+    return '此摄像头还没有照片：$camera';
+  }
+
+  @override
+  String get plateCheckTakePhoto => '拍照';
+
+  @override
+  String get plateCheckPhotoSaved => '照片已保存';
+
+  @override
+  String get plateCheckPhotoFailed => '照片未能保存';
+
+  @override
+  String get plateCheckDeleteTitle => '删除这张照片？';
+
+  @override
+  String get plateCheckDeleteBody => '服务器将不再用它与打印板比较。';
+
+  @override
+  String get plateCheckArea => '打印板区域';
+
+  @override
+  String get plateCheckAreaHint => '拖动边框或其四角，使其只包含打印板。';
+
+  @override
+  String plateCheckAreaLeft(int percent) {
+    return '距左侧：$percent%';
+  }
+
+  @override
+  String plateCheckAreaTop(int percent) {
+    return '距顶部：$percent%';
+  }
+
+  @override
+  String plateCheckAreaWidth(int percent) {
+    return '宽度：$percent%';
+  }
+
+  @override
+  String plateCheckAreaHeight(int percent) {
+    return '高度：$percent%';
+  }
+
+  @override
+  String get plateCheckNotRun => '无法检查打印板';
+
+  @override
+  String plateCheckFailedBody(String printer, String reason) {
+    return '$printer 继续打印。原因：$reason';
+  }
+
+  @override
+  String get plateCheckNoFrame => '摄像头没有画面';
+
+  @override
+  String get plateCheckBadFrame => '无法读取摄像头画面';
+
+  @override
+  String get plateCheckAnalysisFailed => '无法分析画面';
+
+  @override
+  String get plateCheckNoAnalysis => '服务器未安装图像分析';
+
+  @override
+  String get plateCheckNoPhoto => '没有空打印板的照片';
+
+  @override
+  String get plateCheckNoCameraPhoto => '当前实时摄像头还没有照片';
+
+  @override
+  String get plateCheckError => '意外错误';
+
+  @override
+  String get plateCheckListChanged => '照片列表刚刚刷新。请重试。';
+
+  @override
+  String widgetUntil(String time) {
+    return '至 $time';
+  }
+
+  @override
+  String widgetStale(String hours) {
+    return '$hours 小时前的数据';
+  }
+
+  @override
+  String widgetLastState(String state) {
+    return '上次状态：$state。点按刷新。';
+  }
+
+  @override
+  String get widgetSettingsTitle => '小组件';
+
+  @override
+  String get widgetSettingsAuto => '正在打印的';
+
+  @override
+  String get widgetSettingsPrinter => '打印机';
+
+  @override
+  String get widgetSettingsSave => '保存';
+
+  @override
+  String get gatewayTitle => '登录网关';
+
+  @override
+  String get gatewayBehindTitle => '此服务器位于登录网关之后';
+
+  @override
+  String get gatewayRefusedTitle => '网关拒绝了已保存的凭据';
+
+  @override
+  String get gatewaySignIn => '登录';
+
+  @override
+  String get gatewaySignInAgain => '重新登录';
+
+  @override
+  String get gatewayUseFixed => '使用固定凭据';
+
+  @override
+  String get gatewayExpiryNote => '登录过期后，通知和小组件会暂停，直到重新登录。固定凭据无需登录。';
+
+  @override
+  String get gatewayKeyTitle => 'Bambuddy 还需要 API 密钥';
+
+  @override
+  String gatewayKeyExplain(String explain) {
+    return '固定凭据只能通过网关。$explain';
+  }
+
+  @override
+  String gatewayFixedFor(String host) {
+    return '$host 的固定凭据';
+  }
+
+  @override
+  String gatewaySignedInBy(String host) {
+    return '已通过 $host 登录';
+  }
+
+  @override
+  String get gatewayRemove => '移除登录';
+
+  @override
+  String get gatewayRemoveTitle => '要移除登录吗？';
+
+  @override
+  String get gatewayWindowFailedCertificate => '页面未能加载。此窗口不使用你导入的证书，请改用其他方式登录。';
+
+  @override
+  String get gatewayWindowSecure => '连接安全';
+
+  @override
+  String get gatewayWindowNotSecure => '连接不安全';
+
+  @override
+  String oidcSignIn(String provider) {
+    return '使用 $provider 登录';
+  }
+
+  @override
+  String get setupOr => '或';
+
+  @override
+  String get oidcNoAccountTitle => '你没有 bambuddy 帐户';
+
+  @override
+  String oidcNoAccountBody(String provider) {
+    return '$provider 已让你登录，但需要 bambuddy 管理员为你添加帐户。';
+  }
+
+  @override
+  String get oidcFailed => '登录未成功，请重试。';
+
+  @override
+  String get oidcNoExternalUrl => 'bambuddy 不知道自己的地址。管理员需要在其设置中填写外部 URL。';
+
+  @override
+  String get serverPageTitle => '服务器';
+
+  @override
+  String get addressOwnCertificate => '自有证书';
+
+  @override
+  String get addressNothingSet => '无';
+
+  @override
+  String get serverKeptNote => '打印机、打印记录和文件会保留在服务器上。';
+
+  @override
+  String get homeWifiFeatures => '打印提醒、主屏幕小组件和你的手表';
+
+  @override
+  String get homeNetworkNotOnWifi => '手机未连接 Wi-Fi。';
+
+  @override
+  String get homeNetworkUnreadable => '无法读取 Wi-Fi 名称，请手动输入。';
+
+  @override
+  String serverNowOn(String name) {
+    return '当前服务器：$name';
+  }
+
+  @override
+  String get serverAlreadyAdded => '此服务器已添加';
+
+  @override
+  String get serverOpenSaved => '打开';
+
+  @override
+  String get serverAlertsDesc => '来自此服务器的提醒';
+
+  @override
+  String get inventoryGroupSpools => '合并相同料盘';
+
+  @override
+  String get inventoryStockByColour => '按颜色查看库存';
 }

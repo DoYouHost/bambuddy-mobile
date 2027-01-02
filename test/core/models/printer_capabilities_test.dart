@@ -15,6 +15,27 @@ void main() {
       }
     });
 
+    test('the offset calibration is for two nozzles and for a hotend rack', () {
+      for (final model in ['H2D', 'H2C', 'X2D', 'N6', 'H3C', 'N10', 'P3C']) {
+        expect(supportsNozzleOffsetCali(model), isTrue, reason: model);
+      }
+      for (final model in ['N11', 'p 3c', 'H3C ']) {
+        expect(supportsNozzleOffsetCali(model), isTrue, reason: model);
+      }
+      for (final model in [
+        'H2S',
+        'P1S',
+        'X1C',
+        'A1',
+        'P2S',
+        'Voron',
+        '',
+        null,
+      ]) {
+        expect(supportsNozzleOffsetCali(model), isFalse, reason: '$model');
+      }
+    });
+
     group('supportsAirduct', () {
       test('returns true for models with airduct flap', () {
         expect(supportsAirduct('P2S'), isTrue);

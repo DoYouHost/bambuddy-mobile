@@ -4,8 +4,8 @@
 /// diffed across that range and none of them moved. When updating the server,
 /// compare with `/openapi.json` before changing anything here.
 ///
-/// [usersSlim] is the one exception: it arrives in 1.2.6 and every server
-/// before it refuses the path. Callers probe rather than check a version
+/// [usersSlim] is the one exception: it is gated from 1.2.5.7 and an older server
+/// may refuse the path. Callers probe rather than check a version
 /// number — see [StatsRepository].
 abstract final class Endpoints {
   static const apiPrefix = '/api/v1';
@@ -25,10 +25,10 @@ abstract final class Endpoints {
   ///
   /// An `X-API-Key` session is answered differently by the two server
   /// generations, and both are still supported here:
-  ///  - **≤ 1.2.5.x** — a synthetic admin: `id: 0`, `role: "admin"`,
+  ///  - **≤ 1.2.5.2** — a synthetic admin: `id: 0`, `role: "admin"`,
   /// `is_admin: true`, every permission in the enum. None of it was true; a key
   /// is refused every administrative route whatever it claims.
-  ///  - **1.2.6+** — the key owner's real `id` and `username`, `is_admin`
+  ///  - **1.2.5.3+** — the key owner's real `id` and `username`, `is_admin`
   /// always `false`, and a `permissions` list pinned to exactly what the route
   /// gate admits (`backend/app/api/routes/auth.py::_api_key_to_user_response`).
   /// `email` and `groups` are withheld on purpose. A key predating per-user
@@ -129,6 +129,22 @@ abstract final class Endpoints {
   /// `[{serial, name, ip_address, model, discovered_at}]`.
   static const discoveryPrinters = '$apiPrefix/discovery/printers';
 
+  /// A Printbuddy's subnet scan for Klipper machines (Moonraker): the same three
+  /// routes and shapes as [discoveryScan], [discoveryScanStatus] and
+  /// [discoveryPrinters], each result also carrying `api_url`.
+  static const discoveryMoonrakerScan = '$apiPrefix/discovery/moonraker/scan';
+  static const discoveryMoonrakerScanStatus =
+      '$apiPrefix/discovery/moonraker/scan/status';
+  static const discoveryMoonrakerPrinters =
+      '$apiPrefix/discovery/moonraker/printers';
+
+  /// The same for OctoPrint.
+  static const discoveryOctoprintScan = '$apiPrefix/discovery/octoprint/scan';
+  static const discoveryOctoprintScanStatus =
+      '$apiPrefix/discovery/octoprint/scan/status';
+  static const discoveryOctoprintPrinters =
+      '$apiPrefix/discovery/octoprint/printers';
+
   /// Start SSDP multicast discovery (`POST`, query `duration` seconds). Used on
   /// native installs; poll [discoveryPrinters] and stop with [discoveryStop].
   static const discoveryStart = '$apiPrefix/discovery/start';
@@ -168,6 +184,25 @@ abstract final class Endpoints {
   /// an account on `camera:view_own`, so only of a server that has the route.
   static String cameraAccess(int printerId) =>
       '$apiPrefix/printers/$printerId/camera/access';
+
+  /// Compares the plate with the saved pictures of it empty. The server takes a
+  /// frame from the camera first, which can last 10 s.
+  static String plateCheck(int printerId) =>
+      '$apiPrefix/printers/$printerId/camera/check-plate';
+
+  /// Saves the camera's current frame as a picture of the empty plate.
+  static String plateCalibrate(int printerId) =>
+      '$apiPrefix/printers/$printerId/camera/plate-detection/calibrate';
+
+  static String plateReferences(int printerId) =>
+      '$apiPrefix/printers/$printerId/camera/plate-detection/references';
+
+  static String plateReference(int printerId, int index) =>
+      '${plateReferences(printerId)}/$index';
+
+  /// Authorised like [cameraStream], not like the media routes.
+  static String plateReferenceThumbnail(int printerId, int index) =>
+      '${plateReference(printerId, index)}/thumbnail';
 
   // --- Printer storage / file manager ---
   // Browse the printer's own storage (SD/eMMC) over the server's FTP bridge.
@@ -219,6 +254,17 @@ abstract final class Endpoints {
       '$apiPrefix/printers/$printerId/files/dl/'
       '${Uri.encodeComponent(token)}/${Uri.encodeComponent(filename)}';
 
+  /// `POST` a multipart `file` into the directory `?path=` of the printer's own
+  /// storage (Printbuddy only). A name that exists is a 409 unless
+  /// `conflict_strategy` is `rename` or `delete_replace`.
+  static String printerFileUpload(int printerId) =>
+      '$apiPrefix/printers/$printerId/files/upload';
+
+  /// `POST ?path=` starts printing a file already on the printer's storage
+  /// (Printbuddy only).
+  static String printerFileStart(int printerId) =>
+      '$apiPrefix/printers/$printerId/files/start';
+
   /// `DELETE ?path=` removes one file. Same route as [printerFiles].
   static String printerFileDelete(int printerId) =>
       '$apiPrefix/printers/$printerId/files';
@@ -262,6 +308,10 @@ abstract final class Endpoints {
   static String hmsExecuteAction(int printerId) =>
       '$apiPrefix/printers/$printerId/hms/execute-action';
 
+  /// Picks which camera feeds the live view (#3870).
+  static String cameraLiveview(int printerId) =>
+      '$apiPrefix/printers/$printerId/camera/liveview';
+
   /// Chamber light. Query: `on=true|false`.
   static String chamberLight(int printerId) =>
       '$apiPrefix/printers/$printerId/chamber-light';
@@ -281,7 +331,7 @@ abstract final class Endpoints {
       '$apiPrefix/printers/$printerId/temperature/bed';
 
   /// Chamber target temperature. Query: `target` 0 = off, up to the server's
-  /// own `MAX_CHAMBER_TEMP_C` — **60 up to 1.2.5.x, 65 from 1.2.6** (commit
+  /// own `MAX_CHAMBER_TEMP_C` — **60 up to 1.2.5.2, 65 from 1.2.5.3** (commit
   /// `b04664c6`). The bound is a `Query(le=…)`, so an older server answers 422
   /// rather than clamping; gate on [ServerVersion.chamberMaxTargetC]. Returns
   /// 400 unless the model has an active chamber heater, which the status says
@@ -295,6 +345,12 @@ abstract final class Endpoints {
   /// only for a status that carries `panda_breath`: the route came with it.
   static String pandaBreath(int printerId) =>
       '$apiPrefix/printers/$printerId/panda-breath';
+
+  /// The attached E1 Air Purifier's mode (server #4064). Query:
+  /// `mode=auto|max|standard|silent|off`; 400 without a purifier or a
+  /// connected printer. Offer it only for a status that carries `air_purifier`.
+  static String airPurifier(int printerId) =>
+      '$apiPrefix/printers/$printerId/air-purifier';
 
   /// Airduct flap mode. Query: `mode=cooling|heating`. Supported on
   /// P2S/X2D/H2* — gate via `supportsAirduct` first.
@@ -315,6 +371,27 @@ abstract final class Endpoints {
   /// [PrinterStatus.supportsDrying]; server may 409 with a blocking reason.
   static String dryingStart(int printerId) =>
       '$apiPrefix/printers/$printerId/drying/start';
+
+  /// What an AMS dryer should dry at: temperature and time per tray, which
+  /// spool limits them, what to pull out of the inlet (server #3892). `GET`,
+  /// query `printing` (left out, it follows whether the printer prints now).
+  /// 404 for a printer or unit it does not know, and on a server before it.
+  /// [ServerFeature.dryingPlan].
+  static String dryingPlan(int printerId, int amsId) =>
+      '$apiPrefix/printers/$printerId/ams/$amsId/drying-plan';
+
+  /// The name and link a user gave each external spool input of a printer, by
+  /// global tray id; only inputs that have one are listed (server #3874). `GET`
+  /// never answers 404 for a printer it does not know, so a 404 is the route
+  /// missing. [ServerFeature.externalSlots].
+  static String externalSlots(int printerId) =>
+      '$apiPrefix/printers/$printerId/external-slots';
+
+  /// `PUT` one input's `name` and `link`; both empty clears it back to the
+  /// default label. [trayId] is the global tray id (254 or 255, 247 to 255 on a
+  /// rack printer); anything else is a 422. Needs `printers:update`.
+  static String externalSlot(int printerId, int trayId) =>
+      '$apiPrefix/printers/$printerId/external-slots/$trayId';
 
   /// Stop AMS drying. Query: `ams_id`.
   static String dryingStop(int printerId) =>
@@ -817,7 +894,7 @@ abstract final class Endpoints {
   /// Print log list (`GET`) → `{items: PrintLogEntry[], total}`. Query:
   /// `search` (print name), `printer_id`, `status`, `created_by_username`,
   /// `date_from`/`date_to` (instants, matched against `created_at`), `limit`
-  /// (**capped at 500**), `offset`, plus `sort_by`/`sort_dir` on 1.2.6+.
+  /// (**capped at 500**), `offset`, plus `sort_by`/`sort_dir` on 1.2.5.3+.
   ///
   /// Trailing slash required, like [archives].
   ///
@@ -877,7 +954,7 @@ abstract final class Endpoints {
   /// and the panel stays usable with blank fields. A sidecar older than the
   /// endpoint is the common cause, which is why the reason is worth showing.
   ///
-  /// **1.2.6+ only** — an older server 404s, and that (not `resolved: false`)
+  /// **1.2.5.3+ only** — an older server 404s, and that (not `resolved: false`)
   /// is what [SlicerRepository] reads as "not supported here".
   static const slicerPresetValues = '$apiPrefix/slicer/preset-values';
 
@@ -896,8 +973,13 @@ abstract final class Endpoints {
   /// readable by any signed-in user or key — unlike [appSettings], which wants
   /// `settings:read` and so answers a non-admin with 403 (#3023).
   ///
-  /// **1.2.6+ only**; an older server 404s and [appSettings] is all there is.
+  /// **1.2.5.6+ only**; an older server 404s and [appSettings] is all there is.
   static const uiFlags = '$apiPrefix/settings/ui-flags';
+
+  /// The settings a page needs to draw itself (`require_plate_clear` among
+  /// them), readable without `settings:read`. The web reads the plate setting
+  /// from here.
+  static const uiPreferences = '$apiPrefix/settings/ui-preferences';
 
   /// The same settings, written — body `AppSettingsUpdate`, dumped with
   /// `exclude_unset=True`, so a request carrying three keys changes three rows.
@@ -1176,7 +1258,7 @@ abstract final class Endpoints {
       '$apiPrefix/inventory/spools/$spoolId/k-profiles';
 
   /// Per-printer-model slicer preset overrides for one spool
-  /// (`SpoolFilamentPresetResponse[]`, server 1.2.6). `PUT` replaces the whole
+  /// (`SpoolFilamentPresetResponse[]`, server 1.2.5.4). `PUT` replaces the whole
   /// list (body `SpoolFilamentPresetBase[]`), so an empty list is how the last
   /// override is cleared — and why a caller that could not read the current
   /// rows must not write.
@@ -1415,6 +1497,14 @@ abstract final class Endpoints {
   /// (multipart, query `folder_id` + `generate_stl_thumbnails`).
   static const libraryFiles = '$apiPrefix/library/files';
 
+  /// The file's own bytes (`GET`).
+  static String libraryFileDownload(int fileId) =>
+      '$apiPrefix/library/files/$fileId/download';
+
+  /// The un-sliced project an archive was made from (`GET`), where it kept one.
+  static String archiveSourceFile(int archiveId) =>
+      '$apiPrefix/archives/$archiveId/source';
+
   /// Single file: `GET` (details), `PUT` (edit `FileUpdate`:
   /// filename/folder_id/notes, and `external_url` from #3077 — `""` clears
   /// it, `null` leaves it), `DELETE` (to trash).
@@ -1511,7 +1601,7 @@ abstract final class Endpoints {
   //
   // The same job sliced for different printer models, grouped so a queue item
   // can offer them as alternatives and take whichever printer frees up first.
-  // **1.2.6+ only** — every path here 404s on an older server.
+  // **Gated from 1.2.5.7**; a server without it 404s every path here.
 
   /// Create a group (`POST`, body `{members:[{library_file_id, target_model?}],
   /// name?}` → `VariantGroupResponse`). Minimum two members: a group of one
@@ -1649,6 +1739,15 @@ abstract final class Endpoints {
   /// for a link without one. The format is whatever was uploaded, SVG included.
   static String externalLinkIcon(int id) =>
       '$apiPrefix/external-links/$id/icon';
+
+  // --- SpoolBuddy ---
+
+  /// `GET` → the registered kiosks (`DeviceResponse`), `inventory:read`.
+  static const spoolbuddyDevices = '$apiPrefix/spoolbuddy/devices';
+
+  /// `PUT {scan_start_weight}`, `inventory:update`; 404 for an unknown device.
+  static String spoolbuddyDeviceScale(String deviceId) =>
+      '$spoolbuddyDevices/${Uri.encodeComponent(deviceId)}/scale';
 
   // --- MakerWorld + Bambu Cloud ---
 
@@ -1852,7 +1951,7 @@ abstract final class Endpoints {
   /// Id → name only (`[{id, username}]` —
   /// `backend/app/schemas/auth.py::UserSlim`), so the `created_by_id` values
   /// that come back from archives, the queue and statistics can be shown as
-  /// names. Ordered by `username`. **1.2.6+ only.**
+  /// names. Ordered by `username`. **Gated from 1.2.5.7.**
   ///
   /// Reachable where [users] is not: gated on `users:read_slim` *or*
   /// `users:read` (any-of), and the slim permission is mapped to the API-key

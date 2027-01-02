@@ -1,3 +1,4 @@
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/settings/settings_repository.dart';
 import 'package:bambuddy_mobile/core/watch/wear_relay_claim.dart';
 import 'package:bambuddy_mobile/core/watch/wear_relay_handler.dart';
@@ -51,7 +52,11 @@ void main() {
     }
 
     Future<Map<String, dynamic>> read() async => (await roundTrip(
-      WearRelayHandler(watch: watch, dio: () => dio),
+      WearRelayHandler(
+        watch: watch,
+        serverId: () => serverTag(dio.options.baseUrl),
+        dio: () => dio,
+      ),
       WearRpcRequest.create(WearRpcAction.getFleet),
     )).data!;
 
@@ -92,8 +97,11 @@ void main() {
   });
 
   group('the queue', () {
-    WearRelayHandler handler() =>
-        WearRelayHandler(watch: watch, dio: () => dio);
+    WearRelayHandler handler() => WearRelayHandler(
+      watch: watch,
+      serverId: () => serverTag(dio.options.baseUrl),
+      dio: () => dio,
+    );
 
     test('a queue command reaches the server', () async {
       adapter.onPost(
@@ -131,8 +139,11 @@ void main() {
   });
 
   group('the smart plug', () {
-    WearRelayHandler handler() =>
-        WearRelayHandler(watch: watch, dio: () => dio);
+    WearRelayHandler handler() => WearRelayHandler(
+      watch: watch,
+      serverId: () => serverTag(dio.options.baseUrl),
+      dio: () => dio,
+    );
 
     Future<WearRpcResponse> read() => roundTrip(
       handler(),
@@ -236,7 +247,11 @@ void main() {
         '/api/v1/printers/2/status',
         (s) => s.reply(500, {'detail': 'offline'}),
       );
-    final handler = WearRelayHandler(watch: watch, dio: () => dio);
+    final handler = WearRelayHandler(
+      watch: watch,
+      serverId: () => serverTag(dio.options.baseUrl),
+      dio: () => dio,
+    );
 
     final req = WearRpcRequest.create(WearRpcAction.getFleet);
     final res = await roundTrip(handler, req);
@@ -266,7 +281,11 @@ void main() {
             {'id': 4, 'position': 4, 'status': 'pending'},
           ]),
         );
-      final handler = WearRelayHandler(watch: watch, dio: () => dio);
+      final handler = WearRelayHandler(
+        watch: watch,
+        serverId: () => serverTag(dio.options.baseUrl),
+        dio: () => dio,
+      );
 
       final res = await roundTrip(
         handler,
@@ -292,7 +311,11 @@ void main() {
           ]),
           queryParameters: {'status': 'pending'},
         );
-      final handler = WearRelayHandler(watch: watch, dio: () => dio);
+      final handler = WearRelayHandler(
+        watch: watch,
+        serverId: () => serverTag(dio.options.baseUrl),
+        dio: () => dio,
+      );
 
       final res = await roundTrip(
         handler,
@@ -308,7 +331,11 @@ void main() {
     () async {
       adapter.onGet('/api/v1/printers/', (s) => s.reply(200, <dynamic>[]));
       // /api/v1/queue/ is unmocked → the fetch fails → key absent.
-      final handler = WearRelayHandler(watch: watch, dio: () => dio);
+      final handler = WearRelayHandler(
+        watch: watch,
+        serverId: () => serverTag(dio.options.baseUrl),
+        dio: () => dio,
+      );
 
       final res = await roundTrip(
         handler,
@@ -333,6 +360,7 @@ void main() {
       );
       final handler = WearRelayHandler(
         watch: watch,
+        serverId: () => serverTag(dio.options.baseUrl),
         dio: () => dio,
         liveStatus: (id) => id == 7 ? {'id': 7, 'state': 'PAUSE'} : null,
       );
@@ -370,6 +398,7 @@ void main() {
     };
     final handler = WearRelayHandler(
       watch: watch,
+      serverId: () => serverTag(dio.options.baseUrl),
       dio: () => dio,
       liveStatus: (id) => cached[id],
       plateGateAcknowledged: (id) =>
@@ -400,7 +429,11 @@ void main() {
       '/api/v1/printers/3/print/pause',
       (s) => s.reply(200, {'ok': true}),
     );
-    final handler = WearRelayHandler(watch: watch, dio: () => dio);
+    final handler = WearRelayHandler(
+      watch: watch,
+      serverId: () => serverTag(dio.options.baseUrl),
+      dio: () => dio,
+    );
 
     final res = await roundTrip(
       handler,
@@ -415,7 +448,11 @@ void main() {
       '/api/v1/updates/version',
       (s) => s.reply(200, {'version': '1.2.6b1', 'repo': 'maziggy/bambuddy'}),
     );
-    final handler = WearRelayHandler(watch: watch, dio: () => dio);
+    final handler = WearRelayHandler(
+      watch: watch,
+      serverId: () => serverTag(dio.options.baseUrl),
+      dio: () => dio,
+    );
 
     final res = await roundTrip(
       handler,
@@ -426,11 +463,45 @@ void main() {
     expect(res.data!['version'], '1.2.6b1');
   });
 
+  test(
+    'getServerVersion: a Printbuddy is named, in the same one string',
+    () async {
+      // The reply shape is the one every watch build already decodes (`version`,
+      // a string, wearRpcVersion 2): only the text grows, and it is display only.
+      adapter.onGet(
+        '/api/v1/updates/version',
+        (s) => s.reply(200, {
+          'version': '0.2.5.7b1',
+          'display_version': '0.2.5.7b1 (6df5941)',
+          'repo': 'vmhomelab/Printbuddy',
+        }),
+      );
+      final handler = WearRelayHandler(
+        watch: watch,
+        serverId: () => serverTag(dio.options.baseUrl),
+        dio: () => dio,
+      );
+
+      final res = await roundTrip(
+        handler,
+        WearRpcRequest.create(WearRpcAction.getServerVersion),
+      );
+
+      expect(res.ok, isTrue);
+      expect(res.data!.keys, ['version']);
+      expect(res.data!['version'], 'Printbuddy 0.2.5.7b1 (6df5941)');
+    },
+  );
+
   test('getServerVersion: a server without the route answers empty', () async {
     // An older bambuddy is not a failed request — the watch is told "nobody
     // knows", which is a footer line, not an error.
     adapter.onGet('/api/v1/updates/version', (s) => s.reply(404, null));
-    final handler = WearRelayHandler(watch: watch, dio: () => dio);
+    final handler = WearRelayHandler(
+      watch: watch,
+      serverId: () => serverTag(dio.options.baseUrl),
+      dio: () => dio,
+    );
 
     final res = await roundTrip(
       handler,
@@ -453,13 +524,17 @@ void main() {
             Response(
               requestOptions: options,
               statusCode: 200,
-              data: {'version': '1.2.6', 'repo': 'x/y'},
+              data: {'version': '1.2.6', 'repo': 'maziggy/bambuddy'},
             ),
           );
         },
       ),
     );
-    final handler = WearRelayHandler(watch: watch, dio: () => dio);
+    final handler = WearRelayHandler(
+      watch: watch,
+      serverId: () => serverTag(dio.options.baseUrl),
+      dio: () => dio,
+    );
     await handler.start();
 
     for (var i = 0; i < 2; i++) {
@@ -484,14 +559,18 @@ void main() {
       final other = testDio();
       mockServer(other).onGet(
         '/api/v1/updates/version',
-        (s) => s.reply(200, {'version': '0.2.4.9', 'repo': 'x/y'}),
+        (s) => s.reply(200, {'version': '0.2.4.9', 'repo': 'maziggy/bambuddy'}),
       );
       adapter.onGet(
         '/api/v1/updates/version',
-        (s) => s.reply(200, {'version': '1.2.6', 'repo': 'x/y'}),
+        (s) => s.reply(200, {'version': '1.2.6', 'repo': 'maziggy/bambuddy'}),
       );
       var current = dio;
-      final handler = WearRelayHandler(watch: watch, dio: () => current);
+      final handler = WearRelayHandler(
+        watch: watch,
+        serverId: () => serverTag(dio.options.baseUrl),
+        dio: () => current,
+      );
       await handler.start();
 
       watch.deliver(
@@ -512,8 +591,87 @@ void main() {
     },
   );
 
+  test('a request names the server by its id, whatever its address', () async {
+    adapter.onGet('/api/v1/printers/', (s) => s.reply(200, <Object>[]));
+    final handler = WearRelayHandler(
+      watch: watch,
+      serverId: () => 'one',
+      dio: () => dio,
+    );
+
+    Future<WearRpcResponse> ask(String server) => roundTrip(
+      handler,
+      WearRpcRequest.create(WearRpcAction.getFleet, server: server),
+    );
+
+    expect((await ask('one')).ok, isTrue);
+    watch.sent.clear();
+    expect((await ask(serverTag(dio.options.baseUrl))).error, 'other-server');
+  });
+
+  group('a watch on another server than the phone', () {
+    for (final action in [WearRpcAction.getFleet, WearRpcAction.stop]) {
+      test('${action.name} is refused, and the server hears nothing', () async {
+        var asked = 0;
+        dio.interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) {
+              asked++;
+              handler.next(options);
+            },
+          ),
+        );
+        final handler = WearRelayHandler(
+          watch: watch,
+          serverId: () => serverTag(dio.options.baseUrl),
+          dio: () => dio,
+        );
+
+        final res = await roundTrip(
+          handler,
+          WearRpcRequest.create(
+            action,
+            printerId: 3,
+            server: serverTag('http://elsewhere:8000'),
+          ),
+        );
+
+        expect(res.ok, isFalse);
+        expect(res.error, 'other-server');
+        expect(asked, 0);
+      });
+    }
+
+    test('the phone\'s own server is answered', () async {
+      adapter.onPost(
+        '/api/v1/printers/3/print/stop',
+        (s) => s.reply(200, {'ok': true}),
+      );
+      final handler = WearRelayHandler(
+        watch: watch,
+        serverId: () => serverTag(dio.options.baseUrl),
+        dio: () => dio,
+      );
+
+      final res = await roundTrip(
+        handler,
+        WearRpcRequest.create(
+          WearRpcAction.stop,
+          printerId: 3,
+          server: serverTag(dio.options.baseUrl),
+        ),
+      );
+
+      expect(res.ok, isTrue);
+    });
+  });
+
   test('no profile → phone-unconfigured', () async {
-    final handler = WearRelayHandler(watch: watch, dio: () => null);
+    final handler = WearRelayHandler(
+      watch: watch,
+      serverId: () => serverTag(dio.options.baseUrl),
+      dio: () => null,
+    );
 
     final res = await roundTrip(
       handler,
@@ -525,7 +683,11 @@ void main() {
   });
 
   test('command without printerId → bad-request', () async {
-    final handler = WearRelayHandler(watch: watch, dio: () => dio);
+    final handler = WearRelayHandler(
+      watch: watch,
+      serverId: () => serverTag(dio.options.baseUrl),
+      dio: () => dio,
+    );
 
     final res = await roundTrip(
       handler,
@@ -541,7 +703,11 @@ void main() {
       '/api/v1/printers/3/print/stop',
       (s) => s.reply(403, {'detail': 'no'}),
     );
-    final handler = WearRelayHandler(watch: watch, dio: () => dio);
+    final handler = WearRelayHandler(
+      watch: watch,
+      serverId: () => serverTag(dio.options.baseUrl),
+      dio: () => dio,
+    );
 
     final res = await roundTrip(
       handler,
@@ -554,7 +720,11 @@ void main() {
 
   test('startNext on empty queue → empty-queue', () async {
     adapter.onGet('/api/v1/queue/', (s) => s.reply(200, <dynamic>[]));
-    final handler = WearRelayHandler(watch: watch, dio: () => dio);
+    final handler = WearRelayHandler(
+      watch: watch,
+      serverId: () => serverTag(dio.options.baseUrl),
+      dio: () => dio,
+    );
 
     final res = await roundTrip(
       handler,
@@ -575,6 +745,7 @@ void main() {
     addTearDown(() => FlutterError.onError = previous);
     final handler = WearRelayHandler(
       watch: watch,
+      serverId: () => serverTag(dio.options.baseUrl),
       dio: () => throw StateError('No element'),
     );
 
@@ -596,7 +767,11 @@ void main() {
       data: Matchers.any,
     );
     final sent = captureRequests(dio);
-    final handler = WearRelayHandler(watch: watch, dio: () => dio);
+    final handler = WearRelayHandler(
+      watch: watch,
+      serverId: () => serverTag(dio.options.baseUrl),
+      dio: () => dio,
+    );
 
     final res = await roundTrip(
       handler,
@@ -625,7 +800,11 @@ void main() {
       '/api/v1/printers/3/hms/clear',
       (s) => s.reply(200, {'success': true}),
     );
-    final handler = WearRelayHandler(watch: watch, dio: () => dio);
+    final handler = WearRelayHandler(
+      watch: watch,
+      serverId: () => serverTag(dio.options.baseUrl),
+      dio: () => dio,
+    );
 
     final res = await roundTrip(
       handler,
@@ -636,7 +815,11 @@ void main() {
   });
 
   test('hmsAction without a code or action → bad-request, no call', () async {
-    final handler = WearRelayHandler(watch: watch, dio: () => dio);
+    final handler = WearRelayHandler(
+      watch: watch,
+      serverId: () => serverTag(dio.options.baseUrl),
+      dio: () => dio,
+    );
 
     final res = await roundTrip(
       handler,
@@ -659,7 +842,11 @@ void main() {
             s.reply(502, {'detail': 'Printer did not acknowledge HMS action'}),
         data: Matchers.any,
       );
-      final handler = WearRelayHandler(watch: watch, dio: () => dio);
+      final handler = WearRelayHandler(
+        watch: watch,
+        serverId: () => serverTag(dio.options.baseUrl),
+        dio: () => dio,
+      );
 
       final res = await roundTrip(
         handler,
@@ -679,7 +866,11 @@ void main() {
   test(
     'ignores non-request messages (no reply loop on own responses)',
     () async {
-      await WearRelayHandler(watch: watch, dio: () => dio).start();
+      await WearRelayHandler(
+        watch: watch,
+        serverId: () => serverTag(dio.options.baseUrl),
+        dio: () => dio,
+      ).start();
       watch.deliver(const WearRpcResponse.ok('x').encode());
       await pumpEventQueue();
       expect(watch.sent, isEmpty);
@@ -697,6 +888,7 @@ void main() {
     WearRelayHandler handlerWithClaim({String nonce = 'ui'}) =>
         WearRelayHandler(
           watch: watch,
+          serverId: () => serverTag(dio.options.baseUrl),
           dio: () => dio,
           // One process, because that is the case the nonce exists for: the
           // foreground service's isolate shares the app's.
@@ -771,7 +963,11 @@ void main() {
           '/api/v1/printers/1/print/pause',
           (s) => s.reply(200, {'ok': true}),
         );
-        final handler = WearRelayHandler(watch: watch, dio: () => dio);
+        final handler = WearRelayHandler(
+          watch: watch,
+          serverId: () => serverTag(dio.options.baseUrl),
+          dio: () => dio,
+        );
         await handler.start();
         watch.deliver(
           WearRpcRequest.create(WearRpcAction.pause, printerId: 1).encode(),

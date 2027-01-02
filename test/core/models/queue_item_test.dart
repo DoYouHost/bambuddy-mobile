@@ -5,6 +5,20 @@ import '../../helpers.dart';
 
 void main() {
   group('QueueItem.fromJson', () {
+    test('reads the cost center name, absent before 1.4.1', () {
+      QueueItem parse(Map<String, dynamic> extra) => QueueItem.fromJson({
+        'id': 1,
+        'position': 1,
+        'status': 'pending',
+        'cost_center_id': 3,
+        ...extra,
+      });
+
+      expect(parse({'cost_center_name': 'Lab'}).costCenterName, 'Lab');
+      expect(parse({'cost_center_name': null}).costCenterName, isNull);
+      expect(parse(const {}).costCenterName, isNull);
+    });
+
     test('parses a printing queue item, ignoring unknown fields', () {
       final item = QueueItem.fromJson(
         readFixture('queue_item.json') as Map<String, dynamic>,
@@ -290,6 +304,73 @@ void main() {
 
     test('nothing in, nothing out', () {
       expect(gateBlockedModels(const []), isEmpty);
+    });
+
+    group('with the scheduler\'s own list (#3965)', () {
+      QueueItem listed(
+        int id,
+        List<String>? models, {
+        String status = 'pending',
+        int? printerId,
+        String? target = 'X1C',
+        String? reason = 'All matching printers are busy',
+      }) => QueueItem.fromJson({
+        'id': id,
+        'position': id,
+        'status': status,
+        'printer_id': printerId,
+        'target_model': target,
+        'waiting_reason': reason,
+        'gate_failed_models': models,
+      });
+
+      test('names the model whose printer failed, not the one checked last', () {
+        // The row names X1C (the last version checked); the failure is on P1S.
+        expect(
+          gateBlockedModels([
+            listed(1, ['P1S']),
+          ]),
+          [(model: 'P1S', waiting: 1)],
+        );
+      });
+
+      test('a job held on two models counts once under each', () {
+        expect(
+          gateBlockedModels([
+            listed(1, ['P1S', 'X1C']),
+            listed(2, ['X1C']),
+          ]),
+          [(model: 'P1S', waiting: 1), (model: 'X1C', waiting: 2)],
+        );
+      });
+
+      test('an empty list holds nothing, even with the old reason text', () {
+        expect(
+          gateBlockedModels([
+            listed(1, const [], reason: kModelGateWaitReason),
+          ]),
+          isEmpty,
+        );
+      });
+
+      test('only a pending job with no printer counts', () {
+        expect(
+          gateBlockedModels([
+            listed(1, ['X1C'], status: 'printing'),
+            listed(2, ['X1C'], printerId: 3),
+          ]),
+          isEmpty,
+        );
+      });
+
+      test('a blank model name is dropped', () {
+        expect(
+          gateBlockedModels([
+            listed(1, ['']),
+          ]),
+          isEmpty,
+        );
+      });
     });
   });
 }

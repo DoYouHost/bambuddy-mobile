@@ -159,7 +159,7 @@ void main() {
     expect(menu(tester).enabled, isFalse);
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('lays out at ${scale}x text with its label and line', (
       tester,
     ) async {

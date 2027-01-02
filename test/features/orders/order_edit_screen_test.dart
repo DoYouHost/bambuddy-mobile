@@ -6,6 +6,7 @@ import 'package:bambuddy_mobile/features/orders/order_edit_screen.dart';
 import 'package:bambuddy_mobile/features/orders/orders_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -219,6 +220,23 @@ void main() {
     ).date(DateTime(2020, 1, 10));
     expect(find.text(shown), findsOneWidget);
   });
+
+  testWidgets(
+    'with no due date the calendar opens a week after the clock\'s day',
+    (tester) async {
+      await withClock(Clock.fixed(DateTime(2031, 6, 15, 9)), () async {
+        await pumpEdit(tester, _order());
+        await tester.tap(byLogId('order_edit.due'));
+        await tester.pumpAndSettle();
+      });
+
+      final dialog = tester.widget<DatePickerDialog>(
+        find.byType(DatePickerDialog),
+      );
+      expect(dialog.initialDate, DateTime(2031, 6, 22));
+      expect(dialog.firstDate, DateTime(2031, 6, 15));
+    },
+  );
 
   testWidgets('a due date years out still opens the calendar', (tester) async {
     await pumpEdit(tester, _order(due: '2040-06-01T21:59:59'));

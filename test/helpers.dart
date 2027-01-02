@@ -1,21 +1,35 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:bambuddy_mobile/core/kept_for_server.dart';
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
+import 'package:app_gateway_ui/app_gateway_ui.dart';
+import 'package:app_server_ui/app_server_ui.dart'
+    show lookupServerLocalizations;
+import 'package:bambuddy_mobile/app.dart' show appLocalizationsDelegates;
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:app_gateway/app_gateway.dart';
 import 'package:app_test_kit/app_test_kit.dart';
-import 'package:app_report_ui/app_report_ui.dart';
+import 'package:app_usage_ui/app_usage_ui.dart';
+import 'package:bambuddy_mobile/core/models/air_purifier.dart';
+import 'package:bambuddy_mobile/core/models/liveview_camera.dart';
 import 'package:bambuddy_mobile/core/models/ai_detection.dart';
 import 'package:bambuddy_mobile/core/models/announcement.dart';
+import 'package:bambuddy_mobile/core/models/drying_plan.dart';
+import 'package:bambuddy_mobile/core/models/external_slot.dart';
 import 'package:bambuddy_mobile/core/models/panda_breath.dart';
 import 'package:bambuddy_mobile/features/announcements/announcements_providers.dart';
 import 'package:bambuddy_mobile/features/links/external_links_providers.dart';
 import 'package:bambuddy_mobile/core/diagnostics/report_config.dart';
 import 'dart:io';
 
+import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/observed_capability.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
+import 'package:bambuddy_mobile/core/api/ws_client.dart';
+import 'package:bambuddy_mobile/core/api/gateway_check.dart';
 import 'package:bambuddy_mobile/core/api/media_auth.dart';
+import 'package:bambuddy_mobile/core/api/tls_overrides.dart';
 import 'package:bambuddy_mobile/core/auth/credentials_store.dart';
 import 'package:bambuddy_mobile/core/models/archive.dart';
 import 'package:bambuddy_mobile/core/models/current_user.dart';
@@ -39,6 +53,7 @@ import 'package:bambuddy_mobile/features/inventory/inventory_providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/ams_history_sheet.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/heater_history_sheet.dart';
 import 'package:bambuddy_mobile/features/maintenance/maintenance_providers.dart';
+import 'package:bambuddy_mobile/features/queue/queue_order.dart';
 import 'package:bambuddy_mobile/l10n/app_localizations.dart';
 import 'package:bambuddy_mobile/data/inventory_repository.dart';
 import 'package:bambuddy_mobile/data/inventory_source.dart';
@@ -52,6 +67,8 @@ import 'package:bambuddy_mobile/data/smart_plugs_repository.dart';
 import 'package:bambuddy_mobile/core/watch/wear_queue_op.dart';
 import 'package:bambuddy_mobile/wear/wear_transport.dart';
 import 'package:dio/dio.dart';
+import 'package:bambuddy_mobile/features/controller/scale_to_fit.dart'
+    show controllerReflowTextScale;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -81,7 +98,7 @@ ResponseBody heldReply(Completer<void> gate, Object? body) => ResponseBody(
 );
 
 /// Printer firmware kept off the network: the card reads it while it renders. See
-/// "The inert overrides" in docs/test-harness.md.
+/// "The inert overrides" in docs/30-test-harness.md.
 final inertFirmwareOverride = printerFirmwareProvider.overrideWith(
   (ref, id) => null,
 );
@@ -116,6 +133,46 @@ final inertCompactAmsOverrides = [
   amsViewOverride(AmsView.list),
   printerCardLayoutProvider.overrideWith(_InertPrinterCardLayout.new),
 ];
+
+/// Whether the Filaments list folds identical spools, held in memory: the
+/// screen reads the choice from SharedPreferences while it renders.
+Override groupSpoolsOverride(bool grouped) =>
+    groupSpoolsProvider.overrideWith(() => _InertGroupSpools(grouped));
+
+/// Every spool a row of its own, which is how the list opens on a new install.
+final inertGroupSpoolsOverride = groupSpoolsOverride(false);
+
+class _InertGroupSpools extends GroupSpoolsNotifier {
+  _InertGroupSpools(this._grouped);
+
+  final bool _grouped;
+
+  @override
+  bool build() => _grouped;
+
+  @override
+  Future<void> toggle() async => state = !state;
+}
+
+/// The queue's sort a test asks for, held in memory: the Queue tab reads it
+/// from SharedPreferences, which a test that only draws the list has no use for.
+Override queueOrderOverride(QueuePendingOrder order) =>
+    queuePendingOrderProvider.overrideWith(() => _InertQueueOrder(order));
+
+/// The server's own order, which is what the queue drew before it could sort.
+final inertQueueOrder = queueOrderOverride(queueManualOrder);
+
+class _InertQueueOrder extends QueuePendingOrderNotifier {
+  _InertQueueOrder(this._order);
+
+  final QueuePendingOrder _order;
+
+  @override
+  QueuePendingOrder build() => _order;
+
+  @override
+  void set(QueuePendingOrder order) => state = order;
+}
 
 /// The AMS view a test asks for, held in memory.
 Override amsViewOverride(AmsView view) =>
@@ -169,6 +226,15 @@ final inertHistorySupportOverrides = [
 /// never from a literal, so a copy change does not touch the tests.
 final pl = lookupAppLocalizations(const Locale('pl'));
 
+/// The login gateway form's words, as [pl] is the app's.
+final gatewayPl = lookupGatewayLocalizations(const Locale('pl'));
+
+/// The server page's.
+final serverPl = lookupServerLocalizations(const Locale('pl'));
+
+/// The same for the consent texts, which `app_usage_ui` carries.
+final usagePl = lookupUsageLocalizations(const Locale('pl'));
+
 /// The English strings, for the code that renders in the server's language or
 /// the system's rather than the app's forced `pl`.
 final en = lookupAppLocalizations(const Locale('en'));
@@ -179,7 +245,7 @@ final en = lookupAppLocalizations(const Locale('en'));
 Widget plApp(Widget child, {TransitionBuilder? builder}) => MaterialApp(
   theme: buildDashThemeData(Brightness.light, brand: bambuddyBrand),
   locale: const Locale('pl'),
-  localizationsDelegates: _plDelegates,
+  localizationsDelegates: appLocalizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   builder: builder,
   home: child,
@@ -191,21 +257,41 @@ Widget plRouterApp(
   TransitionBuilder? builder,
 }) => MaterialApp.router(
   locale: const Locale('pl'),
-  localizationsDelegates: _plDelegates,
+  localizationsDelegates: appLocalizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   builder: builder,
   routerConfig: routerConfig,
 );
 
-final _plDelegates = [
-  AppLocalizations.delegate,
-  ReportLocalizations.delegate,
-  ...GlobalMaterialLocalizations.delegates,
-];
+/// The text scales every layout, overflow and tap-target test runs at, besides
+/// the default: the one place they are declared (AGENTS.md: tests pass at more
+/// than 100 %). `text_scale_literals_test.dart` refuses the pair spelled out
+/// anywhere else. The first is a large system font, the last the largest one the
+/// layouts promise to hold.
+const testTextScales = [1.33, 2.0];
 
-/// The [MaterialApp.builder] for a run at [scale] text size, the 1.0 / 1.5 /
-/// 2.0 runs a layout test makes (AGENTS.md: tests pass at more than 100 %).
-/// Pass it to [plApp] or [pumpPhone].
+/// The smallest font size Android offers (85 %): a probe below the default, for
+/// code that must treat a smaller text as the normal one or measure something
+/// the text scale does not change.
+const smallestTextScale = 0.85;
+
+/// The last text size before the controller's large-text layout takes over
+/// (`controllerReflowTextScale`, 130 %): the widest case of the layout it leaves
+/// below.
+const justUnderLargeTextScale = controllerReflowTextScale - 0.01;
+
+/// A stress case far past [testTextScales]`.last`, the largest size the layouts
+/// promise to hold: nothing is promised here, only that a card does not overflow
+/// or break a word.
+const extremeTextScale = 3.0;
+
+/// The factor a body is drawn at when it is fitted to a window (`ScaleToFit`),
+/// not a text scale: a tap target drawn 7 % larger than designed must still
+/// count as the 48 dp it was.
+const slightlyEnlargedDrawing = 1.07;
+
+/// The [MaterialApp.builder] for a run at [scale] text size, one of
+/// [testTextScales]. Pass it to [plApp] or [pumpPhone].
 TransitionBuilder textScaled(double scale) =>
     (context, child) => MediaQuery(
       data: MediaQuery.of(
@@ -231,7 +317,7 @@ Future<void> pumpPhone(
 
 /// Pumps a wear widget with mock preferences, an in-memory credentials store and
 /// a handle on the container. [wrapInApp] is false for `WearApp`, which builds its
-/// own `MaterialApp`. The scope owns the container on purpose; see docs/test-harness.md.
+/// own `MaterialApp`. The scope owns the container on purpose; see docs/30-test-harness.md.
 /// [animated] is for a screen that never stops animating (an indeterminate bar):
 /// it takes `settle`'s three frames, where `pumpAndSettle` would never return.
 Future<ProviderContainer> pumpWear(
@@ -272,7 +358,7 @@ Future<ProviderContainer> pumpWear(
 }
 
 /// [WearShapeScope] where `WearApp` puts it, above the navigator, so a dialog or
-/// pushed route reads the same shape as its screen. See docs/test-harness.md.
+/// pushed route reads the same shape as its screen. See docs/30-test-harness.md.
 Widget wearShapeBuilder(BuildContext context, Widget? child) =>
     WearShapeScope(child: child!);
 
@@ -415,7 +501,7 @@ void mockImmersiveChannels(
 }
 
 /// The two round faces worth testing against, in physical pixels at density 2;
-/// the small one is the default (see docs/test-harness.md).
+/// the small one is the default (see docs/30-test-harness.md).
 const wearFaceSmall = Size(384, 384);
 const wearFaceLarge = Size(450, 450);
 
@@ -442,7 +528,7 @@ const wearShapeChannel = MethodChannel(
 );
 
 /// Brings [finder] onto the watch face, scrolling the way a user does — into the
-/// middle of the face, not merely the viewport. See docs/test-harness.md.
+/// middle of the face, not merely the viewport. See docs/30-test-harness.md.
 Future<void> revealOnWatch(WidgetTester tester, Finder finder) async {
   if (finder.evaluate().isEmpty) {
     await tester.scrollUntilVisible(
@@ -461,7 +547,7 @@ Future<void> revealOnWatch(WidgetTester tester, Finder finder) async {
 }
 
 /// Fails unless every corner of [finder]'s box is on the round face's glass. For
-/// anything the layout places itself rather than `WearScrollView`; see docs/test-harness.md.
+/// anything the layout places itself rather than `WearScrollView`; see docs/30-test-harness.md.
 void expectOnGlass(WidgetTester tester, Finder finder, {String? reason}) {
   final face = tester.view.physicalSize / tester.view.devicePixelRatio;
   final centre = Offset(face.width / 2, face.height / 2);
@@ -497,6 +583,7 @@ class FakeWatchConfigSync extends WatchConfigSync {
     this.failsToApply = false,
     this.applyGate,
     this.pendingGate,
+    this.latchedSignedOut = const {},
   }) : pushes = pushes ?? StreamController<WatchConfig>.broadcast(),
        super(
          watch: WatchConnectivity(),
@@ -520,6 +607,18 @@ class FakeWatchConfigSync extends WatchConfigSync {
   /// When set, [latestPending] does not answer until the test completes it —
   /// the cold-start read still on its way while a live push lands.
   final Completer<void>? pendingGate;
+
+  /// What [latestSignedOut] answers.
+  final Set<String> latchedSignedOut;
+
+  /// Live sign-outs on the phone.
+  final signOuts = StreamController<Set<String>>.broadcast();
+
+  @override
+  Future<Set<String>> latestSignedOut() async => latchedSignedOut;
+
+  @override
+  Stream<Set<String>> signedOutStream() => signOuts.stream;
 
   /// Every config [apply] was asked to persist, in order.
   final applied = <WatchConfig>[];
@@ -580,8 +679,16 @@ Override inventoryRepositoryOf(InventoryBackend backend) =>
 Override serverProfileOverride([ServerProfile? profile]) =>
     serverProfileProvider.overrideWith(() => _FixedServerProfile(profile));
 
+/// Answers [verdict] to "who is there", for a client whose adapter plays an
+/// answer that has to be asked about. The real question opens a socket.
+GatewayCheck fakeGatewayCheck(GatewayVerdict verdict) => GatewayCheck(
+  presented: presentedEdgeAccess,
+  identify: (_, _) async => verdict,
+  isServerAnswer: isServerAnswer,
+);
+
 /// No server configured, so nothing can be fetched. Not optional in a widget test
-/// that renders anything reading the profile; see docs/test-harness.md.
+/// that renders anything reading the profile; see docs/30-test-harness.md.
 final noServerProfileOverride = serverProfileOverride();
 
 /// The fake server, reached over [authMode], which screens and interceptors act on.
@@ -608,7 +715,10 @@ class _FixedServerSettings extends ServerSettingsNotifier {
   final Map<String, dynamic> _settings;
 
   @override
-  Future<Map<String, dynamic>> build() async => _settings;
+  Future<Map<String, dynamic>> build() async {
+    ref.keepForServer();
+    return _settings;
+  }
 
   @override
   Future<void> refresh() async {}
@@ -621,6 +731,41 @@ class _FixedServerProfile extends ServerProfileNotifier {
 
   @override
   ServerProfile? build() => _profile;
+}
+
+/// A profile the test changes, through [set] or [moveTo]: another server.
+class SwitchableProfile extends ServerProfileNotifier {
+  SwitchableProfile([this._initial]);
+
+  SwitchableProfile.at(String baseUrl)
+    : this(ServerProfile(baseUrl: baseUrl, authMode: AuthMode.none));
+
+  final ServerProfile? _initial;
+
+  @override
+  ServerProfile? build() => _initial;
+
+  void set(ServerProfile? profile) => state = profile;
+
+  void moveTo(String baseUrl) =>
+      set(ServerProfile(baseUrl: baseUrl, authMode: AuthMode.none));
+}
+
+/// A socket that never connects and never emits a frame, so only the polling
+/// lane feeds the statuses.
+class HangingConnection implements WsConnection {
+  @override
+  Future<void> get ready => Completer<void>().future;
+  @override
+  Stream<dynamic> get stream => const Stream.empty();
+  @override
+  void send(String data) {}
+  @override
+  Future<void> close() async {}
+  @override
+  int? get closeCode => null;
+  @override
+  String? get closeReason => null;
 }
 
 /// The archive list a screen renders, with nothing behind it.
@@ -898,12 +1043,26 @@ class _FixedUsersList extends UsersListNotifier {
 /// Printer statuses that never arrive: the dashboard renders from the printer
 /// list alone and no WebSocket or poll is started.
 final inertStatusesOverride = printerStatusesProvider.overrideWith(
-  _InertStatuses.new,
+  FixedStatuses.new,
 );
 
-class _InertStatuses extends PrinterStatusesNotifier {
+/// Printer statuses that only a test changes: all of them through [report], one
+/// printer's through [put].
+class FixedStatuses extends PrinterStatusesNotifier {
+  FixedStatuses([this._initial = const {}]);
+
+  FixedStatuses.of(List<PrinterStatus> statuses)
+    : this({for (final s in statuses) s.id: s});
+
+  final Map<int, PrinterStatus> _initial;
+
   @override
-  Map<int, PrinterStatus> build() => const {};
+  Map<int, PrinterStatus> build() => _initial;
+
+  void report(Map<int, PrinterStatus> statuses) => state = statuses;
+
+  /// One printer's new status, the others' kept.
+  void put(PrinterStatus status) => state = {...state, status.id: status};
 }
 
 /// A background monitor that never runs: the dashboard touches it on its first
@@ -1036,6 +1195,10 @@ class RecordingCommands implements PrinterCommandsRepository {
     if (failure != null) throw failure;
   }
 
+  @override
+  Future<void> setLiveviewCamera(int id, LiveviewCamera camera) =>
+      _do('liveview:$id:${camera.wire}');
+
   /// No version behind it, so it answers no, as a server too old to say.
   @override
   final amsHtLoadCapability = ObservedCapability(ServerFeature.amsHtLoad, null);
@@ -1044,6 +1207,71 @@ class RecordingCommands implements PrinterCommandsRepository {
     ServerFeature.ams3hUnloadAll,
     null,
   );
+
+  @override
+  final dryingPlanCapability = ObservedCapability(
+    ServerFeature.dryingPlan,
+    null,
+  );
+
+  /// What `dryingPlan` answers: null is a server with no plan, [planError] a
+  /// failure, and [planGate] holds the answer until a test releases it.
+  DryingPlan? plan;
+  Object? planError;
+  Completer<void>? planGate;
+
+  @override
+  Future<DryingPlan?> dryingPlan(int id, int amsId, {bool? printing}) async {
+    calls.add('dryingPlan:$id:$amsId');
+    await planGate?.future;
+    if (planError != null) throw planError!;
+    return plan;
+  }
+
+  @override
+  final externalSlotsCapability = ObservedCapability(
+    ServerFeature.externalSlots,
+    null,
+  );
+
+  /// What the server has stored for the external inputs (#3874). A save changes
+  /// it, as the server's does, so a read after one sees it.
+  ExternalSlotSettings stored = const ExternalSlotSettings();
+
+  /// Fails every read of the names with it.
+  Object? externalSlotsError;
+
+  /// Inputs whose save fails (after it was recorded), for a write that goes
+  /// wrong part-way through several.
+  final failSaveFor = <int>{};
+
+  @override
+  Future<ExternalSlotSettings> externalSlots(int id) async {
+    calls.add('externalSlots:$id');
+    if (externalSlotsError != null) throw externalSlotsError!;
+    return stored;
+  }
+
+  @override
+  Future<ExternalSlotSetting> saveExternalSlot(
+    int id,
+    int trayId, {
+    String? name,
+    String? link,
+  }) async {
+    await _do('saveExternalSlot:$id:$trayId:${name ?? ''}:${link ?? ''}');
+    if (failSaveFor.contains(trayId)) {
+      throw const ApiException(AppErrorCode.badResponse, statusCode: 500);
+    }
+    final next = {...stored.byTray};
+    if (name == null && link == null) {
+      next.remove(trayId);
+    } else {
+      next[trayId] = ExternalSlotSetting(name: name, link: link);
+    }
+    stored = ExternalSlotSettings(next);
+    return ExternalSlotSetting(name: name, link: link);
+  }
 
   @override
   Future<Object?> fetchOpenApi() async => null;
@@ -1071,6 +1299,10 @@ class RecordingCommands implements PrinterCommandsRepository {
   Future<void> setChamberTemperature(int id, int target) =>
       _do('chamber:$id:$target');
   @override
+  Future<void> setAirPurifierMode(int id, AirPurifierMode mode) =>
+      _do('airPurifier:$id:${mode.wire}');
+
+  @override
   Future<void> setAirductMode(int id, {required bool heating}) =>
       _do('airduct:$id:$heating');
   @override
@@ -1095,7 +1327,10 @@ class RecordingCommands implements PrinterCommandsRepository {
     required int temp,
     required int duration,
     String filament = '',
-  }) => _do('dryStart:$id:$amsId:$temp:$duration:$filament');
+    bool rotateTray = false,
+  }) => _do(
+    'dryStart:$id:$amsId:$temp:$duration:$filament${rotateTray ? ':rotate' : ''}',
+  );
   @override
   Future<void> stopDrying(int id, {required int amsId}) =>
       _do('dryStop:$id:$amsId');
@@ -1193,4 +1428,10 @@ class StatusReadBack extends PrintersRepository {
 /// [byLogId] for an id with a suffix the data names, such as a material.
 Finder byLogIdStarting(String id) => find.byWidgetPredicate(
   (w) => w is Semantics && (w.properties.identifier ?? '').startsWith(id),
+);
+
+/// The glyph of a printer card that says the printer is offline.
+final offlineGlyph = find.byWidgetPredicate(
+  (w) => w is Tooltip && w.message == pl.notifOfflineTitle,
+  description: 'the offline glyph',
 );

@@ -5,6 +5,7 @@
       <string name="widget_scan">扫描耗材</string>
       <string name="widget_multi_name">Bambuddy · 打印机</string>
       <string name="widget_multi_description">所有打印机一览</string>
+      <string name="widget_open_app">打开 Bambuddy，即可在此查看打印机。</string>
 
       <!-- 空闲/离线时的玩笑话：中文语境下另起一套，不与英文或波兰语逐句对应。
            保持 PEGI 16。 -->

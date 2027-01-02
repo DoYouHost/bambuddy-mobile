@@ -20,6 +20,9 @@
          (flutter_local_notifications) do not apply here. -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" tools:node="remove" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
+    <!-- Comes with the app_network plugin. The watch uses the default address on any
+         network and never reads the name of one. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" tools:node="remove" />
     <!-- The print alarm rings on the phone only. -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" tools:node="remove" />
 
@@ -78,6 +81,7 @@
              the one that asks, and it is on screen while it waits.) -->
         <receiver android:name=".BambuddyWidgetProvider" tools:node="remove" />
         <receiver android:name=".BambuddyMultiWidgetProvider" tools:node="remove" />
+        <activity android:name=".WidgetSettingsActivity" tools:node="remove" />
         <service android:name=".wear.WearRelayListenerService" tools:node="remove" />
         <activity android:name=".AlarmActivity" tools:node="remove" />
         <receiver android:name=".AlarmStopReceiver" tools:node="remove" />

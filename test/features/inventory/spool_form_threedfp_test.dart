@@ -351,7 +351,7 @@ void main() {
     expect(find.text(pl.threedfpNoResults), findsNothing);
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the row and both sheets fit (×$scale)', (tester) async {
       await openForm(tester, textScale: scale);
       expect(tester.takeException(), isNull);

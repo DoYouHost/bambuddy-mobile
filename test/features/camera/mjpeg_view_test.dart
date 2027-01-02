@@ -7,105 +7,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../fixtures/tiny_jpeg.dart';
-
-/// The response of one attempt. Only what the view touches is real; a member it
-/// starts calling later lands in `noSuchMethod`, which throws rather than
-/// answering null.
-class _FakeResponse extends Stream<List<int>> implements HttpClientResponse {
-  _FakeResponse(this.statusCode, this._body);
-
-  @override
-  final int statusCode;
-
-  final Stream<List<int>> _body;
-
-  @override
-  StreamSubscription<List<int>> listen(
-    void Function(List<int> event)? onData, {
-    Function? onError,
-    void Function()? onDone,
-    bool? cancelOnError,
-  }) => _body.listen(
-    onData,
-    onError: onError,
-    onDone: onDone,
-    cancelOnError: cancelOnError,
-  );
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeRequest implements HttpClientRequest {
-  _FakeRequest(this._response);
-
-  final HttpClientResponse _response;
-
-  @override
-  Future<HttpClientResponse> close() async => _response;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-/// Counts the connections the view opens and hands each one a body the test
-/// drives. Every attempt gets its own controller, so a test can end the second
-/// stream without touching the first.
-class _FakeHttpOverrides extends HttpOverrides {
-  final attempts = <StreamController<List<int>>>[];
-  int status = 200;
-
-  /// Attempts that never reach `getUrl` are still attempts — a URL the view
-  /// cannot parse fails before the request and would leave `attempts` empty
-  /// however many times it retried.
-  int clients = 0;
-
-  /// Every URL a connection was opened to, in order.
-  final urls = <Uri>[];
-
-  /// Clients the view closed. A stream is live while `clients - closed` is one.
-  int closed = 0;
-
-  @override
-  HttpClient createHttpClient(SecurityContext? context) {
-    clients++;
-    return _FakeClient(this);
-  }
-}
-
-class _FakeClient implements HttpClient {
-  _FakeClient(this._overrides);
-
-  final _FakeHttpOverrides _overrides;
-
-  @override
-  set connectionTimeout(Duration? value) {}
-
-  @override
-  Future<HttpClientRequest> getUrl(Uri url) async {
-    _overrides.urls.add(url);
-    final body = StreamController<List<int>>();
-    _overrides.attempts.add(body);
-    return _FakeRequest(_FakeResponse(_overrides.status, body.stream));
-  }
-
-  @override
-  void close({bool force = false}) => _overrides.closed++;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
+import '../../helpers/scripted_camera.dart';
 
 /// A full page pushed over the view, the way a wall tile opens its camera.
 Route<void> _coveringPage() =>
     MaterialPageRoute<void>(builder: (_) => const Text('on top'));
 
 void main() {
-  late _FakeHttpOverrides http;
+  late ScriptedCamera http;
   HttpOverrides? previous;
 
   setUp(() {
-    http = _FakeHttpOverrides();
+    http = ScriptedCamera();
     previous = HttpOverrides.current;
     HttpOverrides.global = http;
   });
@@ -120,6 +33,7 @@ void main() {
     WidgetTester tester, {
     String url = 'http://printer.test/stream?token=t',
     int? cacheWidth,
+    bool fadeIn = false,
     bool shown = true,
     bool expand = false,
     Widget? retrying,
@@ -132,6 +46,7 @@ void main() {
     final view = MjpegView(
       url: url,
       cacheWidth: cacheWidth,
+      fadeIn: fadeIn,
       loading: (_) => const Text('connecting'),
       error: (_, _) => const Text('failed'),
       retrying: (_) => retrying ?? const Text('retrying'),
@@ -183,6 +98,23 @@ void main() {
     });
     await tester.pump();
   }
+
+  testWidgets('a camera that never answers the request is tried again', (
+    tester,
+  ) async {
+    http.silent = true;
+    await show(tester);
+    expect(http.attempts, hasLength(1));
+
+    // Past the view's idle limit and its first backoff.
+    await tester.pump(const Duration(seconds: 16));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(http.attempts.length, greaterThan(1));
+    await quiesce(tester);
+    // A real socket errors when it is closed; this request only runs out.
+    await tester.pump(const Duration(seconds: 15));
+  });
 
   testWidgets('reconnects after the stream drops, backing off as it goes', (
     tester,
@@ -237,8 +169,107 @@ void main() {
     await quiesce(tester);
   });
 
+  group('fading in', () {
+    double shown(WidgetTester tester) => tester
+        .widget<Opacity>(
+          find.ancestor(of: find.byType(Image), matching: find.byType(Opacity)),
+        )
+        .opacity;
+
+    testWidgets('the first frame comes up from black, the next ones do not', (
+      tester,
+    ) async {
+      await show(tester, fadeIn: true);
+
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(shown(tester), inExclusiveRange(0, 1));
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(shown(tester), 1);
+
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(shown(tester), 1, reason: 'a later frame is not a new fade');
+      await quiesce(tester);
+    });
+
+    testWidgets('a picture coming back after a drop is not faded again', (
+      tester,
+    ) async {
+      await show(tester, fadeIn: true);
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      await drop(tester);
+      await tester.pump(const Duration(milliseconds: 101));
+      await tester.pump();
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(shown(tester), 1);
+      await quiesce(tester);
+    });
+
+    testWidgets('a different stream fades in again', (tester) async {
+      await show(tester, fadeIn: true);
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(shown(tester), 1);
+
+      await show(
+        tester,
+        fadeIn: true,
+        url: 'http://printer.test/other?token=t',
+      );
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(shown(tester), inExclusiveRange(0, 1));
+      await quiesce(tester);
+    });
+
+    testWidgets('with animations off the first frame is simply there', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await show(tester, fadeIn: true);
+
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump();
+
+      expect(shown(tester), 1);
+      await quiesce(tester);
+    });
+
+    testWidgets('left alone it never fades', (tester) async {
+      await show(tester);
+
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byType(Opacity), findsNothing);
+      await quiesce(tester);
+    });
+  });
+
   testWidgets('leaves a status for the caller to act on', (tester) async {
-    http.status = 401;
+    http.stream = 401;
     await show(tester);
 
     expect(find.text('failed'), findsOneWidget);
@@ -504,7 +535,7 @@ void main() {
 
     // The caller re-mints the token on a 401, which it never sees while the
     // view is holding a picture in front of it.
-    http.status = 401;
+    http.stream = 401;
     await tester.pump(const Duration(milliseconds: 101));
     await tester.pump();
     await tester.pump();
@@ -884,4 +915,372 @@ void main() {
       await quiesce(tester);
     });
   });
+  group('keeping the frame under an error', () {
+    final errorKey = UniqueKey();
+    var errorBuilds = 0;
+    setUp(() => errorBuilds = 0);
+
+    Future<void> showKeeping(
+      WidgetTester tester, {
+      int restart = 0,
+      String url = 'http://printer.test/stream?token=t',
+      bool reduced = false,
+      bool keep = true,
+      List<Duration> delays = const [Duration(milliseconds: 100)],
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
+            child: child!,
+          ),
+          home: SizedBox.expand(
+            child: MjpegView(
+              url: url,
+              restart: restart,
+              keepFrameOnError: keep,
+              fadeIn: true,
+              fit: BoxFit.cover,
+              loading: (_) => const Text('connecting'),
+              error: (_, _) {
+                errorBuilds++;
+                return ColoredBox(key: errorKey, color: Colors.orange);
+              },
+              retrying: (_) => const Text('retrying'),
+              reconnectDelays: delays,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+    }
+
+    /// A frame, then a connection that drops and is refused: the error with a
+    /// frame behind it.
+    Future<void> failAfterAFrame(WidgetTester tester) async {
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump();
+      http.stream = 503;
+      await drop(tester);
+      await tester.pump(const Duration(milliseconds: 101));
+      await tester.pump();
+    }
+
+    double errorOpacity(WidgetTester tester) => tester
+        .widget<FadeTransition>(
+          find
+              .ancestor(
+                of: find.byKey(errorKey),
+                matching: find.byType(FadeTransition),
+              )
+              .first,
+        )
+        .opacity
+        .value;
+
+    testWidgets('the frame stays under the error', (tester) async {
+      await showKeeping(tester);
+      await failAfterAFrame(tester);
+
+      expect(find.byKey(errorKey), findsOneWidget);
+      expect(find.byType(Image), findsOneWidget);
+      await quiesce(tester);
+    });
+
+    testWidgets('without the flag the error replaces the frame', (
+      tester,
+    ) async {
+      await showKeeping(tester, keep: false);
+      await failAfterAFrame(tester);
+
+      expect(find.byKey(errorKey), findsOneWidget);
+      expect(find.byType(Image), findsNothing);
+      await quiesce(tester);
+    });
+
+    testWidgets('asking again keeps the error and the frame until a frame '
+        'comes', (tester) async {
+      await showKeeping(tester);
+      await failAfterAFrame(tester);
+      final before = http.attempts.length;
+      http.stream = 200;
+
+      await showKeeping(tester, restart: 1);
+      await tester.pump();
+
+      expect(http.attempts, hasLength(before + 1));
+      expect(find.byKey(errorKey), findsOneWidget);
+      expect(errorOpacity(tester), 1);
+      expect(find.byType(Image), findsOneWidget);
+      await quiesce(tester);
+    });
+
+    testWidgets('the error fades away over the first frame that comes back, '
+        'and is not built again for it', (tester) async {
+      await showKeeping(tester);
+      await failAfterAFrame(tester);
+      http.stream = 200;
+      await showKeeping(tester, restart: 1);
+      final built = errorBuilds;
+
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(errorOpacity(tester), inExclusiveRange(0, 1));
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byKey(errorKey), findsNothing);
+      expect(find.byType(Image), findsOneWidget);
+      expect(errorBuilds, built, reason: 'an error that is over is not asked');
+      await quiesce(tester);
+    });
+
+    testWidgets('a first frame that follows an error does not fade in as '
+        'well: the two together would dip to black', (tester) async {
+      http.stream = 503;
+      await showKeeping(tester);
+      expect(find.byKey(errorKey), findsOneWidget);
+      expect(find.byType(Image), findsNothing);
+      http.stream = 200;
+
+      await showKeeping(tester, restart: 1);
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.byKey(errorKey), findsOneWidget, reason: 'still fading');
+      expect(errorOpacity(tester), inExclusiveRange(0, 1));
+      expect(
+        tester
+            .widget<Opacity>(
+              find.ancestor(
+                of: find.byType(Image),
+                matching: find.byType(Opacity),
+              ),
+            )
+            .opacity,
+        1,
+        reason: 'the picture is there at once, under the fading error',
+      );
+      await quiesce(tester);
+    });
+
+    testWidgets('with animations off the error is gone at once', (
+      tester,
+    ) async {
+      await showKeeping(tester, reduced: true);
+      await failAfterAFrame(tester);
+      http.stream = 200;
+      await showKeeping(tester, restart: 1, reduced: true);
+
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byKey(errorKey), findsNothing);
+      await quiesce(tester);
+    });
+
+    testWidgets('a failure of the stream asked for again leaves the error '
+        'where it is, and backs off as a fallback does, not as a blip', (
+      tester,
+    ) async {
+      const delays = [Duration(milliseconds: 100), Duration(milliseconds: 700)];
+      await showKeeping(tester, delays: delays);
+      await failAfterAFrame(tester);
+      http.stream = 200;
+      await showKeeping(tester, restart: 1, delays: delays);
+      final asked = http.attempts.length;
+
+      await drop(tester);
+      // The blip's first wait is 100 ms; a fallback that is already showing
+      // waits the last one, 700 ms.
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump();
+
+      expect(http.attempts, hasLength(asked), reason: 'no early reconnect');
+      expect(find.byKey(errorKey), findsOneWidget);
+      expect(errorOpacity(tester), 1);
+      expect(find.text('retrying'), findsNothing);
+
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump();
+      expect(http.attempts, hasLength(asked + 1));
+      await quiesce(tester);
+    });
+
+    testWidgets('a new error while it shows does not rebuild what it draws', (
+      tester,
+    ) async {
+      var mounts = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SizedBox.expand(
+            child: MjpegView(
+              url: 'http://printer.test/stream?token=t',
+              keepFrameOnError: true,
+              loading: (_) => const Text('connecting'),
+              error: (_, _) => _Probe(onMount: () => mounts++),
+              retrying: (_) => const Text('retrying'),
+              reconnectDelays: const [Duration(milliseconds: 100)],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump();
+
+      var failures = 0;
+
+      /// Fails the attempt in progress with an exception of its own: the
+      /// shared `drop` throws a `const` one, the same object every time.
+      Future<void> fail() async {
+        final failing = http.attempts.last;
+        await tester.runAsync(() async {
+          failing.addError(SocketException('gone ${failures++}'));
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        });
+        await tester.pump();
+      }
+
+      Future<void> reopen() async {
+        final before = http.attempts.length;
+        await tester.pump(const Duration(milliseconds: 101));
+        await tester.pump();
+        expect(http.attempts.length, before + 1, reason: 'reconnected');
+      }
+
+      // The first failure is a blip, the second one is the fallback.
+      await fail();
+      await reopen();
+      await fail();
+      expect(mounts, 1);
+
+      // Another failure, a new exception: the same fallback, not a new one.
+      await reopen();
+      await fail();
+      expect(mounts, 1);
+      await quiesce(tester);
+    });
+
+    testWidgets('a resume does not take the error away before a frame does', (
+      tester,
+    ) async {
+      await showKeeping(tester);
+      await failAfterAFrame(tester);
+      http.stream = 200;
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.byKey(errorKey), findsOneWidget);
+      expect(errorOpacity(tester), 1);
+      expect(find.text('retrying'), findsNothing);
+
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(errorOpacity(tester), inExclusiveRange(0, 1));
+      await quiesce(tester);
+    });
+
+    testWidgets('asking again does not cut off a stream a resume has already '
+        'opened for the error that is held', (tester) async {
+      await showKeeping(tester);
+      await failAfterAFrame(tester);
+      http.stream = 200;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      await tester.pump();
+      final opened = http.attempts.length;
+      expect(find.byKey(errorKey), findsOneWidget, reason: 'still held');
+
+      await showKeeping(tester, restart: 1);
+      await tester.pump();
+
+      expect(http.attempts, hasLength(opened));
+      await quiesce(tester);
+    });
+
+    testWidgets('asking again is ignored while the stream is live', (
+      tester,
+    ) async {
+      await showKeeping(tester);
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump();
+      final before = http.attempts.length;
+
+      await showKeeping(tester, restart: 1);
+      await tester.pump();
+
+      expect(http.attempts, hasLength(before));
+      await quiesce(tester);
+    });
+
+    testWidgets('the picture is the same one before and after the error is '
+        'gone, so the frame it holds is not lost', (tester) async {
+      await showKeeping(tester);
+      await failAfterAFrame(tester);
+      http.stream = 200;
+      await showKeeping(tester, restart: 1);
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final during = tester.state(find.byType(Image));
+
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.byKey(errorKey), findsNothing);
+      expect(tester.state(find.byType(Image)), same(during));
+      await quiesce(tester);
+    });
+
+    testWidgets('another stream does not inherit the error', (tester) async {
+      await showKeeping(tester);
+      await failAfterAFrame(tester);
+      http.stream = 200;
+
+      await showKeeping(tester, url: 'http://printer.test/other?token=t');
+
+      expect(find.byKey(errorKey), findsNothing);
+      await quiesce(tester);
+    });
+  });
+}
+
+/// Counts how often what an error draws is built from scratch.
+class _Probe extends StatefulWidget {
+  const _Probe({required this.onMount});
+
+  final VoidCallback onMount;
+
+  @override
+  State<_Probe> createState() => _ProbeState();
+}
+
+class _ProbeState extends State<_Probe> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onMount();
+  }
+
+  @override
+  Widget build(BuildContext context) => const ColoredBox(color: Colors.orange);
 }

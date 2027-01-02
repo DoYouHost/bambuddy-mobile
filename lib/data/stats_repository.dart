@@ -123,7 +123,7 @@ class StatsRepository {
   ///
   /// The route's release is recorded in [ServerFeature.usersSlimListing], but
   /// deliberately not consulted here: that table answers "does this generation
-  /// have the route", while this has to answer "will it serve *me*" — a 1.2.6
+  /// have the route", while this has to answer "will it serve *me*" — a 1.2.5.3
   /// server still refuses a session holding neither `users:read_slim` nor
   /// `users:read`. Swapping the probe for the version check would also strand
   /// any server whose reported version parses low, on the full listing an API
@@ -132,7 +132,7 @@ class StatsRepository {
 
   /// Statuses that mean "this server will not serve me the slim listing".
   ///
-  /// A pre-1.2.6 server declares `/{user_id}` as an `int`, so the path is a
+  /// A pre-1.2.5.3 server declares `/{user_id}` as an `int`, so the path is a
   /// **422**, or a **403** for a caller refused before it is parsed — never a
   /// 404. Anything else (401, 5xx, no response at all) says nothing about the
   /// route and must not pin the fallback.
@@ -141,7 +141,7 @@ class StatsRepository {
   /// Fetch all users, for the Stats "filter by user" picker.
   ///
   /// [Endpoints.usersSlim] first, falling back to the full [Endpoints.users]
-  /// listing, so this works against both server generations — and, on 1.2.6+,
+  /// listing, so this works against both server generations — and, on 1.2.5.3+,
   /// for the sessions the full listing has always refused: API keys, and groups
   /// holding `users:read_slim` without `users:read`. A 403 from both is a
   /// normal outcome (the caller hides the picker), not an error to surface.

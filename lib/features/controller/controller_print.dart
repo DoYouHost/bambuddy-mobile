@@ -1,3 +1,4 @@
+import 'package:dash_kit/dash_kit.dart';
 import 'dart:math' as math;
 
 import 'package:app_diagnostics/app_diagnostics.dart';
@@ -13,13 +14,16 @@ import '../../core/format/duration_format.dart';
 import '../../core/format/filament_colour.dart';
 import '../../core/ams/filament_scope.dart';
 import '../../core/models/current_user.dart';
+import '../../core/models/external_slot.dart';
 import '../../core/models/plate_list.dart';
 import '../../core/models/printer.dart';
 import '../../core/models/printer_capabilities.dart';
 import '../../core/models/printer_status.dart';
+import '../../core/printers/printer_traits.dart';
 import '../../core/models/queue_item.dart';
 import '../../core/printers/gcode_compat.dart';
 import '../../core/settings/print_options.dart';
+import '../../core/same_server.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../data/queue_repository.dart';
 import '../../l10n/app_localizations.dart';
@@ -27,6 +31,7 @@ import '../../providers.dart';
 import '../archive/archive_providers.dart';
 import '../common/color_catalog.dart';
 import '../common/dash_async.dart';
+import '../dashboard/external_slot_providers.dart';
 import '../queue/job_cost_providers.dart';
 import '../queue/mapping_slot_options.dart';
 import '../queue/queue_cost_center_state.dart';
@@ -93,7 +98,7 @@ ControllerPrintBlock? controllerPrintBlock({
 }
 
 /// The print screen of the single-printer controller
-/// ([docs/single-printer-controller.md]): a library file or an archive, aimed at
+/// ([docs/30-single-printer-controller.md]): a library file or an archive, aimed at
 /// the controller's printer and at no other. Everything the queue form asks is here
 /// or one tap away, laid out for a phone held sideways instead of upright.
 ///
@@ -340,9 +345,14 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
         PlateList.none;
     final copiesOffered = ref.watch(batchListingProvider).orFalse;
     final position = plates.plates.indexWhere((p) => p.index == _plate);
+    final estimate = plates.estimateFor(
+      _plate,
+      fileSeconds: _source.printTimeSeconds,
+      fileGrams: _source.filamentUsedGrams,
+    );
     final meta = [
-      if (_source.printTimeSeconds case final s?) formatSeconds(l10n, s),
-      if (_source.filamentUsedGrams case final g?) fmtGrams(g),
+      if (estimate.seconds case final s?) formatSeconds(l10n, s),
+      if (estimate.grams case final g?) fmtGrams(g),
     ];
     final top = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -362,10 +372,14 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
-              if (meta.isNotEmpty) ...[
+              // Kept empty until the plates are read: at a large text size the
+              // cards below would move when it fills.
+              if (meta.isNotEmpty ||
+                  _source.printTimeSeconds != null ||
+                  _source.filamentUsedGrams != null) ...[
                 const SizedBox(height: DashSpace.xs),
                 Text(
-                  meta.join(' · '),
+                  meta.isEmpty ? '\u00a0' : meta.join(' · '),
                   style: t.monoLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -491,6 +505,7 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
       comparison: comparison[i],
       catalog: catalog,
       status: status.value,
+      externalNames: ref.watch(externalSlotsProvider(_printer.id)).orNone,
       onTap: () => _editMapping(),
     );
     final caption = Text(
@@ -519,6 +534,7 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
       return ControllerCard.single(
         title: l10n.queueFilamentMapping,
         trailing: reset,
+        wrapAtLargeText: true,
         shrink: true,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -547,6 +563,7 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
     return ControllerCard.single(
       title: l10n.queueFilamentMapping,
       trailing: reset,
+      wrapAtLargeText: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -945,12 +962,14 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
   Future<void> _submit() async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final providers = ProviderScope.containerOf(context, listen: false);
+    final sameServer = providers.sameServer();
     final held = ref.read(awaitingReviewProvider);
     setState(() => _saving = true);
     try {
       final mapping = await _matchMapping();
+      // Left meanwhile: nothing to read the form from.
+      if (!mounted || !sameServer()) return;
       final outcome = await ref
           .read(queueProvider.notifier)
           .runOnRepository(
@@ -980,7 +999,7 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
                 vibrationCali: _options.vibrationCali,
                 layerInspect: _options.layerInspect,
                 timelapse: _options.timelapse,
-                nozzleOffsetCali: _dualNozzle
+                nozzleOffsetCali: _offersNozzleOffset
                     ? _options.nozzleOffsetCali
                     : null,
                 gcodeInjection: _injectionPayload,
@@ -999,12 +1018,13 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
 
       // Remembered only once a job was really created with them.
       if (outcome.isOk) {
-        await ref.read(settingsRepositoryProvider).savePrintOptions(_options);
+        await providers
+            .read(settingsRepositoryProvider)
+            .savePrintOptions(_options);
       }
-      if (!mounted) return;
-      setState(() => _saving = false);
+      if (mounted) setState(() => _saving = false);
       snackQueueOutcome(messenger, outcome, l10n, ok: l10n.queueCreateAdded);
-      if (outcome.isOk) navigator.pop(true);
+      if (mounted && outcome.isOk) closeOwnRoute(context, true);
     } catch (_) {
       if (mounted) setState(() => _saving = false);
       rethrow;
@@ -1025,7 +1045,10 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
     _extras.costCenterId,
   )?.id;
 
-  bool get _dualNozzle => hasDualNozzle(_printer.model);
+  // Two nozzles and the hotend rack are a Bambu's table rows; a free-text model
+  // of any other machine is not looked up in them.
+  bool get _offersNozzleOffset =>
+      supportsNozzleOffsetCali(traitsOf(_printer, null).bambuModel);
 
   /// Only while the server holds snippets: the flag does nothing without them.
   bool? get _injectionPayload =>
@@ -1299,9 +1322,13 @@ class _FilamentRow extends StatelessWidget {
     required this.catalog,
     required this.status,
     required this.onTap,
+    this.externalNames,
   });
 
   final FilamentComparison comparison;
+
+  /// The names the user gave the printer's external inputs (#3874).
+  final ExternalSlotSettings? externalNames;
 
   /// The slot the user's filament rules keep this filament off (#3522).
   final LoadedFilament? refused;
@@ -1345,52 +1372,34 @@ class _FilamentRow extends StatelessWidget {
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: DashSpace.md),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _Slot(
-                      colour: req.color,
-                      title: req.type ?? '',
-                      subtitle: colorDisplayName(
-                        l10n,
-                        catalog,
-                        req.color ?? '',
+              child: _slotPair(
+                context,
+                wanted: _Slot(
+                  colour: req.color,
+                  title: req.type ?? '',
+                  subtitle: colorDisplayName(l10n, catalog, req.color ?? ''),
+                ),
+                loaded: refused != null
+                    ? _Slot(
+                        colour: refused!.color,
+                        title:
+                            '${_slotName(l10n, refused!)} · '
+                            '${refused!.type}',
+                        subtitle: blockedSlotText(l10n, refused!),
+                        warn: true,
+                      )
+                    : loaded == null
+                    ? _Slot(
+                        colour: null,
+                        title: l10n.controllerPrintNotLoaded,
+                        subtitle: '',
+                        warn: true,
+                      )
+                    : _Slot(
+                        colour: loaded.color,
+                        title: '${_slotName(l10n, loaded)} · ${loaded.type}',
+                        subtitle: loaded.remain >= 0 ? '${loaded.remain}%' : '',
                       ),
-                    ),
-                  ),
-                  Icon(
-                    Icons.arrow_forward_rounded,
-                    size: controllerIconSize(context, DashSpace.lg),
-                    applyTextScaling: false,
-                    color: t.textTertiary,
-                  ),
-                  Expanded(
-                    child: refused != null
-                        ? _Slot(
-                            colour: refused!.color,
-                            title:
-                                '${_slotName(l10n, refused!)} · '
-                                '${refused!.type}',
-                            subtitle: blockedSlotText(l10n, refused!),
-                            warn: true,
-                          )
-                        : loaded == null
-                        ? _Slot(
-                            colour: null,
-                            title: l10n.controllerPrintNotLoaded,
-                            subtitle: '',
-                            warn: true,
-                          )
-                        : _Slot(
-                            colour: loaded.color,
-                            title:
-                                '${_slotName(l10n, loaded)} · ${loaded.type}',
-                            subtitle: loaded.remain >= 0
-                                ? '${loaded.remain}%'
-                                : '',
-                          ),
-                  ),
-                ],
               ),
             ),
           ),
@@ -1400,7 +1409,48 @@ class _FilamentRow extends StatelessWidget {
   }
 
   String _slotName(AppLocalizations l10n, LoadedFilament f) =>
-      mappingSlotLabel(f, status) ?? l10n.mappingExternalSpool;
+      mappingSlotLabel(f, status, names: externalNames) ??
+      l10n.mappingExternalSpool;
+}
+
+/// A row's requested slot and what is loaded for it: side by side, and one above
+/// the other from a large text size, where each would have a column too narrow
+/// for its longest word and break it.
+Widget _slotPair(
+  BuildContext context, {
+  required Widget wanted,
+  required Widget loaded,
+}) {
+  final t = DashTokens.of(context);
+  final stacked = controllerLargeText(context);
+  final arrow = Icon(
+    stacked ? Icons.arrow_downward_rounded : Icons.arrow_forward_rounded,
+    size: controllerIconSize(context, DashSpace.lg),
+    applyTextScaling: false,
+    color: t.textTertiary,
+  );
+  if (!stacked) {
+    return Row(
+      children: [
+        Expanded(child: wanted),
+        arrow,
+        Expanded(child: loaded),
+      ],
+    );
+  }
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: DashSpace.sm),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        wanted,
+        const SizedBox(height: DashSpace.xs),
+        Align(alignment: AlignmentDirectional.centerStart, child: arrow),
+        const SizedBox(height: DashSpace.xs),
+        loaded,
+      ],
+    ),
+  );
 }
 
 class _Slot extends StatelessWidget {
@@ -1460,7 +1510,8 @@ class _Slot extends StatelessWidget {
                 Text(
                   subtitle,
                   style: t.monoLabel,
-                  maxLines: 1,
+                  // A long colour name breaks onto a second line at large text.
+                  maxLines: controllerLargeText(context) ? 2 : 1,
                   overflow: TextOverflow.ellipsis,
                 ),
             ],

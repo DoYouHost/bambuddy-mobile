@@ -1,8 +1,10 @@
+import 'package:dash_kit/dash_kit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exceptions.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
+import '../../core/app_context.dart';
 import '../../core/models/printer.dart';
 import '../../core/models/slicer_pipeline.dart';
 import '../../core/theme/dash_theme.dart';
@@ -197,8 +199,7 @@ class _PipelineEditScreenState extends ConsumerState<PipelineEditScreen> {
   /// this are `target_printer_id: 0` and `target_model_class: ''`.
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
+    final (:providers, :messenger) = detachFrom(context);
     final byClass = _targetKind == PipelineTargetKind.printerClass;
 
     setState(() => _saving = true);
@@ -214,18 +215,12 @@ class _PipelineEditScreenState extends ConsumerState<PipelineEditScreen> {
             targetModelClass: byClass ? (_modelClass ?? '') : '',
             fanoutStrategy: _fanout,
           );
-      ref.invalidate(pipelinesProvider);
-      if (!mounted) return;
+      providers.invalidate(pipelinesProvider);
       messenger.snack(l10n.pipelineSaved);
-      navigator.pop();
+      if (mounted) closeOwnRoute(context);
     } on AppApiException catch (e) {
       if (mounted) setState(() => _saving = false);
-      showApiFailure(
-        mounted ? messenger : null,
-        e,
-        l10n,
-        action: 'pipeline_edit.save',
-      );
+      showApiFailure(messenger, e, l10n, action: 'pipeline_edit.save');
     } catch (_) {
       if (mounted) setState(() => _saving = false);
       rethrow;

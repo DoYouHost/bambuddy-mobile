@@ -7,6 +7,7 @@ import '../../l10n/app_localizations.dart';
 import '../wall/wall_camera.dart';
 import 'camera_access.dart';
 import 'camera_view.dart';
+import 'liveview_bar.dart';
 import 'zoomable.dart';
 
 /// A printer's live camera as a picture inside another screen — the movement
@@ -59,6 +60,18 @@ class CameraPane extends ConsumerWidget {
                           zoomed: zoomed,
                         ),
                       ),
+                    ),
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.topStart,
+                    child: Row(
+                      children: [
+                        Flexible(
+                          flex: LiveviewChip.flex,
+                          child: LiveviewChip(printerId: printerId),
+                        ),
+                        const Spacer(flex: LiveviewChip.restFlex),
+                      ],
                     ),
                   ),
                   Positioned(

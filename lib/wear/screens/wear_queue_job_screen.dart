@@ -1,3 +1,4 @@
+import 'package:dash_kit/dash_kit.dart';
 import 'dart:async';
 
 import 'package:collection/collection.dart';
@@ -76,7 +77,7 @@ class _JobBodyState extends ConsumerState<_JobBody> with WearAction {
               ),
           ],
         ),
-        if (busy) wearBusyVeil,
+        WearBusyVeil(busy: busy),
       ],
     );
   }
@@ -209,7 +210,7 @@ class _JobBodyState extends ConsumerState<_JobBody> with WearAction {
     QueueItem item,
   ) async {
     final l10n = AppLocalizations.of(context);
-    void started() => Navigator.of(this.context).pop(l10n.queuePrintStarted);
+    void started() => closeOwnRoute(this.context, l10n.queuePrintStarted);
     // A job with alternatives picks its printer at dispatch: it is released as
     // it stands.
     if (item.isCrossModel) {
@@ -362,7 +363,7 @@ class _JobBodyState extends ConsumerState<_JobBody> with WearAction {
         },
         {'itemId': item.id},
       ),
-      done: () => Navigator.of(this.context).pop(switch (removal) {
+      done: () => closeOwnRoute(this.context, switch (removal) {
         QueueRemoval.stopPrint => l10n.queueStopped,
         QueueRemoval.stopAbandoned || QueueRemoval.delete => l10n.queueRemoved,
         // Quiet, as on the phone: the row leaving is the confirmation.

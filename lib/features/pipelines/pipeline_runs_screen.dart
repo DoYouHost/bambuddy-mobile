@@ -120,14 +120,15 @@ class _PipelineRunsScreenState extends ConsumerState<PipelineRunsScreen> {
   }
 
   Future<void> _loadMore() async {
+    final l10n = AppLocalizations.of(context);
     try {
       await ref.read(pipelineRunsProvider.notifier).loadMore();
     } on AppApiException catch (e) {
-      if (!mounted) return;
       showApiFailure(
-        ScaffoldMessenger.of(context),
+        // A page of a list nobody is looking at any more: only logged.
+        mounted ? ScaffoldMessenger.of(context) : null,
         e,
-        AppLocalizations.of(context),
+        l10n,
         action: 'pipeline_runs.load_more',
       );
     }
@@ -356,8 +357,9 @@ class _RunCard extends ConsumerWidget {
               for (final job in run.jobs) _jobLine(theme, l10n, job),
             ],
             if (canRun)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              OverflowBar(
+                alignment: MainAxisAlignment.end,
+                overflowAlignment: OverflowBarAlignment.end,
                 children: [
                   if (!run.status.isTerminal)
                     logTag(

@@ -1,5 +1,6 @@
 import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
+import 'package:bambuddy_mobile/core/models/json_utils.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/data/inventory_source.dart';
 import 'package:dio/dio.dart';
@@ -29,6 +30,19 @@ void main() {
           move: move,
         );
 
+    test('an assignment says when it was made', () async {
+      final row = (await dio.get<List<dynamic>>(Endpoints.inventoryAssignments))
+          .data!
+          .cast<Map<String, dynamic>>()
+          .singleWhere((r) => r['spool_id'] == spoolId);
+
+      expect(row['created_at'], isNotNull);
+      expect(
+        SpoolAssignment.fromNative(row).assignedAt,
+        dateTimeFromJson(row['created_at']),
+      );
+    });
+
     Future<Set<int>> heldTrays() async => {
       for (final a in await source.fetchAssignments(printerId: printerId))
         if (a.spoolId == spoolId) a.trayId,
@@ -40,10 +54,10 @@ void main() {
       final printers = (await dio.get<List<dynamic>>(
         '/api/v1/printers/',
       )).data!;
-      printerId = (printers.first as Map<String, dynamic>)['id'] as int;
-      hasMove = (await contractServerVersion()).supports(
-        ServerFeature.assignmentMove,
-      );
+      printerId =
+          (printers.firstWhere(isSeededRow) as Map<String, dynamic>)['id']
+              as int;
+      hasMove = await contractServes(ServerFeature.assignmentMove);
     });
 
     setUp(() async {

@@ -2,6 +2,10 @@ import 'package:app_util/app_util.dart';
 import 'package:flutter/services.dart';
 
 import '../diagnostics/notif_probe.dart';
+import 'server_alerts.dart';
+
+/// The band of the alarms' ids: one per printer.
+const int alarmBand = 18;
 
 /// What an alarm rings with: `PrintAlarm`'s own player, or the notification's
 /// sound played by the system when Android refuses the player the audio focus.
@@ -13,7 +17,11 @@ enum AlarmSound { player, system }
 /// also asks about the full-screen permission). Absent in the watch flavor and
 /// in tests, where every answer is "nothing rang".
 class AlarmRinger {
-  const AlarmRinger();
+  const AlarmRinger({this._slot = 0, this._serverName});
+
+  /// Whose alarms these are, as `ServerAlerts` has it.
+  final int _slot;
+  final String? Function()? _serverName;
 
   static const _platform = PlatformQuery(
     MethodChannel('page.codeberg.morganmlgman.bambuddy/alarm'),
@@ -34,15 +42,20 @@ class AlarmRinger {
       'ring',
       fallback: null,
       arguments: {
-        'id': id,
+        'id': alertIdIn(_slot, id),
         'title': title,
         'body': body,
         'stop': stopLabel,
         'minutes': minutes,
-        'printer': printer,
+        'printer': titledFor(printer, _serverName?.call()),
       },
     ),
   );
+
+  /// Stops the alarm [id], as the platform knows it, and takes its notification
+  /// away: the printer's server was removed.
+  static Future<void> stop(int id) =>
+      _platform.tell('stop', arguments: {'id': id});
 
   static AlarmSound? _sound(String? name) =>
       AlarmSound.values.asNameMap()[name];

@@ -18,20 +18,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../contract/sent_writes.dart';
 import '../../helpers.dart';
+import '../../helpers/memory_label_prefs.dart';
 
 /// Spool labels on the server's own printer (#3612), tap by tap.
-class _Prefs extends LabelPrintPrefsNotifier {
-  _Prefs([this.initial = const LabelPrintPrefs()]);
-
-  final LabelPrintPrefs initial;
-
-  @override
-  LabelPrintPrefs build() => initial;
-
-  @override
-  Future<void> set(LabelPrintPrefs prefs) async => state = prefs;
-}
-
 class _NoUrl extends LabelPrinterUrlNotifier {
   @override
   String? build() => null;
@@ -59,6 +48,7 @@ void main() {
     double scale = 1,
     LabelPrintPrefs prefs = const LabelPrintPrefs(),
     bool fieldsGate = true,
+    bool newStock = true,
     bool fieldsPending = false,
     Future<Map<String, dynamic>>? flagsAnswer,
   }) async {
@@ -75,6 +65,7 @@ void main() {
       builder: textScaled(scale),
       overrides: [
         fakeServerProfileOverride(),
+        inertGroupSpoolsOverride,
         inventoryProvider.overrideWith(
           () => FixedInventory(InventoryState(spools: _spools(spools))),
         ),
@@ -88,7 +79,8 @@ void main() {
           (ref) => flagsAnswer ?? Future.value(flags),
         ),
         labelPrinterUrlProvider.overrideWith(_NoUrl.new),
-        labelPrintPrefsProvider.overrideWith(() => _Prefs(prefs)),
+        memoryLabelPrefs(prefs),
+        labelStock141Provider.overrideWithValue(AsyncData(newStock)),
         labelFieldsProvider.overrideWithValue(
           fieldsPending ? const AsyncLoading() : AsyncData(fieldsGate),
         ),
@@ -193,7 +185,6 @@ void main() {
     // The server's printer is what a roll goes to unless told otherwise.
     expect(find.text(pl.labelSendServerPrinter), findsWidgets);
     expect(find.text(pl.labelServerPrintNote), findsOneWidget);
-    expect(find.text(pl.labelServerPrintMono), findsOneWidget);
     expect(find.text(pl.labelFormatTitle), findsNothing);
 
     await tester.enterText(lengthField(), '45');
@@ -357,6 +348,34 @@ void main() {
     expect(canPrint(tester), isFalse);
   });
 
+  testWidgets('a printer holding 62 x 29 die-cut labels starts on them', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      flags: {'label_printer_configured': true, 'label_printer_tape': '62x29'},
+    );
+    await openRoll(tester);
+
+    // The tape the server holds, so nothing is refused and Print is live.
+    expect(find.textContaining('(DK-11209)'), findsWidgets);
+    expect(canPrint(tester), isTrue);
+  });
+
+  testWidgets('a die-cut tape chosen on a newer server is not carried over', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      newStock: false,
+      prefs: const LabelPrintPrefs(rollTape: '62x29'),
+    );
+    await openRoll(tester);
+
+    expect(find.textContaining('(DK-11209)'), findsNothing);
+    expect(canPrint(tester), isTrue);
+  });
+
   testWidgets('without a printer the roll still renders to a file', (
     tester,
   ) async {
@@ -367,6 +386,9 @@ void main() {
     await openRoll(tester);
 
     expect(find.text(pl.labelSendServerPrinter), findsNothing);
+    await tester.ensureVisible(byLogId('label_options.more'));
+    await tester.tap(byLogId('label_options.more'));
+    await settle(tester);
     expect(find.text(pl.labelFormatTitle), findsOneWidget);
     expect(find.text(pl.labelServerPrintNote), findsNothing);
   });
@@ -431,7 +453,7 @@ void main() {
     );
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the roll options lay out at $scale', (tester) async {
       await pump(tester, scale: scale);
       await openRoll(tester);

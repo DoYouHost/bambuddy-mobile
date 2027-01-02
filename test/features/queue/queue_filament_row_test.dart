@@ -15,24 +15,21 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../helpers.dart';
 import 'queue_fakes.dart';
 
-class _Statuses extends PrinterStatusesNotifier {
-  @override
-  Map<int, PrinterStatus> build() => {
-    1: const PrinterStatus(
-      id: 1,
-      connected: true,
-      ams: [
-        AmsUnit(
-          id: 0,
-          trays: [
-            AmsTray(id: 0, state: 11, trayType: 'PETG', trayColor: '0000FFFF'),
-            AmsTray(id: 1, state: 9),
-          ],
-        ),
-      ],
-    ),
-  };
-}
+final _statuses = {
+  1: const PrinterStatus(
+    id: 1,
+    connected: true,
+    ams: [
+      AmsUnit(
+        id: 0,
+        trays: [
+          AmsTray(id: 0, state: 11, trayType: 'PETG', trayColor: '0000FFFF'),
+          AmsTray(id: 1, state: 9),
+        ],
+      ),
+    ],
+  ),
+};
 
 /// Slot 1 mapped to A1 (PETG), slot 2 to A2, which the printer reports empty.
 final _item = QueueItem.fromJson({
@@ -71,7 +68,7 @@ const _plates = PlateList(
 );
 
 void main() {
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('a queue row lists its filaments as one capsule, an empty tray '
         'flagged, at text scale $scale', (tester) async {
       final semantics = tester.ensureSemantics();
@@ -82,9 +79,12 @@ void main() {
         ProviderScope(
           retry: neverRetry,
           overrides: [
+            inertQueueOrder,
             queueProvider.overrideWith(() => FakeQueue([_item])),
             noServerProfileOverride,
-            printerStatusesProvider.overrideWith(_Statuses.new),
+            printerStatusesProvider.overrideWith(
+              () => FixedStatuses(_statuses),
+            ),
             plateListProvider.overrideWith((ref, key) async => _plates),
           ],
           child: plApp(const QueueScreen()),
@@ -113,7 +113,7 @@ void main() {
     'six trays at 300% text on a 360 dp phone keep a material whole',
     (tester) async {
       useLogicalWindow(tester, const Size(360, 800));
-      tester.platformDispatcher.textScaleFactorTestValue = 3;
+      tester.platformDispatcher.textScaleFactorTestValue = extremeTextScale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final unmapped = QueueItem.fromJson({
         'id': 8,
@@ -143,6 +143,7 @@ void main() {
         ProviderScope(
           retry: neverRetry,
           overrides: [
+            inertQueueOrder,
             queueProvider.overrideWith(() => FakeQueue([unmapped])),
             noServerProfileOverride,
             plateListProvider.overrideWith((ref, key) async => six),
@@ -192,6 +193,7 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           queueProvider.overrideWith(() => FakeQueue([unmapped])),
           noServerProfileOverride,
           plateListProvider.overrideWith((ref, key) async => blank),
@@ -227,6 +229,7 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           queueProvider.overrideWith(() => FakeQueue([unmapped])),
           noServerProfileOverride,
           plateListProvider.overrideWith((ref, key) async => _plates),

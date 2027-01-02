@@ -67,12 +67,7 @@ class _ManyfoldModelScreenState extends ConsumerState<ManyfoldModelScreen> {
       if (mounted) _reload();
     } on Object catch (e) {
       if (manyfoldCause(e) == null) rethrow;
-      showManyfoldFailure(
-        mounted ? messenger : null,
-        e,
-        l10n,
-        action: 'manyfold.import_file',
-      );
+      showManyfoldFailure(messenger, e, l10n, action: 'manyfold.import_file');
     } finally {
       if (mounted) setState(() => _importingFileId = null);
     }
@@ -90,7 +85,6 @@ class _ManyfoldModelScreenState extends ConsumerState<ManyfoldModelScreen> {
         folderId: _folderId,
         messenger: ScaffoldMessenger.of(context),
         l10n: l10n,
-        mounted: () => mounted,
         action: action,
         onProgress: (current, total) {
           if (mounted) {

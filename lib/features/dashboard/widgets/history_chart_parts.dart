@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:app_util/app_util.dart';
+import 'package:clock/clock.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -113,7 +114,7 @@ typedef HistoryWindow = ({
 /// The last [hours] up to now. The window is fixed to the full span so a sparse
 /// series still reads correctly.
 HistoryWindow historyWindow(BuildContext context, int hours) {
-  final maxX = DateTime.now().millisecondsSinceEpoch.toDouble();
+  final maxX = clock.now().millisecondsSinceEpoch.toDouble();
   final fmt = DateTimeFormats.of(context);
   return (
     minX: maxX - hours * 3600 * 1000,

@@ -2,12 +2,14 @@ import 'package:bambuddy_mobile/core/models/cloud_auth.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/cloud_repository.dart';
 import 'package:bambuddy_mobile/features/settings/app_settings_screen.dart';
+import 'package:bambuddy_mobile/features/settings/archive_settings_screen.dart';
 import 'package:bambuddy_mobile/features/settings/cloud_account_screen.dart';
 import 'package:bambuddy_mobile/features/settings/threedfp_screen.dart';
 import 'package:bambuddy_mobile/features/settings/pause_warning_screen.dart';
 import 'package:bambuddy_mobile/features/settings/queue_settings_screen.dart';
 import 'package:bambuddy_mobile/features/settings/server_label_printer_screen.dart';
 import 'package:bambuddy_mobile/features/settings/server_settings_screen.dart';
+import 'package:bambuddy_mobile/features/settings/spoolbuddy_screen.dart';
 import 'package:bambuddy_mobile/features/settings/wled_settings_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,7 +33,9 @@ void main() {
   _queueSettings();
   _serverLabelPrinter();
   _pauseWarning();
+  _archive();
   _wled();
+  _spoolbuddy();
   _cloudAccount();
   _threeDfp();
   _appSettings();
@@ -138,6 +142,33 @@ void _pauseWarning() {
     ],
     home: () => const PauseWarningScreen(),
     shows: find.text(pl.queueSettingsReadOnlyApiKey),
+  );
+}
+
+void _archive() {
+  a11ySurface(
+    'archive settings',
+    home: () => const ArchiveSettingsScreen(),
+    shows: find.text(pl.archiveDeleteTimelapseDesc),
+  );
+
+  a11ySurface(
+    'archive settings, read-only for an API key',
+    demo: false,
+    overrides: [
+      fakeServerProfileOverride(authMode: AuthMode.apiKey),
+      serverSettingsOverride(const {'delete_timelapse_from_printer': true}),
+    ],
+    home: () => const ArchiveSettingsScreen(),
+    shows: find.text(pl.queueSettingsReadOnlyApiKey),
+  );
+}
+
+void _spoolbuddy() {
+  a11ySurface(
+    'SpoolBuddy',
+    home: () => const SpoolBuddyScreen(),
+    shows: byLogId('spoolbuddy.weight_more'),
   );
 }
 

@@ -13,11 +13,16 @@
 /// these tests SKIP rather than fail, so `just test` on a laptop is unaffected.
 library;
 
+import 'package:bambuddy_mobile/core/models/slice_job.dart';
+import 'package:bambuddy_mobile/data/slicer_repository.dart';
+import 'package:bambuddy_mobile/data/library_repository.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:bambuddy_mobile/core/api/api_client.dart';
+import 'package:bambuddy_mobile/core/api/capabilities/server_identity.dart';
+import 'package:bambuddy_mobile/core/api/capabilities/server_manifest.dart';
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/core/api/server_version_service.dart';
@@ -53,6 +58,19 @@ String? get contractSkipReason {
   }
   return null;
 }
+
+/// Which server family the stack under test is: `bambuddy` (the default, what every
+/// file before the Printbuddy work assumes) or `printbuddy`
+/// (`tool/contract_stack.sh up printbuddy`).
+String get contractFlavor =>
+    Platform.environment['BAMBUDDY_CONTRACT_FLAVOR'] ?? 'bambuddy';
+
+/// Skip reason for a file that is only about one server family.
+String? flavorSkipReason(String wanted) =>
+    contractSkipReason ??
+    (contractFlavor == wanted
+        ? null
+        : 'this file is about $wanted, the stack is $contractFlavor');
 
 String? get _baseUrl => Platform.environment['BAMBUDDY_CONTRACT_URL'];
 String? get _username => Platform.environment['BAMBUDDY_CONTRACT_USER'];
@@ -515,23 +533,162 @@ Future<T> pollUntil<T extends Object>(
   }
 }
 
-/// The version the server reports, for behaviour that no payload field gives
-/// away. Where a field does, read the field instead: a contract test that asks
-/// "does the answer carry it" survives a version string that is wrong or a
-/// feature that was backported.
-Future<ServerVersion> contractServerVersion() async {
-  final version = await ServerVersionService(
-    Dio(BaseOptions(baseUrl: contractBaseUrl)),
-  ).current();
-  return version!;
+/// Whether an answer is Printbuddy giving up on a slow Klipper: a bare 500
+/// after its 5 s Moonraker timeout, whether or not the command landed. A 500
+/// that comes sooner is another fault.
+bool moonrakerTimedOut(int? status, Duration elapsed) =>
+    status == 500 && elapsed >= const Duration(seconds: 4);
+
+/// Restarts the simulated Klipper when it is not ready. On a loaded machine it
+/// drops into `shutdown` (*Timer too close*), and only a new process gets it
+/// back: `FIRMWARE_RESTART` hangs its Moonraker. For the `setUp` of a group that
+/// drives it, whose tests need the time: a `setUp` counts against them.
+Future<void> recoverKlipper(Dio dio, int printerId) async {
+  final url = Platform.environment['BAMBUDDY_CONTRACT_KLIPPER_URL']!;
+  final moonraker = Dio(
+    BaseOptions(
+      baseUrl: url,
+      connectTimeout: const Duration(seconds: 3),
+      receiveTimeout: const Duration(seconds: 3),
+    ),
+  );
+  Future<bool?> ready() async {
+    try {
+      final res = await moonraker.get<Map<String, dynamic>>('/printer/info');
+      return (res.data!['result'] as Map)['state'] == 'ready' ? true : null;
+    } on DioException {
+      return null;
+    }
+  }
+
+  final restarted = !(await ready() ?? false);
+  Future<bool?> seen() async {
+    final status = await PrintersRepository(dio).fetchStatus(printerId);
+    // A new process is idle: a job still shown is the dead one's. This holds
+    // back that only; a stale idle answer passes, and reads the same as new.
+    return status != null &&
+            (status.connected ?? false) &&
+            !(restarted && status.isPrinting)
+        ? true
+        : null;
+  }
+
+  if (restarted) {
+    final container =
+        Platform.environment['BAMBUDDY_CONTRACT_KLIPPER_CONTAINER'];
+    if (container == null || container.isEmpty) {
+      throw StateError(
+        'BAMBUDDY_CONTRACT_KLIPPER_CONTAINER is unset: run contract-up again',
+      );
+    }
+    final restart = await Process.run('docker', [
+      'restart',
+      '-t',
+      '2',
+      container,
+    ]).timeout(const Duration(seconds: 30));
+    if (restart.exitCode != 0) {
+      throw StateError('docker restart failed: ${restart.stderr}');
+    }
+    await pollUntil(
+      'Klipper to be ready',
+      ready,
+      within: const Duration(seconds: 60),
+    );
+    // Printbuddy asks every 5 s, and until then repeats what the dead one said.
+    // Two polls long: on a loaded machine one can be late.
+    await Future<void>.delayed(const Duration(seconds: 11));
+  }
+  await pollUntil(
+    'Printbuddy to see Klipper',
+    seen,
+    within: const Duration(seconds: 30),
+  );
 }
+
+ServerVersionService _versionService() =>
+    ServerVersionService(Dio(BaseOptions(baseUrl: contractBaseUrl)));
+
+ServerIdentity? _contractIdentity;
+ServerManifest? _manifest;
+
+/// Who the server under test is, read once, and refused when it is not who the
+/// stack says (`BAMBUDDY_CONTRACT_FLAVOR`) or when a Bambuddy's number does not
+/// parse: a helper below must never answer for a Bambuddy as though it were a
+/// fork because a read failed.
+Future<ServerIdentity> contractIdentity() async {
+  final known = _contractIdentity;
+  if (known != null) return known;
+  final identity = await _versionService().identity();
+  if (identity == null) throw StateError('the server did not say who it is');
+  if (identity.flavor.id != contractFlavor) {
+    throw StateError(
+      'the stack is $contractFlavor, the server says ${identity.flavor.id}',
+    );
+  }
+  if (identity.flavor.trustsVersionNumber && identity.version == null) {
+    throw StateError('${identity.rawVersion} is not a Bambuddy version number');
+  }
+  return _contractIdentity = identity;
+}
+
+/// Whether the server under test serves [feature]: a Bambuddy by its version
+/// table, any other flavor (a Printbuddy) by what its own OpenAPI document
+/// declares — the two ways the app itself asks (`ServerVersionService.declares`).
+/// A document that cannot answer is an error here, not "no".
+Future<bool> contractServes(ServerFeature feature) async {
+  final version = (await contractIdentity()).version;
+  if (version != null) return version.supports(feature);
+  final manifest = _manifest ??= reduceManifest(
+    (await Dio(BaseOptions(baseUrl: contractBaseUrl)).get<String>(
+      Endpoints.openApi,
+      options: Options(responseType: ResponseType.plain),
+    )).data!,
+  );
+  final answer = manifest?.declares(feature);
+  if (answer == null) {
+    throw StateError(
+      'the document of the server cannot answer for ${feature.name}',
+    );
+  }
+  return answer;
+}
+
+/// [ServerVersion.baseBelow] for a Bambuddy; a flavor with no Bambuddy number is
+/// as new as the newest, which is the conservative case here.
+Future<bool> contractBaseBelow((int, int, int, int) version) async =>
+    (await contractIdentity()).version?.baseBelow(version) ?? false;
+
+/// Whether the server's number is a Bambuddy's (so a table can answer for it).
+Future<bool> contractHasBambuddyNumber() async =>
+    (await contractIdentity()).version != null;
+
+/// Whether the server reports at least `major.minor.patch`; a flavor with no
+/// Bambuddy number counts as at least.
+Future<bool> contractAtLeast(int major, int minor, int patch) async {
+  final v = (await contractIdentity()).version;
+  if (v == null) return true;
+  return v.major > major ||
+      (v.major == major &&
+          (v.minor > minor || (v.minor == minor && v.patch >= patch)));
+}
+
+/// Whether a printer row is the seeded Bambu: a Bambuddy's rows carry no
+/// `provider`, and a Printbuddy's stack lists its Klipper and OctoPrint stand-ins
+/// beside it (by name, so the Bambu is not first).
+bool isSeededRow(Object? row) =>
+    row is Map && (row['provider'] == null || row['provider'] == 'bambu');
+
+/// [isSeededRow] for parsed printers.
+Printer seededPrinterOf(List<Printer> printers) =>
+    printers.firstWhere((p) => p.provider.isBambu);
 
 const _same = Object();
 
 /// The edit form's save of [printer] as the server holds it: every field its
 /// own, and every key the server served sent with its current value.
 ///
-/// [model], [wearCostPerHour], [dispatchPriority], [requirePlateClear] and
+/// [model], [wearCostPerHour], [abrasiveWearCostPerHour], [dispatchPriority], [requirePlateClear] and
 /// [plateCapacity] replace the row's value, and a null given is a null sent —
 /// which clears the field; leave one out to keep it. [served] narrows which
 /// optional keys go out, as an older server's row would.
@@ -539,6 +696,7 @@ PrinterUpdate saveOf(
   Printer printer, {
   Object? model = _same,
   Object? wearCostPerHour = _same,
+  Object? abrasiveWearCostPerHour = _same,
   Object? dispatchPriority = _same,
   Object? requirePlateClear = _same,
   Object? plateCapacity = _same,
@@ -555,6 +713,9 @@ PrinterUpdate saveOf(
       ? printer.wearCostPerHour
       // A num, not a double: `Object?` takes the literal `0` as an int.
       : (wearCostPerHour as num?)?.toDouble(),
+  abrasiveWearCostPerHour: identical(abrasiveWearCostPerHour, _same)
+      ? printer.abrasiveWearCostPerHour
+      : (abrasiveWearCostPerHour as num?)?.toDouble(),
   dispatchPriority: identical(dispatchPriority, _same)
       ? printer.dispatchPriority
       : dispatchPriority as int?,
@@ -567,3 +728,70 @@ PrinterUpdate saveOf(
   plateChangerShowCount: plateChangerShowCount ?? printer.plateChangerShowCount,
   served: served ?? printer.servedKeys,
 );
+
+/// Uploads [bytes] to the library as [name] and returns the file's id.
+Future<int> uploadModel(
+  LibraryRepository library,
+  String name,
+  List<int> bytes,
+) async {
+  final dir = await Directory.systemTemp.createTemp('slice-models');
+  try {
+    final file = File('${dir.path}/$name')..writeAsBytesSync(bytes);
+    await library.uploadFile(filePath: file.path, filename: name);
+  } finally {
+    await dir.delete(recursive: true);
+  }
+  return (await library.listFiles()).firstWhere((f) => f.filename == name).id;
+}
+
+/// Points the server at the stack's slicer sidecar until the group is over.
+///
+/// The settings are put back by a tear-down registered before they are written,
+/// so a write that fails or times out is undone too.
+Future<void> useSlicer(Dio dio) async {
+  const path = '/api/v1/settings/';
+  final settings = (await dio.get<Map<String, dynamic>>(path)).data!;
+  final before = {
+    for (final k in const [
+      'use_slicer_api',
+      'preferred_slicer',
+      'bambu_studio_api_url',
+    ])
+      k: settings[k],
+  };
+  addTearDown(() => dio.patch<dynamic>(path, data: before));
+  await dio.patch<dynamic>(
+    path,
+    data: {
+      'use_slicer_api': true,
+      'preferred_slicer': 'bambu_studio',
+      'bambu_studio_api_url': contractSlicerUrl,
+    },
+  );
+}
+
+/// Deletes the library files named [prefix]… once the group is over.
+void deleteUploadsAfter(LibraryRepository library, String prefix) =>
+    addTearDown(() async {
+      for (final file in await library.listFiles()) {
+        if (file.filename.startsWith(prefix)) await library.deleteFile(file.id);
+      }
+    });
+
+/// The slice job over, polled as the app polls it: [sent] is the answer that
+/// enqueued it, or its id.
+Future<SliceJob> finishedSliceJob(SlicerRepository slicer, Object sent) {
+  final id = sent is Response
+      ? (sent.data as Map<String, dynamic>)['job_id'] as int
+      : sent as int;
+  return pollUntil<SliceJob>(
+    'slice job $id',
+    () async {
+      final job = await slicer.job(id);
+      return job.isTerminal ? job : null;
+    },
+    within: const Duration(minutes: 4),
+    every: const Duration(seconds: 2),
+  );
+}

@@ -1,3 +1,4 @@
+import 'package:dash_kit/dash_kit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -117,18 +118,16 @@ class _QueueBulkEditScreenState extends ConsumerState<QueueBulkEditScreen> {
   Future<void> _apply() async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     setState(() => _saving = true);
     try {
       final (:outcome, :result) = await ref
           .read(queueProvider.notifier)
           .bulkUpdate(widget.itemIds, _changes);
-      if (!mounted) return;
-      setState(() => _saving = false);
+      if (mounted) setState(() => _saving = false);
       snackQueueOutcome(messenger, outcome, l10n);
       if (!outcome.isOk || result == null) return;
       messenger.snack(queueBulkSummary(l10n, result));
-      navigator.pop(true);
+      if (mounted) closeOwnRoute(context, true);
     } catch (_) {
       if (mounted) setState(() => _saving = false);
       rethrow;

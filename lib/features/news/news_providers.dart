@@ -1,12 +1,13 @@
 import 'dart:async';
 
 import 'package:app_news_core/app_news_core.dart';
+import 'package:app_news_ui/app_news_ui.dart' show openNewsClient;
 import 'package:clock/clock.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/demo/demo_news.dart';
-import '../../core/news/news_client_factory.dart';
+import '../../core/news/news_config.dart';
 import '../../providers.dart';
 
 /// The switch of the user's: off, the app does not contact the host at all.
@@ -32,7 +33,7 @@ final newsClientProvider = FutureProvider<NewsClient>((ref) async {
   if (ref.watch(serverProfileProvider)?.isDemo ?? false) {
     return demoNewsClient();
   }
-  return openNewsClient();
+  return openNewsClient(newsAppId);
 });
 
 /// The last accepted feed: what is stored at once, then what the host has. `null`
@@ -67,6 +68,7 @@ class NewsFeedNotifier extends AsyncNotifier<NewsFeed?> {
   /// Asks the hosts. A feed that is not newer, or that no host could give,
   /// leaves what is on screen; [force] is the user's pull to refresh.
   Future<void> refresh({bool force = false}) async {
+    final ref = this.ref;
     if (!ref.read(newsEnabledProvider)) return;
     if (ref.read(serverProfileProvider)?.isDemo ?? false) {
       return;

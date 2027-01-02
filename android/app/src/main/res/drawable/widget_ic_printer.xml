@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 3D printer icon (white; tinted in code). Shown in idle / compact states. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
-    android:viewportHeight="24"
-    android:tint="#FFFFFF">
+    android:viewportHeight="24">
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M6,4h12a2,2 0,0 1,2 2v6a2,2 0,0 1,-2 2H6a2,2 0,0 1,-2 -2V6A2,2 0,0 1,6 4zM6,6v6h12V6zM8,16h8v2a2,2 0,0 1,-2 2h-4a2,2 0,0 1,-2 -2zM8.5,8.5h7v1.5h-7z" />
+        android:pathData="M19,8h-1V3H6v5H5c-1.66,0 -3,1.34 -3,3v6h4v4h12v-4h4v-6c0,-1.66 -1.34,-3 -3,-3zM8,5h8v3H8V5zM16,17v2H8v-4h8v2zM18,15v-2H6v2H4v-4c0,-0.55 0.45,-1 1,-1h14c0.55,0 1,0.45 1,1v4h-2z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M18,11.5m-1,0a1,1 0,1 1,2 0a1,1 0,1 1,-2 0" />
 </vector>

@@ -512,7 +512,15 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
         ? built
         : built.clearing(
             before,
-            except: {if (!_showsMaterialNumber(ref)) 'material_number'},
+            except: {
+              if (!_showsMaterialNumber(ref)) 'material_number',
+              if (!_showsGradientAndEffect(
+                ref.read(inventoryBackendProvider),
+              )) ...{
+                'extra_colors',
+                'effect_type',
+              },
+            },
           );
     setState(() => _saving = true);
     final notifier = ref.read(inventoryProvider.notifier);
@@ -584,7 +592,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
           if (refused != null) {
             threedfpFailed = true;
             showApiFailure(
-              mounted ? messenger : null,
+              messenger,
               refused,
               l10n,
               action: 'spool_form.save_threedfp',
@@ -644,7 +652,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
           // restock would create the spools again. The web warns and closes too.
           defaultFailed = true;
           showApiFailure(
-            mounted ? messenger : null,
+            messenger,
             e,
             l10n,
             action: 'spool_form.default',
@@ -653,7 +661,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
         }
       }
       if (mounted) {
-        Navigator.of(context).pop();
+        closeOwnRoute(context);
         if (!defaultFailed && !threedfpFailed) messenger.snack(message);
       }
       // Runs on after the sheet: the spools are saved either way.
@@ -662,12 +670,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       }
     } on AppApiException catch (e) {
       if (mounted) setState(() => _saving = false);
-      showApiFailure(
-        mounted ? messenger : null,
-        e,
-        l10n,
-        action: 'spool_form.save',
-      );
+      showApiFailure(messenger, e, l10n, action: 'spool_form.save');
     } catch (_) {
       // A bug, not a refusal: lower the flag and let it reach the bug report.
       if (mounted) setState(() => _saving = false);
@@ -765,13 +768,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       return true;
     } on AppApiException catch (e) {
       if (mounted) setState(() => _saving = false);
-      showApiFailure(
-        mounted ? messenger : null,
-        e,
-        l10n,
-        action: logId,
-        message: message,
-      );
+      showApiFailure(messenger, e, l10n, action: logId, message: message);
       return false;
     }
   }
@@ -873,6 +870,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
                 ValueListenableBuilder(
                   valueListenable: _c['rgba']!,
                   builder: (context, _, _) => SpoolSwatch(
+                    animate: true,
                     rgba: _c['rgba']!.text,
                     size: DashSize.d40,
                     radius: DashRadius.md,
@@ -988,12 +986,16 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
                 ),
               ],
             ),
-            _field(
-              'extraColors',
-              l10n.inventoryFieldExtraColors,
-              hint: l10n.inventoryExtraColorsHint,
-            ),
-            _effectDropdown(l10n),
+            if (_showsGradientAndEffect(
+              ref.watch(inventoryBackendProvider),
+            )) ...[
+              _field(
+                'extraColors',
+                l10n.inventoryFieldExtraColors,
+                hint: l10n.inventoryExtraColorsHint,
+              ),
+              _effectDropdown(l10n),
+            ],
 
             const SizedBox(height: DashSpace.sm),
 
@@ -1659,6 +1661,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       value: color == null ? null : hex.toUpperCase(),
       valueStyle: t.monoValue,
       leading: SpoolSwatch(
+        animate: true,
         rgba: hex.isEmpty ? null : hex,
         size: DashSize.d24,
         radius: DashRadius.sm,
@@ -1759,6 +1762,12 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       ),
     );
   }
+
+  /// The Spoolman routes take neither field (`SpoolmanInventoryCreate` and
+  /// `…Update`), and a save would say it stored them. Hidden too until the
+  /// server has said which backend it runs.
+  static bool _showsGradientAndEffect(AsyncValue<InventoryBackend> backend) =>
+      backend.value == InventoryBackend.native;
 
   /// Spoolman can change a spool's brand and price but not empty them (probed:
   /// the route keeps the old value on null and on an empty string), so a field

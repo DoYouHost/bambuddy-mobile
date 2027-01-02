@@ -120,7 +120,7 @@ void main() {
       // the feature off) must hide the panel, not collect edits nothing reads.
       adapter.onGet(
         '/api/v1/updates/version',
-        (s) => s.reply(200, {'version': '1.2.6', 'repo': 'x/y'}),
+        (s) => s.reply(200, {'version': '1.2.6', 'repo': 'maziggy/bambuddy'}),
       );
       adapter.onGet(
         '/api/v1/slicer/preset-values',
@@ -275,7 +275,7 @@ void main() {
       final versionDio = testDio();
       mockServer(versionDio).onGet(
         '/api/v1/updates/version',
-        (s) => s.reply(200, {'version': version, 'repo': 'x/y'}),
+        (s) => s.reply(200, {'version': version, 'repo': 'maziggy/bambuddy'}),
       );
       final versioned = SlicerRepository(
         versionDio,

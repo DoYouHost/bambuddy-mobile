@@ -86,7 +86,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the selection bar holds its count and buttons at text '
         '$scale', (tester) async {
       tester.view.physicalSize = const Size(411, 4000);
@@ -99,7 +99,7 @@ void main() {
       expect(tester.takeException(), isNull);
       final move = tester.getRect(byLogId('locations.move_selected'));
       expect(move.right, lessThanOrEqualTo(411));
-      if (scale == 2.0) {
+      if (scale == testTextScales.last) {
         final count = tester.getRect(find.text(pl.printerLocationsSelected(1)));
         expect(
           move.top,
@@ -111,7 +111,7 @@ void main() {
     });
   }
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('a folded card is its header target top to bottom at text '
         '$scale', (tester) async {
       tester.view.physicalSize = const Size(411, 4000);
@@ -342,6 +342,18 @@ void main() {
 
     expect(errors.single, isA<StateError>());
     expect(buttonAt(tester, 'location_form.save').onPressed, isNotNull);
+  });
+
+  testWidgets('the icon and colour choices are read by name', (tester) async {
+    await pumpScreen(tester);
+
+    await tester.tap(byLogId('locations.new'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip(pl.pickerIconName('filetext')), findsOneWidget);
+    expect(find.byTooltip(pl.colorFamilyRed), findsOneWidget);
+    expect(find.byTooltip(pl.colorNameTeal), findsOneWidget);
+    expect(find.byTooltip('#ef4444'), findsNothing);
   });
 
   testWidgets('a name already taken is shown on the name field', (

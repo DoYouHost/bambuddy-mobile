@@ -15,7 +15,7 @@ import 'notification_service.dart';
 /// it, same id, with the picture. Two ways in, because the server announces only one
 /// of them. Nothing here is load-bearing: each failure ends quietly and leaves the
 /// text-only alert. It also puts the outcome buttons on it ([addOutcome])
-/// (docs/notification-delivery.md, "The finish photo").
+/// (docs/10-notification-delivery.md, "The finish photo").
 class FinishPhotoNotifier {
   FinishPhotoNotifier({
     required this._updates,
@@ -35,7 +35,11 @@ class FinishPhotoNotifier {
   /// reuses the original row), so the print that just ended can sit behind
   /// anything created since — see [runForAlert].
   final Future<List<Archive>> Function(int printerId) _recentArchives;
-  final Future<AlertPicture?> Function(int archiveId, String filename)
+  final Future<AlertPicture?> Function(
+    int printerId,
+    int archiveId,
+    String filename,
+  )
   _fetchPicture;
   final NotificationService _notifications;
   final FinishAlertMemory _memory;
@@ -82,7 +86,7 @@ class FinishPhotoNotifier {
     await _sub?.cancel();
     _sub = null;
     // Bounded: this is awaited in `onDestroy` ahead of the socket's dispose
-    // (docs/notification-delivery.md, "The finish photo").
+    // (docs/10-notification-delivery.md, "The finish photo").
     await _pending.timeout(const Duration(seconds: 2), onTimeout: () {});
   }
 
@@ -112,7 +116,7 @@ class FinishPhotoNotifier {
 
   /// Which of [recent] is the print [alert] was posted for, or null: matched on
   /// `completed_at`, never the first, since a reprint reuses the archive row
-  /// (docs/notification-delivery.md, "The finish photo").
+  /// (docs/10-notification-delivery.md, "The finish photo").
   static Archive? runForAlert(List<Archive> recent, PostedAlert alert) {
     Archive? best;
     for (final archive in recent) {
@@ -126,7 +130,7 @@ class FinishPhotoNotifier {
 
   /// The newest shot the server itself took, or null: ordered by the
   /// `finish_<YYYYMMDD>_<HHMMSS>` name, since neither end of the list is the answer;
-  /// uploads are skipped (docs/notification-delivery.md, "The finish photo").
+  /// uploads are skipped (docs/10-notification-delivery.md, "The finish photo").
   static String? finishPhotoIn(List<String> photos) {
     String? best;
     for (final name in photos) {
@@ -192,7 +196,7 @@ class FinishPhotoNotifier {
     PostedAlert alert,
   ) async {
     if (await _gone(archiveId, alert)) return;
-    final picture = await _fetchPicture(archiveId, filename);
+    final picture = await _fetchPicture(alert.printerId, archiveId, filename);
     if (picture == null) {
       // Kept in memory on purpose: the next poll (or the upgraded shot's own
       // frame) is another chance at the same notification.
@@ -237,7 +241,7 @@ class FinishPhotoNotifier {
 
   /// Puts the outcome buttons (#1898) on the print-finished alert for [printerId], if
   /// it is still on screen; false means the caller asks with a notification of its own.
-  /// Through the same queue as the photo (docs/notification-delivery.md, "The finish photo").
+  /// Through the same queue as the photo (docs/10-notification-delivery.md, "The finish photo").
   Future<bool> addOutcome({
     required int archiveId,
     required int printerId,

@@ -204,6 +204,9 @@ dependencies {
     // and must not break if that plugin ever narrows it to `implementation`.
     // Keep the version equal to the plugin's.
     implementation("com.google.android.gms:play-services-wearable:19.0.0")
+    // The widgets by size and their list (WidgetPainter.kt), down to API 24. Already in the
+    // APK through home_widget's Glance; keep the version equal to its.
+    implementation("androidx.core:core-remoteviews:1.1.0")
     // Branded launch on the watch (Play's Wear quality check WO-V15). Wear OS 3
     // (API 30) has no system splash screen, so the icon on black only exists
     // there through this backport. Wear-only: the phone keeps Flutter's stock

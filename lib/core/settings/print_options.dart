@@ -49,7 +49,7 @@ class PrintOptions with ValueEquality {
   final bool layerInspect;
   final bool timelapse;
 
-  /// Dual-nozzle printers only. Remembered even while the form hides it, so it
+  /// Two-nozzle and rack printers only. Remembered even while the form hides it, so it
   /// survives a job sliced for a single-nozzle model in between.
   final CalibrationOption nozzleOffsetCali;
 

@@ -280,6 +280,7 @@ void main() {
 
   a11ySurface(
     'pipeline runs, cancel confirmation',
+    alsoIn: const ['de'],
     overrides: [_quietRuns],
     home: () => const PipelineRunsScreen(),
     arrange: (tester) async {

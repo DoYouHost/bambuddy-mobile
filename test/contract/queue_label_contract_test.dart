@@ -23,7 +23,9 @@ void main() {
       dio = await authenticatedDio();
       queue = QueueRepository(dio);
       printerId =
-          ((await dio.get<List<dynamic>>('/api/v1/printers/')).data!.first
+          ((await dio.get<List<dynamic>>(
+                    '/api/v1/printers/',
+                  )).data!.firstWhere(isSeededRow)
                   as Map<String, dynamic>)['id']
               as int;
       fileId = (await LibraryRepository(dio).listFiles()).first.id;

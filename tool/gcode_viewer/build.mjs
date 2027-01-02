@@ -13,31 +13,36 @@ const fonts = resolve(here, '../../assets/fonts');
 
 await mkdir(assets, { recursive: true });
 
-// ── the viewer bundle ────────────────────────────────────────────────────────
+// ── the page bundles ─────────────────────────────────────────────────────────
 
-const bundleFile = resolve(assets, 'viewer.js');
+for (const [entry, name] of [
+  ['src/entry.js', 'viewer.js'],
+  // Rotate and move objects before a slice (#3971).
+  ['src/model_entry.js', 'model.js'],
+]) {
+  const bundleFile = resolve(assets, name);
+  await build({
+    entryPoints: [resolve(here, entry)],
+    bundle: true,
+    minify: true,
+    format: 'iife',
+    // Android System WebView is Chromium and this app requires Android 11+, so
+    // anything a 2021 Chrome understands is safe. Kept explicit because the
+    // renderer needs WebGL2-era syntax and a lower target would down-level it.
+    target: ['chrome100'],
+    legalComments: 'inline',
+    outfile: bundleFile,
+  });
 
-await build({
-  entryPoints: [resolve(here, 'src/entry.js')],
-  bundle: true,
-  minify: true,
-  format: 'iife',
-  // Android System WebView is Chromium and this app requires Android 11+, so
-  // anything a 2021 Chrome understands is safe. Kept explicit because the
-  // renderer needs WebGL2-era syntax and a lower target would down-level it.
-  target: ['chrome100'],
-  legalComments: 'inline',
-  outfile: bundleFile,
-});
-
-// The bundle is inlined between <script> tags. A literal closing tag anywhere
-// inside it — in a string, a comment, a regex — would end the script early and
-// leave the rest of the bundle on the page as text.
-const bundle = await readFile(bundleFile, 'utf8');
-if (bundle.includes('</script')) {
-  throw new Error('bundle contains a literal </script — it cannot be inlined');
+  // The bundle is inlined between <script> tags. A literal closing tag anywhere
+  // inside it — in a string, a comment, a regex — would end the script early and
+  // leave the rest of the bundle on the page as text.
+  const bundle = await readFile(bundleFile, 'utf8');
+  if (bundle.includes('</script')) {
+    throw new Error(`${name} contains a literal </script — it cannot be inlined`);
+  }
+  report(name, bundle.length);
 }
-report('viewer.js', bundle.length);
 
 // ── the fonts ────────────────────────────────────────────────────────────────
 

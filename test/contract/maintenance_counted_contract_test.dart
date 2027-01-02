@@ -21,7 +21,7 @@ void main() {
       dio = await authenticatedDio();
       repo = MaintenanceRepository(dio);
       final printers = await dio.get<List<dynamic>>('/api/v1/printers/');
-      printerId = (printers.data!.first as Map)['id'] as int;
+      printerId = (printers.data!.firstWhere(isSeededRow) as Map)['id'] as int;
       // The overview creates each printer's default tasks, so it has some.
       final overview = await repo.fetchOverview();
       expect(overview.expand((p) => p.maintenanceItems), isNotEmpty);
@@ -72,6 +72,36 @@ void main() {
 
       await repo.perform(task.id);
       expect((await taskOf(typeId)).remaining, 50);
+    });
+
+    test('a default type takes the form\'s edit, which leaves its name '
+        'out (#4052)', () async {
+      final types = await repo.fetchTypes();
+      final system = types.firstWhere((t) => t.isSystem);
+      // Recorded by `maintenance_units_test.dart`; its type id is the mock's.
+      final answer = (await replayWrites(
+        dio,
+        recordedWrites('maintenance_system_type_edit'),
+        item: system.id,
+      )).single;
+      addTearDown(
+        () => repo.updateType(
+          system.id,
+          // The recorded edit also sets the icon and the unit.
+          MaintenanceTypeDraft(
+            defaultIntervalHours: system.defaultIntervalHours,
+            intervalType: system.intervalType,
+            icon: system.icon,
+          ),
+        ),
+      );
+
+      expect(answer.statusCode, 200, reason: '${answer.data}');
+      final after = (await repo.fetchTypes()).firstWhere(
+        (t) => t.id == system.id,
+      );
+      expect(after.name, system.name);
+      expect(after.defaultIntervalHours, 250);
     });
 
     test('grams are kept per printer, and the reset write drops the unit '

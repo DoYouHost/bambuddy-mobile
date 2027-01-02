@@ -65,7 +65,7 @@ void main() {
     await tapShown(tester, find.text(pl.notifEvtFilamentWait));
   }
 
-  for (final scale in [1.0, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('on, it covers every wait until narrowed, at $scale', (
       tester,
     ) async {

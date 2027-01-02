@@ -1,6 +1,7 @@
+import 'package:clock/clock.dart';
 import 'dart:convert';
 import 'package:app_usage/app_usage.dart';
-import 'package:bambuddy_mobile/core/usage/usage_providers.dart';
+import 'package:app_usage_ui/app_usage_ui.dart';
 import 'package:app_util/app_util.dart';
 import 'dart:async';
 
@@ -14,6 +15,7 @@ import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/notifications/notification_prefs.dart';
 import 'package:bambuddy_mobile/core/notifications/notification_service.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
+import 'package:bambuddy_mobile/data/server_settings_repository.dart';
 import 'package:bambuddy_mobile/core/api/ws_client.dart';
 import 'package:bambuddy_mobile/features/dashboard/dashboard_screen.dart';
 import 'package:bambuddy_mobile/features/links/external_links_providers.dart';
@@ -25,6 +27,7 @@ import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
 import 'package:bambuddy_mobile/data/pipelines_repository.dart';
 import 'package:bambuddy_mobile/features/shell/root_scaffold.dart';
 import 'package:bambuddy_mobile/providers.dart';
+import 'package:bambuddy_mobile/features/usage/usage_wiring.dart';
 import 'package:dash_kit/dash_kit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -131,6 +134,19 @@ List<Override> _overrides(DashboardState state) => [
   ),
 ];
 
+class _SettingsServer extends ServerSettingsRepository {
+  _SettingsServer() : super(testDio());
+
+  Map<String, dynamic> answer = const {'require_plate_clear': false};
+  Map<String, dynamic> preferences = const {};
+
+  @override
+  Future<Map<String, dynamic>> fetch() async => answer;
+
+  @override
+  Future<Map<String, dynamic>> fetchUiPreferences() async => preferences;
+}
+
 class _PluggedIn extends SmartPlugsNotifier {
   @override
   SmartPlugsState build() => const SmartPlugsState(
@@ -149,13 +165,25 @@ Widget _app(
   DashboardState state, {
   List<Override> extra = const [],
   TextScaler textScaler = TextScaler.noScaling,
+  bool reduceMotion = false,
+
+  /// Puts the screen in a tab's `TickerMode`, on screen or not as this says.
+  ValueNotifier<bool>? shown,
 }) => ProviderScope(
   retry: neverRetry,
   overrides: layerOverrides([..._overrides(state)], extra),
   child: plApp(
-    const DashboardScreen(),
+    shown == null
+        ? const DashboardScreen()
+        : ValueListenableBuilder<bool>(
+            valueListenable: shown,
+            builder: (_, on, _) =>
+                TickerMode(enabled: on, child: const DashboardScreen()),
+          ),
     builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+      data: MediaQuery.of(
+        context,
+      ).copyWith(textScaler: textScaler, disableAnimations: reduceMotion),
       child: child!,
     ),
   ),
@@ -198,7 +226,7 @@ void main() {
     await _prefs.remove('dashboard_view');
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets(
       'the power chip is a 48 dp target on the full and the collapsed bar at '
       'text scale $scale',
@@ -231,7 +259,7 @@ void main() {
         // Beside the chip the line keeps its room: a Flexible next to a Spacer
         // halved it and cut the text at 100%. Larger text may ellipsise it, but
         // never overflow (a RenderFlex error fails the test on its own).
-        if (scale == 1.0) {
+        if (scale < testTextScales.last) {
           final line = tester.renderObject<RenderParagraph>(
             find.descendant(
               of: find.text(pl.noActivePrints),
@@ -388,7 +416,7 @@ void main() {
       expect(find.text(pl.linkedAppsTitle), findsNothing);
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('fits at ${scale * 100}% text', (tester) async {
         await openWith(tester, [
           link(1, 1234),
@@ -453,6 +481,126 @@ void main() {
     expect(container.read(refusalsForgottenProvider), 1);
   });
 
+  group('a setting switched on in the web while the app runs', () {
+    const awaiting = DashboardState(
+      printers: [
+        PrinterWithStatus(
+          printer: Printer(id: 1, name: 'X1C'),
+          status: PrinterStatus(
+            id: 1,
+            connected: true,
+            state: 'FINISH',
+            awaitingPlateClear: true,
+          ),
+        ),
+      ],
+    );
+
+    testWidgets('shows the plate button after a pull-to-refresh', (
+      tester,
+    ) async {
+      final server = _SettingsServer();
+      await tester.pumpWidget(
+        _app(
+          awaiting,
+          extra: [serverSettingsRepositoryProvider.overrideWithValue(server)],
+        ),
+      );
+      await settle(tester);
+      expect(byLogId('printer.plate_clear'), findsNothing);
+
+      server.answer = {'require_plate_clear': true};
+      await tester.fling(find.text('X1C'), const Offset(0, 400), 1000);
+      await settle(tester);
+
+      expect(byLogId('printer.plate_clear'), findsOneWidget);
+    });
+
+    testWidgets('shows the plate button to a session that may not read the '
+        'settings, and keeps up with the web', (tester) async {
+      // `GET /settings` answers it 403, which `fetch` reads as empty.
+      final server = _SettingsServer()
+        ..answer = const {}
+        ..preferences = {'require_plate_clear': true};
+      await tester.pumpWidget(
+        _app(
+          awaiting,
+          extra: [serverSettingsRepositoryProvider.overrideWithValue(server)],
+        ),
+      );
+      await settle(tester);
+      expect(byLogId('printer.plate_clear'), findsOneWidget);
+
+      Future<void> pull() async {
+        await tester.fling(find.text('X1C'), const Offset(0, 400), 1000);
+        await settle(tester);
+      }
+
+      // A read that fails keeps what is known.
+      server.preferences = const {};
+      await pull();
+      expect(byLogId('printer.plate_clear'), findsOneWidget);
+
+      server.preferences = {'require_plate_clear': false};
+      await pull();
+      expect(byLogId('printer.plate_clear'), findsNothing);
+    });
+
+    testWidgets('shows the plate button after a return to the app, and a '
+        'later lost connection does not take it away', (tester) async {
+      final server = _SettingsServer();
+      final router = GoRouter(
+        routes: [
+          StatefulShellRoute(
+            navigatorContainerBuilder: shellTabContainer,
+            builder: (_, _, shell) => RootScaffold(navigationShell: shell),
+            branches: [
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/',
+                    builder: (_, _) => const DashboardScreen(),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: neverRetry,
+          overrides: layerOverrides(
+            [..._overrides(awaiting)],
+            [serverSettingsRepositoryProvider.overrideWithValue(server)],
+          ),
+          child: plRouterApp(router),
+        ),
+      );
+      await settle(tester);
+      expect(byLogId('printer.plate_clear'), findsNothing);
+
+      Future<void> leaveAndReturn() async {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await settle(tester);
+      }
+
+      server.answer = {'require_plate_clear': true};
+      await leaveAndReturn();
+      expect(byLogId('printer.plate_clear'), findsOneWidget);
+
+      // What `fetch` answers when the request fails.
+      server.answer = const {};
+      await leaveAndReturn();
+      expect(byLogId('printer.plate_clear'), findsOneWidget);
+    });
+  });
+
   testWidgets('the drawer icon decodes to its tile, not to 1024 px', (
     tester,
   ) async {
@@ -502,7 +650,7 @@ void main() {
       await openDrawer(
         tester,
         version: '1.2.6b1-daily.20260729',
-        textScaler: const TextScaler.linear(2),
+        textScaler: TextScaler.linear(testTextScales.last),
       );
 
       expect(
@@ -655,8 +803,14 @@ void main() {
       _app(
         const DashboardState(
           printers: [
-            PrinterWithStatus(printer: Printer(id: 1, name: 'X1C Warsztat')),
-            PrinterWithStatus(printer: Printer(id: 2, name: 'A1 mini')),
+            PrinterWithStatus(
+              printer: Printer(id: 1, name: 'X1C Warsztat'),
+              status: PrinterStatus(id: 1, connected: true, state: 'IDLE'),
+            ),
+            PrinterWithStatus(
+              printer: Printer(id: 2, name: 'A1 mini'),
+              status: PrinterStatus(id: 2, connected: true, state: 'IDLE'),
+            ),
           ],
         ),
       ),
@@ -676,6 +830,137 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip(pl.printerCardCollapse), findsOneWidget);
     expect(find.byTooltip(pl.printerCardExpand), findsOneWidget);
+  });
+
+  group('the first screenful', () {
+    final farm = DashboardState(
+      printers: [
+        for (var id = 1; id <= 12; id++)
+          PrinterWithStatus(
+            printer: Printer(id: id, name: 'Printer $id'),
+          ),
+      ],
+    );
+
+    /// How many rows are fading in at this moment.
+    int fading(WidgetTester tester) => find
+        .descendant(of: find.byType(DashRiseIn), matching: find.byType(Opacity))
+        .evaluate()
+        .length;
+
+    testWidgets('rises in, then leaves nothing around the cards', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app(farm));
+
+      expect(fading(tester), greaterThan(0));
+      await tester.pumpAndSettle();
+
+      expect(fading(tester), 0);
+      expect(find.text('Printer 1'), findsOneWidget);
+    });
+
+    for (final (away, replays) in [
+      (const Duration(seconds: 10), false),
+      (const Duration(seconds: 30), true),
+    ]) {
+      testWidgets('a tab left for ${away.inSeconds} s '
+          '${replays ? 'rises again' : 'stays as it was'} when it returns', (
+        tester,
+      ) async {
+        var now = DateTime(2026, 12, 21, 12);
+        final shown = ValueNotifier(true);
+        addTearDown(shown.dispose);
+        Future<void> switchTo(bool on) => withClock(Clock(() => now), () async {
+          shown.value = on;
+          await tester.pump();
+        });
+
+        await withClock(
+          Clock(() => now),
+          () => tester.pumpWidget(_app(farm, shown: shown)),
+        );
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 2));
+        expect(fading(tester), 0);
+
+        await switchTo(false);
+        now = now.add(away);
+        await switchTo(true);
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(fading(tester), replays ? greaterThan(0) : 0);
+        await tester.pumpAndSettle();
+        expect(fading(tester), 0);
+      });
+    }
+
+    testWidgets('staggers: a later row has not started when the first has', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app(farm));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final opacities = [
+        for (final e
+            in find
+                .descendant(
+                  of: find.byType(DashRiseIn),
+                  matching: find.byType(Opacity),
+                )
+                .evaluate())
+          (e.widget as Opacity).opacity,
+      ];
+      expect(opacities.first, greaterThan(opacities.last));
+    });
+
+    testWidgets('a row that scrolls into view later appears as it is', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app(farm));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 2));
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -2500));
+      await tester.pump();
+
+      expect(find.text('Printer 12'), findsOneWidget);
+      expect(fading(tester), 0);
+    });
+
+    testWidgets('does not fade again when a card is folded and opened', (
+      tester,
+    ) async {
+      final online = DashboardState(
+        printers: [
+          for (final item in farm.printers!)
+            PrinterWithStatus(
+              printer: item.printer,
+              status: PrinterStatus(
+                id: item.printer.id,
+                connected: true,
+                state: 'IDLE',
+              ),
+            ),
+        ],
+      );
+      await tester.pumpWidget(_app(online));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip(pl.printerCardCollapse).first);
+      await tester.pump();
+
+      expect(fading(tester), 0);
+    });
+
+    testWidgets('is not played where the system turned animations off', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app(farm, reduceMotion: true));
+
+      expect(fading(tester), 0);
+      expect(find.text('Printer 1'), findsOneWidget);
+    });
   });
 
   group('sort, sections and the location filter', () {
@@ -785,7 +1070,7 @@ void main() {
       );
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the filter sheet header holds title and Clear at text '
           '$scale', (tester) async {
         await tester.pumpWidget(
@@ -933,6 +1218,52 @@ void main() {
       findsNothing,
       reason: 'heating, so nothing is known about when it frees up',
     );
+  });
+
+  testWidgets('a job with no estimate is not next free and shows no 0 min', (
+    tester,
+  ) async {
+    PrinterWithStatus printing(int id, String name, int minutes, int layers) =>
+        PrinterWithStatus(
+          printer: Printer(id: id, name: name),
+          status: PrinterStatus(
+            id: id,
+            connected: true,
+            state: 'RUNNING',
+            progress: 40,
+            remainingTime: minutes,
+            totalLayers: layers,
+          ),
+        );
+    Finder header(String text) => find.textContaining(
+      '${pl.nextAvailableLabel}$text',
+      findRichText: true,
+    );
+
+    await tester.pumpWidget(
+      _app(
+        DashboardState(
+          printers: [
+            printing(1, 'Voron', 0, 0),
+            printing(2, 'A1 mini', 12, 100),
+          ],
+        ),
+      ),
+    );
+    expect(header('A1 mini'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      _app(DashboardState(printers: [printing(1, 'Voron', 0, 0)])),
+    );
+    expect(header('Voron (40%)'), findsOneWidget);
+
+    // A Bambu in its last minute: same zero, layers counted, still no figure.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      _app(DashboardState(printers: [printing(2, 'A1 mini', 0, 100)])),
+    );
+    expect(header('A1 mini (40%)'), findsOneWidget);
   });
 
   testWidgets('a refused permission does not spend the one-time onboarding', (
@@ -1465,6 +1796,7 @@ void main() {
       extra: [
         usageReporterProvider.overrideWithValue(reporter),
         usageAvailableProvider.overrideWithValue(available),
+        usageBindingsOverride,
       ],
     );
 
@@ -1474,11 +1806,11 @@ void main() {
       await tester.pumpWidget(app());
       await tester.pumpAndSettle();
 
-      expect(find.text(pl.usagePromptTitle), findsOneWidget);
-      await tester.tap(find.text(pl.usagePromptDecline));
+      expect(find.text(usagePl.usagePromptTitle), findsOneWidget);
+      await tester.tap(find.text(usagePl.usagePromptDecline));
       await tester.pumpAndSettle();
 
-      expect(find.text(pl.usagePromptTitle), findsNothing);
+      expect(find.text(usagePl.usagePromptTitle), findsNothing);
       expect(reporter.consent, UsageConsent.denied);
     });
 
@@ -1488,7 +1820,7 @@ void main() {
       await tester.pumpWidget(app(available: false));
       await tester.pumpAndSettle();
 
-      expect(find.text(pl.usagePromptTitle), findsNothing);
+      expect(find.text(usagePl.usagePromptTitle), findsNothing);
     });
 
     testWidgets('is not put again once it has been answered', (tester) async {
@@ -1497,7 +1829,7 @@ void main() {
       await tester.pumpWidget(app());
       await tester.pumpAndSettle();
 
-      expect(find.text(pl.usagePromptTitle), findsNothing);
+      expect(find.text(usagePl.usagePromptTitle), findsNothing);
     });
 
     testWidgets('does not stand in front of the sign-in warning', (
@@ -1509,7 +1841,169 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(pl.signInRequiredTitle), findsOneWidget);
-      expect(find.text(pl.usagePromptTitle), findsNothing);
+      expect(find.text(usagePl.usagePromptTitle), findsNothing);
+    });
+  });
+  group('the drawer header settles in', () {
+    // The header icon's width on screen: its layout size times the scale the
+    // settle puts on it, which is what `getTopRight - getTopLeft` measures.
+    Finder icon() =>
+        find.descendant(of: find.byType(Drawer), matching: find.byType(Image));
+    double iconWidth(WidgetTester tester) =>
+        (tester.getTopRight(icon()) - tester.getTopLeft(icon())).dx;
+    // How far the glow has come, from 0 to 1: its circle's alpha over the
+    // alpha it rests at.
+    double glow(WidgetTester tester) {
+      final circle = tester.widget<DecoratedBox>(
+        find.descendant(
+          of: find.byType(Drawer),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is DecoratedBox &&
+                w.decoration is BoxDecoration &&
+                (w.decoration as BoxDecoration).shape == BoxShape.circle &&
+                (w.decoration as BoxDecoration).color != null,
+          ),
+        ),
+      );
+      return (circle.decoration as BoxDecoration).color!.a / DashAlpha.wash;
+    }
+
+    Future<void> open(WidgetTester tester, {bool reduceMotion = false}) async {
+      await tester.pumpWidget(
+        _app(const DashboardState(), reduceMotion: reduceMotion),
+      );
+      tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+      await tester.pump();
+    }
+
+    testWidgets('the icon grows and the glow lights up, then both rest', (
+      tester,
+    ) async {
+      await open(tester);
+      // Inside the head start: nothing has moved yet.
+      await tester.pump(DashMotion.enter * 0.2);
+      final full = (tester.widget<Image>(icon()).width)!;
+      expect(iconWidth(tester), closeTo(full * 0.8, 0.01));
+      expect(glow(tester), 0);
+
+      await tester.pump(DashMotion.enter * 0.2);
+      expect(iconWidth(tester), inExclusiveRange(full * 0.8, full));
+      expect(glow(tester), inExclusiveRange(0, 1));
+
+      await settle(tester);
+      expect(iconWidth(tester), closeTo(full, 0.01));
+      expect(glow(tester), 1);
+    });
+
+    testWidgets('it plays again at every opening', (tester) async {
+      await open(tester);
+      await settle(tester);
+      final scaffold = tester.state<ScaffoldState>(find.byType(Scaffold).first);
+      scaffold.closeDrawer();
+      await settle(tester);
+      expect(find.byType(Drawer), findsNothing);
+
+      scaffold.openDrawer();
+      await tester.pump();
+      await tester.pump(DashMotion.enter * 0.2);
+      final full = (tester.widget<Image>(icon()).width)!;
+      expect(iconWidth(tester), lessThan(full));
+      expect(glow(tester), 0);
+    });
+
+    testWidgets('with animations off it is there at once', (tester) async {
+      await open(tester, reduceMotion: true);
+      final full = (tester.widget<Image>(icon()).width)!;
+      expect(iconWidth(tester), closeTo(full, 0.01));
+      expect(glow(tester), 1);
+      // Lets the dashboard's own timers run out before the test ends.
+      await settle(tester);
+    });
+  });
+
+  group('a sheet and a dialog open with the app\'s own motion', () {
+    Future<void> pumpApp(WidgetTester tester, {bool reduceMotion = false}) {
+      useLogicalWindow(tester, const Size(360, 3000));
+      return tester.pumpWidget(
+        _app(const DashboardState(), reduceMotion: reduceMotion),
+      );
+    }
+
+    Finder question() => find.byType(AlertDialog);
+    double width(WidgetTester tester, Finder f) =>
+        (tester.getTopRight(f) - tester.getTopLeft(f)).dx;
+
+    void ask(WidgetTester tester) => unawaited(
+      confirmDialog(
+        tester.element(find.byType(Scaffold).first),
+        id: 'test.question',
+        title: pl.gatewayRemoveTitle,
+        message: pl.edgeAccessRemoveMessage,
+        confirmLabel: pl.certificateRemoveConfirm,
+      ),
+    );
+
+    testWidgets('a question asks in a dialog that grows in', (tester) async {
+      await pumpApp(tester);
+      ask(tester);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(DashMotion.dialog ~/ 2);
+      final halfway = width(tester, question());
+
+      await settle(tester);
+      expect(find.text(pl.gatewayRemoveTitle), findsOneWidget);
+      expect(halfway, lessThan(width(tester, question())));
+    });
+
+    testWidgets('with animations off the question is full size at once', (
+      tester,
+    ) async {
+      await pumpApp(tester, reduceMotion: true);
+      ask(tester);
+      await tester.pump();
+      await tester.pump();
+      final first = width(tester, question());
+
+      await settle(tester);
+      expect(first, closeTo(width(tester, question()), 0.01));
+    });
+
+    group('a sheet', () {
+      final content = GlobalKey();
+
+      Future<void> open(
+        WidgetTester tester, {
+        bool reduceMotion = false,
+      }) async {
+        await pumpApp(tester, reduceMotion: reduceMotion);
+        dashSheet<void>(
+          tester.element(find.byType(Scaffold).first),
+          builder: (_) => SizedBox(key: content, height: 200),
+        );
+        await tester.pump();
+        await tester.pump();
+      }
+
+      double bottom(WidgetTester tester) =>
+          tester.getRect(find.byKey(content)).bottom;
+      double screen(WidgetTester tester) =>
+          tester.view.physicalSize.height / tester.view.devicePixelRatio;
+
+      testWidgets('rises over the screen duration', (tester) async {
+        await open(tester);
+        await tester.pump(DashMotion.screen ~/ 2);
+        expect(bottom(tester), greaterThan(screen(tester)));
+
+        await tester.pump(DashMotion.screen);
+        expect(bottom(tester), lessThanOrEqualTo(screen(tester)));
+      });
+
+      testWidgets('is in place at once with animations off', (tester) async {
+        await open(tester, reduceMotion: true);
+        expect(bottom(tester), lessThanOrEqualTo(screen(tester)));
+      });
     });
   });
 }

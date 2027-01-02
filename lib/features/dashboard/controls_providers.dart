@@ -1,13 +1,13 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/ams/slot_configuration.dart';
 import '../../core/api/action_outcome.dart';
-import '../../core/settings/server_profile.dart';
 import '../../core/api/api_exceptions.dart';
+import '../../core/keyed_timers.dart';
+import '../../core/models/air_purifier.dart';
 import '../../core/models/ams_filament_preset.dart';
 import '../../core/models/panda_breath.dart';
+import '../../core/settings/server_profile.dart';
 import '../../core/printers/bed_jog.dart';
 import '../../core/printers/hms_readback.dart';
 import '../../data/ams_slot_config_repository.dart';
@@ -31,6 +31,7 @@ enum ControlAction {
   hms,
   ams,
   pandaBreath,
+  airPurifier,
 }
 
 /// The server permission a control route is gated on.
@@ -68,7 +69,7 @@ typedef SlotConfigOutcome = ({ActionOutcome outcome, SlotNameOutcome name});
 /// Two answers because the server's 200 only says the command was published. An
 /// `hms[]` fault is the printer's own state, rebuilt from every report it sends,
 /// so one whose cause is still there comes straight back
-/// (docs/server-contract-traps.md, "Clearing HMS errors").
+/// (docs/10-server-contract-traps.md, "Clearing HMS errors").
 typedef HmsClearOutcome = ({ActionOutcome outcome, int? remaining});
 
 /// What happened to the slot→preset mapping.
@@ -100,6 +101,7 @@ class PendingControls {
     this.tempTargets = const {},
     this.fanSpeeds = const {},
     this.airductHeating,
+    this.airPurifierMode,
     this.inFlight = const {},
   });
 
@@ -120,6 +122,9 @@ class PendingControls {
   /// Optimistic airduct mode (true = heating, false = cooling; null = none).
   final bool? airductHeating;
 
+  /// Optimistic air purifier mode (null = none).
+  final AirPurifierMode? airPurifierMode;
+
   /// Actions currently in flight to server.
   final Set<ControlAction> inFlight;
 
@@ -135,52 +140,41 @@ class PendingControls {
       tempTargets.isEmpty &&
       fanSpeeds.isEmpty &&
       airductHeating == null &&
+      airPurifierMode == null &&
       inFlight.isEmpty;
 
+  /// The nullable overrides come wrapped, so that null can be set: a bare null
+  /// means "keep".
   PendingControls _copyWith({
-    bool? light,
-    int? speedLevel,
+    (bool?,)? light,
+    (int?,)? speedLevel,
     Map<String, int>? tempTargets,
     Map<String, int>? fanSpeeds,
-    bool? airductHeating,
+    (bool?,)? airductHeating,
+    (AirPurifierMode?,)? airPurifierMode,
     Set<ControlAction>? inFlight,
   }) => PendingControls(
-    light: light ?? this.light,
-    speedLevel: speedLevel ?? this.speedLevel,
+    light: light == null ? this.light : light.$1,
+    speedLevel: speedLevel == null ? this.speedLevel : speedLevel.$1,
     tempTargets: tempTargets ?? this.tempTargets,
     fanSpeeds: fanSpeeds ?? this.fanSpeeds,
-    airductHeating: airductHeating ?? this.airductHeating,
+    airductHeating: airductHeating == null
+        ? this.airductHeating
+        : airductHeating.$1,
+    airPurifierMode: airPurifierMode == null
+        ? this.airPurifierMode
+        : airPurifierMode.$1,
     inFlight: inFlight ?? this.inFlight,
   );
 
-  // Nullable fields can't use `_copyWith` to clear (a null arg means "keep"),
-  // so each has an explicit setter that rebuilds preserving every other field.
-  PendingControls setLight(bool? v) => PendingControls(
-    light: v,
-    speedLevel: speedLevel,
-    tempTargets: tempTargets,
-    fanSpeeds: fanSpeeds,
-    airductHeating: airductHeating,
-    inFlight: inFlight,
-  );
+  PendingControls setLight(bool? v) => _copyWith(light: (v,));
 
-  PendingControls setSpeed(int? v) => PendingControls(
-    light: light,
-    speedLevel: v,
-    tempTargets: tempTargets,
-    fanSpeeds: fanSpeeds,
-    airductHeating: airductHeating,
-    inFlight: inFlight,
-  );
+  PendingControls setSpeed(int? v) => _copyWith(speedLevel: (v,));
 
-  PendingControls setAirduct(bool? v) => PendingControls(
-    light: light,
-    speedLevel: speedLevel,
-    tempTargets: tempTargets,
-    fanSpeeds: fanSpeeds,
-    airductHeating: v,
-    inFlight: inFlight,
-  );
+  PendingControls setAirduct(bool? v) => _copyWith(airductHeating: (v,));
+
+  PendingControls setAirPurifier(AirPurifierMode? v) =>
+      _copyWith(airPurifierMode: (v,));
 
   /// Set (or clear, when [value] is null) the optimistic target for one sensor.
   PendingControls withTempTarget(String key, int? value) =>
@@ -251,15 +245,15 @@ class ControlsNotifier extends Notifier<ControlsState> {
   /// without this, the chip would flicker to old value for ~a second).
   static const optimisticHold = Duration(seconds: 8);
 
-  final Map<String, Timer> _clearTimers = {};
+  final _clearTimers = KeyedTimers<String>();
 
   @override
   ControlsState build() {
     // Server profile change → fresh state and discarded timers (another API key
     // may hold other permissions, so the [ControlsState.refused] set clears).
     ref.watch(serverProfileProvider);
-    _cancelTimers();
-    ref.onDispose(_cancelTimers);
+    _clearTimers.cancelAll();
+    ref.onDispose(_clearTimers.cancelAll);
     return const ControlsState();
   }
 
@@ -316,18 +310,24 @@ class ControlsNotifier extends Notifier<ControlsState> {
     id,
     ControlAction.light,
     () => _repo.setChamberLight(id, on: on),
-    apply: (p) => p.setLight(on),
-    rollback: (before, rolled) => rolled.setLight(before.light),
-    clearKey: 'light',
+    override: _Override<bool>(
+      'light',
+      on,
+      (p) => p.light,
+      (p, v) => p.setLight(v),
+    ),
   );
 
   Future<ActionOutcome> setSpeed(int id, int mode) => _run(
     id,
     ControlAction.speed,
     () => _repo.setPrintSpeed(id, mode),
-    apply: (p) => p.setSpeed(mode),
-    rollback: (before, rolled) => rolled.setSpeed(before.speedLevel),
-    clearKey: 'speed',
+    override: _Override<int>(
+      'speed',
+      mode,
+      (p) => p.speedLevel,
+      (p, v) => p.setSpeed(v),
+    ),
   );
 
   /// Nozzle target. [key] is the sensor's raw key ('nozzle'/'nozzle_2') so the
@@ -342,50 +342,66 @@ class ControlsNotifier extends Notifier<ControlsState> {
     id,
     ControlAction.temp,
     () => _repo.setNozzleTemperature(id, target, nozzle: nozzle),
-    apply: (p) => p.withTempTarget(key, target),
-    rollback: (before, rolled) =>
-        rolled.withTempTarget(key, before.tempTarget(key)),
-    clearKey: 'temp:$key',
+    override: _tempOverride(key, target),
+  );
+
+  static _Override<int> _tempOverride(String key, int target) => _Override(
+    'temp:$key',
+    target,
+    (p) => p.tempTarget(key),
+    (p, v) => p.withTempTarget(key, v),
   );
 
   Future<ActionOutcome> setBedTemp(int id, int target) => _run(
     id,
     ControlAction.temp,
     () => _repo.setBedTemperature(id, target),
-    apply: (p) => p.withTempTarget('bed', target),
-    rollback: (before, rolled) =>
-        rolled.withTempTarget('bed', before.tempTarget('bed')),
-    clearKey: 'temp:bed',
+    override: _tempOverride('bed', target),
   );
 
   Future<ActionOutcome> setChamberTemp(int id, int target) => _run(
     id,
     ControlAction.temp,
     () => _repo.setChamberTemperature(id, target),
-    apply: (p) => p.withTempTarget('chamber', target),
-    rollback: (before, rolled) =>
-        rolled.withTempTarget('chamber', before.tempTarget('chamber')),
-    clearKey: 'temp:chamber',
+    override: _tempOverride('chamber', target),
   );
 
   Future<ActionOutcome> setAirduct(int id, {required bool heating}) => _run(
     id,
     ControlAction.airduct,
     () => _repo.setAirductMode(id, heating: heating),
-    apply: (p) => p.setAirduct(heating),
-    rollback: (before, rolled) => rolled.setAirduct(before.airductHeating),
-    clearKey: 'airduct',
+    override: _Override<bool>(
+      'airduct',
+      heating,
+      (p) => p.airductHeating,
+      (p, v) => p.setAirduct(v),
+    ),
   );
+
+  Future<ActionOutcome> setAirPurifierMode(int id, AirPurifierMode mode) =>
+      _run(
+        id,
+        ControlAction.airPurifier,
+        () => _repo.setAirPurifierMode(id, mode),
+        override: _Override<AirPurifierMode>(
+          'airPurifier',
+          mode,
+          (p) => p.airPurifierMode,
+          (p, v) => p.setAirPurifier(v),
+        ),
+      );
 
   /// Fan speed (%). [fan] is 'part', 'aux', or 'chamber'.
   Future<ActionOutcome> setFanSpeed(int id, String fan, int speed) => _run(
     id,
     ControlAction.fan,
     () => _repo.setFanSpeed(id, fan, speed),
-    apply: (p) => p.withFanSpeed(fan, speed),
-    rollback: (before, rolled) =>
-        rolled.withFanSpeed(fan, before.fanSpeed(fan)),
-    clearKey: 'fan:$fan',
+    override: _Override<int>(
+      'fan:$fan',
+      speed,
+      (p) => p.fanSpeed(fan),
+      (p, v) => p.withFanSpeed(fan, v),
+    ),
   );
 
   /// The printer's Panda Breath. No optimistic overlay, as on the web: the
@@ -418,6 +434,7 @@ class ControlsNotifier extends Notifier<ControlsState> {
     required int temp,
     required int duration,
     String filament = '',
+    bool rotateTray = false,
   }) => _run(
     id,
     ControlAction.dry,
@@ -427,6 +444,7 @@ class ControlsNotifier extends Notifier<ControlsState> {
       temp: temp,
       duration: duration,
       filament: filament,
+      rotateTray: rotateTray,
     ),
   );
 
@@ -498,8 +516,10 @@ class ControlsNotifier extends Notifier<ControlsState> {
         ref.read(serverProfileProvider)?.authMode != AuthMode.apiKey;
     var name = canName ? SlotNameOutcome.saved : SlotNameOutcome.unavailable;
 
+    // Taken once: after the first request [_slotConfig] may be another server's.
+    final slotConfig = _slotConfig;
     final outcome = await _run(id, ControlAction.ams, () async {
-      final given = await _slotConfig.configureSlot(
+      final given = await slotConfig.configureSlot(
         id,
         amsId: amsId,
         trayId: trayId,
@@ -507,7 +527,7 @@ class ControlsNotifier extends Notifier<ControlsState> {
       );
       if (!canName) return;
       try {
-        await _slotConfig.saveSlotPreset(
+        await slotConfig.saveSlotPreset(
           id,
           amsId: amsId,
           trayId: trayId,
@@ -566,10 +586,9 @@ class ControlsNotifier extends Notifier<ControlsState> {
   Future<ActionOutcome> homeAxes(int id) =>
       _run(id, ControlAction.move, () => _repo.homeAxes(id));
 
-  /// Optimistic apply with rollback on error: [apply] overlays the override,
-  /// [rollback] restores the touched field from [before] surgically, so a
-  /// concurrent different action survives, and [clearKey] discards the override
-  /// once real status catches up.
+  /// Sends a command with its optimistic value: [override] is shown at once,
+  /// taken back on an error without touching what a concurrent action set, and
+  /// let go once real status catches up.
   ///
   /// [permission] decides what a 403 costs: only the buttons needing that same
   /// permission go away.
@@ -577,17 +596,17 @@ class ControlsNotifier extends Notifier<ControlsState> {
     int id,
     ControlAction action,
     Future<void> Function() send, {
-    PendingControls Function(PendingControls p)? apply,
-    PendingControls Function(PendingControls before, PendingControls rolled)?
-    rollback,
-    String? clearKey,
+    _Override<Object>? override,
     ControlPermission permission = ControlPermission.control,
   }) async {
+    // Held: a new server keeps the notifier and gives it a new, mounted `ref`,
+    // and this answer is not about that server's printer.
+    final ref = this.ref;
     final before = state.pendingFor(id);
 
     // Optimistically: mark "in flight" and apply override (if action has one).
     var next = before.setInFlight({...before.inFlight, action});
-    if (apply != null) next = apply(next);
+    if (override != null) next = override.apply(next);
     _setPending(id, next);
 
     try {
@@ -595,7 +614,7 @@ class ControlsNotifier extends Notifier<ControlsState> {
       if (!ref.mounted) return ActionOutcome.ok;
       // Success: remove "in flight", keep override and schedule cleanup.
       _setPending(id, _withoutInFlight(state.pendingFor(id), action));
-      if (clearKey != null) _scheduleClear(id, clearKey);
+      if (override != null) _scheduleClear(id, override);
       return ActionOutcome.ok;
     } catch (e) {
       if (!ref.mounted) {
@@ -606,19 +625,22 @@ class ControlsNotifier extends Notifier<ControlsState> {
       // On any failure — a lock left behind keeps the button dead until the
       // server profile changes.
       var rolled = _withoutInFlight(state.pendingFor(id), action);
-      if (rollback != null) rolled = rollback(before, rolled);
+      if (override != null) rolled = override.restore(rolled, from: before);
       _setPending(id, rolled);
       if (e is! AppApiException) rethrow;
 
       final outcome = ActionOutcome.failed(e, action: 'printer.${action.name}');
       // One refusal answers for every route behind the same gate, and for none
       // of the routes behind another.
-      if (outcome.isForbidden) {
-        state = state.copyWith(refused: {...state.refused, permission});
-      }
+      if (outcome.isForbidden) noteRefused(permission);
       return outcome;
     }
   }
+
+  /// Records a 403 on a route behind [permission], also from a command sent
+  /// outside this notifier.
+  void noteRefused(ControlPermission permission) =>
+      state = state.copyWith(refused: {...state.refused, permission});
 
   PendingControls _withoutInFlight(PendingControls p, ControlAction a) =>
       p.setInFlight({...p.inFlight}..remove(a));
@@ -633,58 +655,28 @@ class ControlsNotifier extends Notifier<ControlsState> {
     state = state.copyWith(pending: m);
   }
 
-  void _scheduleClear(int id, String field) {
-    final key = '$id:$field';
-    _clearTimers[key]?.cancel();
-    _clearTimers[key] = Timer(optimisticHold, () {
-      _clearTimers.remove(key);
-      final cur = state.pending[id];
-      if (cur == null) return;
-      final PendingControls updated;
-      if (field == 'light') {
-        updated = cur.setLight(null);
-      } else if (field == 'speed') {
-        updated = cur.setSpeed(null);
-      } else if (field == 'airduct') {
-        updated = cur.setAirduct(null);
-      } else if (field.startsWith('temp:')) {
-        updated = cur.withTempTarget(field.substring('temp:'.length), null);
-      } else if (field.startsWith('fan:')) {
-        updated = cur.withFanSpeed(field.substring('fan:'.length), null);
-      } else {
-        updated = cur;
-      }
-      _setPending(id, updated);
-    });
-  }
-
-  void _cancelTimers() {
-    for (final t in _clearTimers.values) {
-      t.cancel();
-    }
-    _clearTimers.clear();
-  }
+  void _scheduleClear(int id, _Override<Object> override) =>
+      _clearTimers.start('$id:${override.key}', optimisticHold, () {
+        final cur = state.pending[id];
+        if (cur != null) _setPending(id, override.clear(cur));
+      });
 }
 
-/// Which bed-jog sign the connected server expects. The version settles it for
-/// every build but `1.2.6b1`; only then, and only once a movement sheet for an
-/// A1 / A1 Mini reads this, is `/openapi.json` fetched.
-///
-/// Asked again after every regained contact, and the version read fresh rather
-/// than from [ServerVersionService]'s cache: a server upgraded in place from
-/// 1.2.5.5 would otherwise still read as flipping, and a stale "flipped" sends
-/// the nozzle into the plate. A failed read is unknown, never the old answer.
-final bedJogConventionProvider = FutureProvider<BedJogConvention>((ref) async {
-  ref.watch(serverContactEpochProvider);
-  final byVersion = bedJogConventionFor(
-    await ref.watch(serverVersionServiceProvider).refresh(),
-  );
-  if (byVersion != BedJogConvention.unknown) return byVersion;
-  try {
-    return bedJogConventionFromOpenApi(
-      await ref.watch(printerCommandsRepositoryProvider).fetchOpenApi(),
-    );
-  } on AppApiException {
-    return BedJogConvention.unknown;
-  }
-});
+/// One optimistic value of [PendingControls]: how a command puts it on, takes it
+/// back and lets it go.
+class _Override<T extends Object> {
+  const _Override(this.key, this._value, this._read, this._write);
+
+  /// Which value this is, so that a second command restarts its hold.
+  final String key;
+  final T _value;
+  final T? Function(PendingControls p) _read;
+  final PendingControls Function(PendingControls p, T? value) _write;
+
+  PendingControls apply(PendingControls p) => _write(p, _value);
+
+  PendingControls restore(PendingControls p, {required PendingControls from}) =>
+      _write(p, _read(from));
+
+  PendingControls clear(PendingControls p) => _write(p, null);
+}

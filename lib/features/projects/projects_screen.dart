@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +12,7 @@ import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
+import '../common/filter_fade.dart';
 import 'project_common.dart';
 import 'project_cover_image.dart';
 import 'project_form_screen.dart';
@@ -16,11 +20,35 @@ import 'projects_providers.dart';
 
 /// Projects list (full-screen, pushed from the dashboard drawer). Status filter,
 /// pull-to-refresh, cards with cover/progress/counts. FAB → create form.
-class ProjectsScreen extends ConsumerWidget {
+class ProjectsScreen extends ConsumerStatefulWidget {
   const ProjectsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProjectsScreen> createState() => _ProjectsScreenState();
+}
+
+class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
+  /// Whether a card built now is part of the first screenful, which rises in.
+  /// It closes a second after the list first has rows (the archive's rule), so a
+  /// card that scrolls into view or a project that arrives on a refresh appears
+  /// as it is.
+  bool _entranceOpen = true;
+  Timer? _entranceClosing;
+  static const _entranceWindow = Duration(seconds: 1);
+
+  /// Cards past this place arrive with the last staggered one.
+  static const _entranceStaggered = 5;
+
+  @override
+  void dispose() {
+    _entranceClosing?.cancel();
+    super.dispose();
+  }
+
+  static Key _rowKey(int projectId) => ValueKey('project_row_$projectId');
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = DashTokens.of(context);
     final async = ref.watch(projectsListProvider);
@@ -92,25 +120,52 @@ class ProjectsScreen extends ConsumerWidget {
           context,
           async,
           onRetry: () => ref.read(projectsListProvider.notifier).refresh(),
-          data: (projects) => RefreshIndicator(
-            onRefresh: () => ref.read(projectsListProvider.notifier).refresh(),
-            child: projects.isEmpty
-                ? EmptyStateView(
-                    message: l10n.projectsEmpty,
-                    icon: Icons.folder_special_outlined,
-                  )
-                : ListView.builder(
-                    padding: screenListPadding(
-                      context,
-                      bottom: DashSpace.fabClearance,
-                    ),
-                    itemCount: projects.length,
-                    itemBuilder: (_, i) => _ProjectCard(
-                      project: projects[i],
-                      onTap: () => context.push('/projects/${projects[i].id}'),
-                    ),
-                  ),
-          ),
+          data: (projects) {
+            if (projects.isNotEmpty) {
+              _entranceClosing ??= Timer(
+                _entranceWindow,
+                () => _entranceOpen = false,
+              );
+            }
+            final indexOfRow = {
+              for (var i = 0; i < projects.length; i++)
+                _rowKey(projects[i].id): i,
+            };
+            return RefreshIndicator(
+              onRefresh: () =>
+                  ref.read(projectsListProvider.notifier).refresh(),
+              child: FilterFade.box(
+                viewKey: filter ?? '',
+                child: projects.isEmpty
+                    ? EmptyStateView(
+                        message: l10n.projectsEmpty,
+                        icon: Icons.folder_special_outlined,
+                      )
+                    : ListView.builder(
+                        padding: screenListPadding(
+                          context,
+                          bottom: DashSpace.fabClearance,
+                        ),
+                        itemCount: projects.length,
+                        // By key, or a filter inside the window would give each
+                        // shifted card a fresh rise.
+                        findChildIndexCallback: (key) => indexOfRow[key],
+                        itemBuilder: (_, i) => DashRiseIn(
+                          key: _rowKey(projects[i].id),
+                          play: _entranceOpen,
+                          delay:
+                              DashMotion.stagger *
+                              math.min(i, _entranceStaggered),
+                          child: _ProjectCard(
+                            project: projects[i],
+                            onTap: () =>
+                                context.push('/projects/${projects[i].id}'),
+                          ),
+                        ),
+                      ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -207,7 +262,11 @@ class _ProjectCard extends StatelessWidget {
                   DashProgressBar(value: fraction, height: DashSize.d8),
                   const SizedBox(height: DashSpace.sm),
                 ],
-                Text(counts.join(' · '), style: t.monoLabel),
+                DashRollingText(
+                  counts.join(' · '),
+                  style: t.monoLabel,
+                  maxLines: null,
+                ),
               ],
             ),
           ),

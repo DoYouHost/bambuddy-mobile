@@ -173,6 +173,7 @@ void main() {
     // snack bar with its action on screen.
     a11ySurface(
       'makerworld, plate imported',
+      alsoIn: const ['fr'],
       demo: false,
       home: () => const ModelSourcesScreen(),
       overrides: [

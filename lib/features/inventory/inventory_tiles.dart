@@ -17,31 +17,372 @@ class _ListHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
     final l10n = AppLocalizations.of(context);
+    final counts = Wrap(
+      spacing: DashSpace.md,
+      runSpacing: DashSpace.xs,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        DashRollingText(
+          l10n.inventorySpoolCount(visibleCount),
+          style: t.monoLabel,
+          maxLines: null,
+        ),
+        if (consumed > 0)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.trending_down,
+                size: DashIcon.xs,
+                color: t.textTertiary,
+              ),
+              const SizedBox(width: DashSpace.xs),
+              Flexible(
+                child: DashRollingText(
+                  l10n.inventoryTotalConsumed(fmtGrams(consumed)),
+                  style: t.monoLabel,
+                  maxLines: null,
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+    final stock = TextButton(
+      onPressed: () => context.push('/inventory/stock'),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(child: Text(l10n.inventoryStockByColour)),
+          const Icon(Icons.chevron_right, size: DashIcon.sm),
+        ],
+      ),
+    ).tagged('inventory.stock_by_colour');
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(
+        start: DashSpace.gutter,
+        end: DashSpace.sm,
+        bottom: DashSpace.xs,
+      ),
+      // The button goes under the counts where the two do not fit one line.
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: DashSpace.sm,
+          runSpacing: DashSpace.xs,
+          children: [counts, stock],
+        ),
+      ),
+    );
+  }
+}
+
+/// Several identical spools as one row: how many and what they hold together,
+/// with each spool a line below once it is open.
+class _SpoolGroupTile extends ConsumerWidget {
+  const _SpoolGroupTile({
+    required this.spools,
+    required this.expanded,
+    required this.selected,
+    required this.selectionMode,
+    required this.onToggleExpanded,
+    required this.onSelectGroup,
+    required this.onSelectSpool,
+  });
+
+  final List<Spool> spools;
+  final bool expanded;
+
+  /// The ids picked on the whole screen, this group's or not.
+  final Set<int> selected;
+  final bool selectionMode;
+  final VoidCallback onToggleExpanded;
+  final VoidCallback onSelectGroup;
+  final ValueChanged<int> onSelectSpool;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = DashTokens.of(context);
+    final l10n = AppLocalizations.of(context);
+    final material = MaterialLocalizations.of(context);
+    final first = spools.first;
+    final picked = spools.where((s) => selected.contains(s.id)).length;
+    final allPicked = picked == spools.length;
+    final colour = spoolColorName(
+      first,
+      ref.watchColorNames(),
+      clear: l10n.colorFamilyClear,
+    );
+
+    final tag = _MaterialTag(label: first.material, tokens: t);
+    final name = Text(
+      first.displayName,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: t.titleSm.copyWith(
+        color: first.isArchived ? t.textTertiary : t.textPrimary,
+      ),
+    );
+
+    // Not `logTag`: it has no way to say "partly checked".
+    final header = Semantics(
+      identifier: 'inventory.spool_group',
+      checked: selectionMode ? allPicked : null,
+      mixed: selectionMode ? picked > 0 && !allPicked : null,
+      // While picking, a tap on the row does not open it.
+      expanded: selectionMode ? null : expanded,
+      child: InkWell(
+        onTap: selectionMode ? onSelectGroup : onToggleExpanded,
+        onLongPress: onSelectGroup,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(
+            start: DashSpace.lg,
+            top: DashSpace.lg,
+            bottom: DashSpace.lg,
+            end: DashSpace.xs,
+          ),
+          child: Row(
+            children: [
+              if (selectionMode) ...[
+                _PickBox(picked: allPicked, partly: picked > 0),
+                const SizedBox(width: DashSpace.md),
+              ],
+              Opacity(
+                opacity: first.isArchived ? 0.5 : 1,
+                child: _StackedSwatch(rgba: first.rgba),
+              ),
+              const SizedBox(width: DashSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Not a `Row`: the chevron and the checkbox leave a long
+                    // material and a name no room beside each other.
+                    Wrap(
+                      spacing: DashSpace.sm,
+                      runSpacing: DashSpace.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [tag, name],
+                    ),
+                    const SizedBox(height: DashSpace.sm),
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: DashSpace.sm,
+                        runSpacing: DashSpace.xs,
+                        children: [
+                          Text(
+                            [
+                              l10n.inventorySpoolCount(spools.length),
+                              ?colour,
+                            ].join(' · '),
+                            style: t.monoLabel,
+                          ),
+                          Text(
+                            fmtGrams(remainingOf(spools)),
+                            style: t.monoTitle,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                icon: Icon(expanded ? Icons.expand_less : Icons.expand_more),
+                color: t.textSecondary,
+                tooltip: expanded
+                    ? material.expandedIconTapHint
+                    : material.collapsedIconTapHint,
+                onPressed: onToggleExpanded,
+              ).tagged('inventory.group_expand', expanded: expanded),
+            ],
+          ),
+        ),
+      ),
+    );
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         DashSpace.gutter,
-        DashSpace.xs,
+        0,
         DashSpace.gutter,
-        DashSpace.sm,
+        DashSpace.md,
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              l10n.inventorySpoolCount(visibleCount),
-              style: t.monoLabel,
-              overflow: TextOverflow.ellipsis,
-            ),
+      child: AnimatedContainer(
+        duration: DashMotion.of(context, DashMotion.tint),
+        curve: DashMotion.curve,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: allPicked
+              ? t.accentGreen.withValues(alpha: DashAlpha.faint)
+              : t.subCard,
+          borderRadius: BorderRadius.circular(DashRadius.xl),
+          border: Border.all(
+            color: allPicked
+                ? t.accentGreen.withValues(alpha: DashAlpha.strong)
+                : t.subCardBorder,
           ),
-          if (consumed > 0) ...[
-            const SizedBox(width: DashSpace.sm),
-            Icon(Icons.trending_down, size: DashIcon.xs, color: t.textTertiary),
-            const SizedBox(width: DashSpace.xs),
-            Text(
-              l10n.inventoryTotalConsumed(fmtGrams(consumed)),
-              style: t.monoLabel,
-            ),
-          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              header,
+              DashSectionReveal(
+                child: expanded
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final spool in spools)
+                            _GroupedSpoolRow(
+                              spool: spool,
+                              picked: selectionMode
+                                  ? selected.contains(spool.id)
+                                  : null,
+                              onSelect: () => onSelectSpool(spool.id),
+                            ),
+                        ],
+                      )
+                    : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One spool of an open group: only what tells it from the others.
+class _GroupedSpoolRow extends StatelessWidget {
+  const _GroupedSpoolRow({
+    required this.spool,
+    required this.picked,
+    required this.onSelect,
+  });
+
+  final Spool spool;
+
+  /// Null outside multi-select mode.
+  final bool? picked;
+  final VoidCallback onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = DashTokens.of(context);
+    final id = Text('#${spool.id}', style: t.monoValue);
+    final weight = Text(fmtGrams(spool.remainingWeight), style: t.monoValue);
+    final place = switch (spool.storageLocation) {
+      final location? => Text(location, style: t.bodyPlain),
+      null => null,
+    };
+    return logTag(
+      'inventory.grouped_spool',
+      InkWell(
+        onTap: picked != null
+            ? onSelect
+            : () => dashSurfaceSheet<void>(
+                context,
+                builder: (_) => _SpoolDetailSheet(spool: spool),
+              ),
+        onLongPress: onSelect,
+        child: Container(
+          constraints: const BoxConstraints(
+            minHeight: kMinInteractiveDimension,
+          ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: DashSpace.lg,
+            vertical: DashSpace.sm,
+          ),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: t.hairline)),
+          ),
+          child: Row(
+            children: [
+              if (picked case final picked?) ...[
+                _PickBox(picked: picked),
+                const SizedBox(width: DashSpace.md),
+              ],
+              if (dashLargeText(context))
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: DashSpace.md,
+                        runSpacing: DashSpace.xs,
+                        children: [id, weight],
+                      ),
+                      ?place,
+                    ],
+                  ),
+                )
+              else ...[
+                id,
+                const SizedBox(width: DashSpace.md),
+                Expanded(child: place ?? const SizedBox.shrink()),
+                const SizedBox(width: DashSpace.md),
+                weight,
+              ],
+            ],
+          ),
+        ),
+      ),
+      selected: picked,
+    );
+  }
+}
+
+/// The checkbox of a row in multi-select mode. The row is the control, so this
+/// only draws its state.
+class _PickBox extends StatelessWidget {
+  const _PickBox({required this.picked, this.partly = false});
+
+  final bool picked;
+
+  /// Some of a group, where [picked] is all of it.
+  final bool partly;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = DashTokens.of(context);
+    return Icon(
+      picked
+          ? Icons.check_box
+          : partly
+          ? Icons.indeterminate_check_box
+          : Icons.check_box_outline_blank,
+      size: DashIcon.md,
+      color: picked || partly ? t.accentGreenInk : t.textTertiary,
+    );
+  }
+}
+
+/// A swatch with a second one behind it: more than one spool of this colour.
+class _StackedSwatch extends StatelessWidget {
+  const _StackedSwatch({required this.rgba});
+
+  final String? rgba;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget swatch() =>
+        SpoolSwatch(rgba: rgba, size: DashSize.d40, radius: DashRadius.md);
+    return SizedBox.square(
+      dimension: DashSize.d48,
+      child: Stack(
+        children: [
+          Align(
+            alignment: AlignmentDirectional.topEnd,
+            child: Opacity(opacity: 0.5, child: swatch()),
+          ),
+          Align(alignment: AlignmentDirectional.bottomStart, child: swatch()),
         ],
       ),
     );
@@ -84,16 +425,67 @@ class _SpoolTile extends ConsumerWidget {
 
     // An icon stays with its text, and no part sets `maxLines`: one wider than
     // the whole line breaks inside itself rather than being cut.
-    Widget part(String text, [IconData? icon]) => Row(
+    //
+    // [rolls] is for the weight, which changes under the screen as a print
+    // uses it: only the digits that changed roll (`DashRollingText`).
+    Widget part(String text, [IconData? icon, bool rolls = false]) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (icon != null) ...[
           Icon(icon, size: DashIcon.xs, color: t.textTertiary),
           const SizedBox(width: DashSpace.xs),
         ],
-        Flexible(child: Text(text, style: t.monoLabel)),
+        Flexible(
+          child: rolls
+              ? DashRollingText(text, style: t.monoLabel, maxLines: null)
+              : Text(text, style: t.monoLabel),
+        ),
       ],
     );
+    // Fades and makes room for itself, in or out, together and over one tint,
+    // when a spool crosses the line; a tile that is already low is drawn with it.
+    // One driver for both: an `AnimatedSwitcher` would keep the outgoing badge's
+    // full width until its fade ended, and a zero-length `AnimatedSize` (animations
+    // off) re-dirties its own layout.
+    //
+    // [axis] is the way it opens: sideways in the title row, down into a line of
+    // its own at large text.
+    Widget lowBadge(
+      Axis axis,
+      EdgeInsetsGeometry padding,
+    ) => TweenAnimationBuilder<double>(
+      key: const ValueKey('low_badge_room'),
+      tween: Tween(end: low ? 1 : 0),
+      duration: DashMotion.of(context, DashMotion.tint),
+      curve: DashMotion.curve,
+      builder: (context, shown, _) => shown == 0
+          ? const SizedBox.shrink()
+          : ClipRect(
+              child: Align(
+                // Opens from the edge it grows away from: the start sideways,
+                // the top downwards (centred, it would open from the middle).
+                alignment: axis == Axis.vertical
+                    ? AlignmentDirectional.topStart
+                    : AlignmentDirectional.centerStart,
+                widthFactor: axis == Axis.horizontal ? shown : null,
+                heightFactor: axis == Axis.vertical ? shown : null,
+                child: Opacity(
+                  opacity: shown,
+                  child: Padding(
+                    padding: padding,
+                    child: _LowBadge(tokens: t),
+                  ),
+                ),
+              ),
+            ),
+    );
+    // From the large-text scale the badge leaves the title row for a line of its
+    // own under the title: beside the material tag it left the title no room, and
+    // the row overflowed (14 dp at 320 dp and 2.0x, 1.3 dp at 1.33x while
+    // picking). Not in the meta `Wrap`: an empty child there still takes a gap of
+    // the line, and a growing one would push the weight between lines mid-fade.
+    final largeText = dashLargeText(context);
+
     // One line while the parts fit it. They never share the width instead: the
     // weight was left reading "#1 · 6…" beside a number and a drying date.
     final metaLine = Wrap(
@@ -103,6 +495,8 @@ class _SpoolTile extends ConsumerWidget {
         part(
           '#${spool.id} · ${l10n.inventoryRemaining(spool.remainingWeight.toStringAsFixed(0))}'
           '${spool.labelWeight > 0 ? ' / ${spool.labelWeight}g' : ''}',
+          null,
+          true,
         ),
         if (spool.materialNumber case final number?) part(number, Icons.tag),
         // A mark rather than a line of its own: the run's figures are in the
@@ -110,7 +504,10 @@ class _SpoolTile extends ConsumerWidget {
         if (spool.lastDriedAt case final dried?)
           part(DateTimeFormats.of(context).dayNamedMonth(dried), Icons.air),
         if (assignment case final held?)
-          part(assignmentSlotLabel(l10n, held), Icons.print_outlined),
+          part(
+            assignmentSlotLabel(l10n, held, names: externalNamesFor(ref, held)),
+            Icons.print_outlined,
+          ),
       ],
     );
 
@@ -136,7 +533,11 @@ class _SpoolTile extends ConsumerWidget {
                   builder: (_) =>
                       _SpoolDetailSheet(spool: spool, assignment: assignment),
                 ),
-            child: Container(
+            child: AnimatedContainer(
+              // Going into stock trouble, or being picked, is a change of colour
+              // that arrives over the length of a tint, not in one frame.
+              duration: DashMotion.of(context, DashMotion.tint),
+              curve: DashMotion.curve,
               padding: const EdgeInsets.all(DashSpace.lg),
               decoration: BoxDecoration(
                 color: selected
@@ -159,13 +560,7 @@ class _SpoolTile extends ConsumerWidget {
               child: Row(
                 children: [
                   if (selectionMode) ...[
-                    Icon(
-                      selected
-                          ? Icons.check_box
-                          : Icons.check_box_outline_blank,
-                      size: DashIcon.md,
-                      color: selected ? t.accentGreenInk : t.textTertiary,
-                    ),
+                    _PickBox(picked: selected),
                     const SizedBox(width: DashSpace.md),
                   ],
                   Expanded(
@@ -175,6 +570,7 @@ class _SpoolTile extends ConsumerWidget {
                         Opacity(
                           opacity: spool.isArchived ? 0.5 : 1,
                           child: SpoolSwatch(
+                            animate: true,
                             rgba: spool.rgba,
                             size: DashSize.d48,
                             radius: DashRadius.md,
@@ -204,10 +600,13 @@ class _SpoolTile extends ConsumerWidget {
                                       ),
                                     ),
                                   ),
-                                  if (low) ...[
-                                    const SizedBox(width: DashSpace.sm),
-                                    _LowBadge(tokens: t),
-                                  ],
+                                  if (!largeText)
+                                    lowBadge(
+                                      Axis.horizontal,
+                                      const EdgeInsetsDirectional.only(
+                                        start: DashSpace.sm,
+                                      ),
+                                    ),
                                   if (spool.isArchived) ...[
                                     const SizedBox(width: DashSpace.sm),
                                     Icon(
@@ -218,15 +617,30 @@ class _SpoolTile extends ConsumerWidget {
                                   ],
                                 ],
                               ),
+                              if (largeText)
+                                lowBadge(
+                                  Axis.vertical,
+                                  const EdgeInsets.only(top: DashSpace.xs),
+                                ),
                               const SizedBox(height: DashSpace.sm),
-                              DashProgressBar(
-                                // An empty track for a spool with no label
-                                // weight, as the web draws it; a null value
-                                // would animate an indeterminate bar.
-                                value: frac ?? 0,
-                                height: DashSize.d4,
-                                radius: DashRadius.xs,
-                                color: fillColor,
+                              // The bar glides on its own; its colour follows
+                              // it over a tint when the spool crosses the line.
+                              TweenAnimationBuilder<Color?>(
+                                tween: ColorTween(end: fillColor),
+                                duration: DashMotion.of(
+                                  context,
+                                  DashMotion.tint,
+                                ),
+                                curve: DashMotion.curve,
+                                builder: (context, shown, _) => DashProgressBar(
+                                  // An empty track for a spool with no label
+                                  // weight, as the web draws it; a null value
+                                  // would animate an indeterminate bar.
+                                  value: frac ?? 0,
+                                  height: DashSize.d4,
+                                  radius: DashRadius.xs,
+                                  color: shown,
+                                ),
                               ),
                               const SizedBox(height: DashSpace.sm),
                               metaLine,
@@ -312,8 +726,15 @@ String spoolAssignedMessage(AppLocalizations l10n, SlotConfigOutcome outcome) =>
 /// Label of where a spool sits. Real AMS slot → "AMS-A · 2".
 /// External spool (id 254/255) is NOT an AMS unit — show extruder (left/right),
 /// consistent with dashboard; mapping from [SpoolAssignment.extruder].
-String assignmentSlotLabel(AppLocalizations l10n, SpoolAssignment a) {
+String assignmentSlotLabel(
+  AppLocalizations l10n,
+  SpoolAssignment a, {
+  ExternalSlotSettings? names,
+}) {
   if (!a.isExternalSpool) return a.slotLabel;
+  // The name the user gave the input (#3874) is what it is called everywhere.
+  final given = names?.nameOf(externalTrayId(a.trayId));
+  if (given != null) return given;
   if (a.isRackExternal) return rackExternalLabel(externalTrayId(a.trayId));
   return switch (a.extruder) {
     1 => l10n.extruderLeft,
@@ -325,17 +746,34 @@ String assignmentSlotLabel(AppLocalizations l10n, SpoolAssignment a) {
 /// Square spool color swatch. `rgba` is typically hex `RRGGBBAA` (like AMS colors)
 /// or `#RRGGBB`; if unknown, show neutral placeholder.
 class SpoolSwatch extends StatelessWidget {
-  const SpoolSwatch({super.key, this.rgba, this.size = 36, this.radius = 8});
+  const SpoolSwatch({
+    super.key,
+    this.rgba,
+    this.size = 36,
+    this.radius = 8,
+    this.animate = false,
+  });
 
   final String? rgba;
   final double size;
   final double radius;
 
+  /// Moves from one colour to the next instead of switching. Only for a swatch
+  /// that stays with one spool (its tile, the form's preview): in a list matched
+  /// by place, a filter hands the same swatch to another spool, and it would
+  /// cross-fade between two unrelated colours.
+  final bool animate;
+
   @override
   Widget build(BuildContext context) {
     final color = parseSpoolColor(rgba);
     final t = DashTokens.of(context);
-    return Container(
+    return AnimatedContainer(
+      // The first colour is shown as it is.
+      duration: animate
+          ? DashMotion.of(context, DashMotion.tint)
+          : Duration.zero,
+      curve: DashMotion.curve,
       width: size,
       height: size,
       decoration: BoxDecoration(
@@ -491,7 +929,11 @@ class _SpoolDetailSheet extends ConsumerWidget {
                       ? [
                           if (assignment!.printerName != null)
                             assignment!.printerName!,
-                          assignmentSlotLabel(l10n, assignment!),
+                          assignmentSlotLabel(
+                            l10n,
+                            assignment!,
+                            names: externalNamesFor(ref, assignment),
+                          ),
                         ].join(' · ')
                       : l10n.inventoryDetailNotLoaded,
                 ),

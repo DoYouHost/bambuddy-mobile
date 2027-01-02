@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:bambuddy_mobile/core/api/ws_messages.dart';
+import 'package:bambuddy_mobile/core/models/plate_check.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers.dart';
@@ -72,6 +73,30 @@ void main() {
       expect(plate.printerId, 3);
       expect(plate.printerName, 'X1C');
       expect(plate.message, contains('Print paused'));
+    });
+
+    test('plate_check_failed carries the id, the name and why', () {
+      WsPlateCheckFailed parsed(Object? reason) =>
+          parseWsMessage(
+                jsonEncode({
+                  'type': 'plate_check_failed',
+                  'printer_id': 3,
+                  'printer_name': 'X1C',
+                  'reason': reason,
+                }),
+              )!
+              as WsPlateCheckFailed;
+
+      final failed = parsed('no_camera_frame');
+      expect(failed.printerId, 3);
+      expect(failed.printerName, 'X1C');
+      expect(failed.reason, PlateCheckFailure.noCameraFrame);
+      expect(parsed('a_later_reason').reason, PlateCheckFailure.error);
+      expect(parsed(null).reason, PlateCheckFailure.error);
+      expect(
+        parseWsMessage('{"type":"plate_check_failed","reason":"error"}'),
+        isA<WsUnknown>(),
+      );
     });
 
     test('plate_not_empty without a printer_id is WsUnknown', () {

@@ -1,9 +1,12 @@
+import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/ams/slot_addressing.dart';
+import 'package:bambuddy_mobile/core/models/json_utils.dart';
 import 'package:bambuddy_mobile/core/models/api_key.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/data/inventory_source.dart';
 import 'package:bambuddy_mobile/features/inventory/inventory_providers.dart';
+import 'package:bambuddy_mobile/features/inventory/spool_grouping.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,7 +46,7 @@ void main() {
       final printers = (await dio.get<List<dynamic>>(
         '/api/v1/printers/',
       )).data!;
-      final first = printers.first as Map<String, dynamic>;
+      final first = printers.firstWhere(isSeededRow) as Map<String, dynamic>;
       printerId = first['id'] as int;
       serial = first['serial_number'] as String;
     });
@@ -107,6 +110,56 @@ void main() {
       },
     );
 
+    test(
+      'a gradient and a stand-in colour name keep two spools apart',
+      () async {
+        // Both filaments are made in Spoolman itself: the backend has no write
+        // for a gradient, and the flag is about a filament nobody named a
+        // colour for.
+        final spoolman = Dio(
+          BaseOptions(baseUrl: '$contractSpoolmanUrl/api/v1'),
+        );
+        addTearDown(spoolman.close);
+        Future<int> post(String path, Map<String, dynamic> body) async =>
+            (await spoolman.post<Map<String, dynamic>>(
+                  path,
+                  data: body,
+                )).data!['id']
+                as int;
+        Future<int> spoolOf(Map<String, dynamic> colour) async {
+          final filament = await post('/filament', {
+            'name': 'Silk+',
+            'material': 'PLA',
+            'density': 1.24,
+            'diameter': 1.75,
+            'weight': 1000,
+            ...colour,
+          });
+          addTearDown(() => spoolman.delete<dynamic>('/filament/$filament'));
+          final spool = await post('/spool', {'filament_id': filament});
+          addTearDown(() => source.deleteSpool(spool));
+          return spool;
+        }
+
+        final red = await spoolOf({
+          'multi_color_hexes': 'FF0000,00FF00',
+          'multi_color_direction': 'coaxial',
+        });
+        final blue = await spoolOf({
+          'multi_color_hexes': 'FF0000,0000FF',
+          'multi_color_direction': 'coaxial',
+        });
+
+        final shelf = {for (final s in await source.fetchSpools()) s.id: s};
+        expect(shelf[red]!.extraColors, 'FF0000,00FF00');
+        expect(shelf[red]!.colorNameIsSynthesized, isTrue);
+        expect(
+          groupSpools([shelf[red]!, shelf[blue]!], isAssigned: (_) => false),
+          hasLength(2),
+        );
+      },
+    );
+
     test('a slot without RFID takes a spool and gives it back', () async {
       // The seeded printer reports no tag on any tray — the reporter's case.
       final spool = await newSpool();
@@ -122,6 +175,18 @@ void main() {
       expect((await slotsOf(spool.id)).map((a) => (a.amsId, a.trayId)), [
         (0, 3),
       ]);
+      final row = (await dio.get<List<dynamic>>(Endpoints.spoolmanAssignments))
+          .data!
+          .cast<Map<String, dynamic>>()
+          .singleWhere((r) => r['spoolman_spool_id'] == spool.id);
+      // Served from 1.4.2.
+      if (row.containsKey('assigned_at')) {
+        expect(row['assigned_at'], isNotNull);
+        expect(
+          SpoolAssignment.fromSpoolman(row).assignedAt,
+          dateTimeFromJson(row['assigned_at']),
+        );
+      }
 
       await source.unassignSpool(printerId, 0, 3);
       expect(await slotsOf(spool.id), isEmpty);
@@ -255,7 +320,9 @@ void main() {
         // its own at the AMS sync (`spoolman.py::sync_ams_tray`), and the shelf
         // the app reads carries the tag back out of Spoolman's `extra.tag`.
         final printer =
-            ((await dio.get<List<dynamic>>('/api/v1/printers/')).data!.first
+            ((await dio.get<List<dynamic>>(
+                  '/api/v1/printers/',
+                )).data!.firstWhere(isSeededRow)
                 as Map<String, dynamic>);
         final serial = printer['serial_number'] as String;
         final uuid = 'C0FFEE${stamp.toRadixString(16).padLeft(26, '0')}'

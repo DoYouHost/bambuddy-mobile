@@ -18,7 +18,7 @@ part 'print_log_entry.g.dart';
 ///
 /// [copyWith] is generated from the constructor. It exists because a `PATCH
 /// /print-log/{id}` answer is **merged** into the local row rather than
-/// replacing it: a server older than 1.2.6 omits `cost` / `energy_kwh` /
+/// replacing it: a server older than 1.2.5.3 omits `cost` / `energy_kwh` /
 /// `energy_cost` from that answer the same way it omits them from the list, so
 /// taking the response wholesale would blank whatever those columns held.
 /// Passing null to a nullable field nullifies it, which is how a cleared
@@ -31,6 +31,7 @@ class PrintLogEntry with PrintRun {
     required this.status,
     required this.createdAt,
     this.archiveId,
+    this.queueItemId,
     this.printName,
     this.printerName,
     this.printerId,
@@ -68,6 +69,7 @@ class PrintLogEntry with PrintRun {
         dateTimeFromJson(json['created_at']) ??
         DateTime.fromMillisecondsSinceEpoch(0),
     archiveId: toIntOrNull(json['archive_id']),
+    queueItemId: toIntOrNull(json['queue_item_id']),
     printName: toStringOrNull(json['print_name']),
     printerName: toStringOrNull(json['printer_name']),
     printerId: toIntOrNull(json['printer_id']),
@@ -105,6 +107,11 @@ class PrintLogEntry with PrintRun {
   /// the reason this screen exists: nothing else in the app can reach them.
   final int? archiveId;
 
+  /// The queue job that started this run (server #3342); null for a print
+  /// started elsewhere, a deleted job and a server before 1.4.1. The web shows
+  /// it nowhere, so neither does the app.
+  final int? queueItemId;
+
   final String? printName;
   final String? printerName;
   final int? printerId;
@@ -132,13 +139,13 @@ class PrintLogEntry with PrintRun {
 
   /// Filament cost of this run, in the server's configured currency.
   ///
-  /// Null on every row from a server older than 1.2.6, which records the value
+  /// Null on every row from a server older than 1.2.5.3, which records the value
   /// but never sends it — see `ServerFeature.printLogCostEnergy`.
   final double? cost;
 
   /// Energy this run drew and what it cost, from the smart plug bound to the
   /// printer. Null when no plug is bound, and — like [cost] — null on every row
-  /// from a server older than 1.2.6.
+  /// from a server older than 1.2.5.3.
   final double? energyKwh;
   final double? energyCost;
 

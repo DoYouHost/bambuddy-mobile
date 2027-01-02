@@ -1,4 +1,5 @@
 import 'package:app_util/app_util.dart';
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -322,14 +323,20 @@ class _ProjectFormScreenState extends ConsumerState<ProjectFormScreen> {
             tooltip: l10n.projectDueDateClear,
             onPressed: () => setState(() => _dueDate = null),
           ).tagged('project_form.clear_due_date'),
-        OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: t.textPrimary,
-            side: BorderSide(color: t.cardBorder),
+        // Capped so a long translation wraps inside the button.
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width * 0.4,
           ),
-          onPressed: _pickDueDate,
-          child: Text(l10n.projectDueDate),
-        ).tagged('project_form.due_date'),
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: t.textPrimary,
+              side: BorderSide(color: t.cardBorder),
+            ),
+            onPressed: _pickDueDate,
+            child: Text(l10n.projectDueDate, textAlign: TextAlign.center),
+          ).tagged('project_form.due_date'),
+        ),
       ],
     );
   }
@@ -390,7 +397,7 @@ class _ProjectFormScreenState extends ConsumerState<ProjectFormScreen> {
   }
 
   Future<void> _pickDueDate() async {
-    final now = DateTime.now();
+    final now = clock.now();
     final picked = await pickDate(
       context,
       initial: _dueDate ?? now,
@@ -405,6 +412,9 @@ class _ProjectFormScreenState extends ConsumerState<ProjectFormScreen> {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
+    final route = ModalRoute.of(context);
+    // Held from here: `ref` is gone if the form is left while the save is out.
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() => _saving = true);
 
     final dueIso = _dueDate == null ? null : calendarDateToJson(_dueDate!);
@@ -454,19 +464,24 @@ class _ProjectFormScreenState extends ConsumerState<ProjectFormScreen> {
             );
         result = ActionOutcome.ok;
       }
-    } on Object {
-      result = ActionOutcome.failed(
-        const ApiException(AppErrorCode.malformedResponse),
-        action: 'project_form.save',
-      );
+    } on AppApiException catch (e) {
+      result = ActionOutcome.failed(e, action: 'project_form.save');
+    } catch (_) {
+      // An app bug, not an answer: free the form and let it reach the report.
+      if (mounted) setState(() => _saving = false);
+      rethrow;
     }
 
-    await ref.read(projectsListProvider.notifier).refresh();
-    if (!mounted) return;
-    setState(() => _saving = false);
+    if (container.exists(projectsListProvider)) {
+      await container.read(projectsListProvider.notifier).refresh();
+    }
+    if (mounted) setState(() => _saving = false);
 
+    // Said even after the form is left, or a refused save reads as a saved one.
     messenger.snack(result.messageFor(l10n) ?? l10n.projectSaved);
-    if (result.isOk) navigator.pop();
+    // A form already on its way out is still mounted: popping again would close
+    // the screen under it.
+    if (mounted && result.isOk && (route?.isCurrent ?? false)) navigator.pop();
   }
 
   String? _emptyToNull(String s) => s.trim().isEmpty ? null : s.trim();

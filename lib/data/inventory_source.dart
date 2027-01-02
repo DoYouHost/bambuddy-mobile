@@ -195,7 +195,7 @@ abstract class SpoolInventorySource {
   Future<QueuedLabelJob> printLabels(SpoolLabelRequest request);
 
   /// One spool's per-printer-model preset overrides, and the replace that
-  /// writes them back (server 1.2.6; see [SpoolPresetOverride]).
+  /// writes them back (server 1.2.5.4; see [SpoolPresetOverride]).
   ///
   /// The two exceptions to the rule that everything here answers with a mapped
   /// [AppApiException]: [InventoryRepository] runs them inside a latch that has

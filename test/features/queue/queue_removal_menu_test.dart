@@ -31,9 +31,14 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           queueProvider.overrideWith(() => queue),
           noServerProfileOverride,
-          printerStatusesProvider.overrideWith(() => _Statuses(printerState)),
+          printerStatusesProvider.overrideWith(
+            () => FixedStatuses.of([
+              PrinterStatus(id: 1, connected: true, state: printerState),
+            ]),
+          ),
         ],
         child: plApp(const QueueScreen()),
       );
@@ -154,18 +159,4 @@ void main() {
     expect(find.textContaining(pl.queueRemovalStatusChanged), findsOneWidget);
     expect(find.textContaining('400'), findsNothing);
   });
-}
-
-/// One printer whose live state the test dictates — the half of the decision
-/// that separates "stop the print" from "remove what is left of it".
-class _Statuses extends PrinterStatusesNotifier {
-  _Statuses(this.reported);
-
-  /// What the printer says it is doing — RUNNING, FAILED, IDLE.
-  final String reported;
-
-  @override
-  Map<int, PrinterStatus> build() => {
-    1: PrinterStatus(id: 1, connected: true, state: reported),
-  };
 }

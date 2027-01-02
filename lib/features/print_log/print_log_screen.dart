@@ -212,7 +212,7 @@ class _PrintLogScreenState extends ConsumerState<PrintLogScreen> {
   }
 }
 
-/// Sort control. Only built on a server that honours it: below 1.2.6 the
+/// Sort control. Only built on a server that honours it: below 1.2.5.3 the
 /// params are dropped in silence, and a control that changes nothing is worse
 /// than no control (`ServerFeature.printLogCostEnergy`).
 class _SortMenu extends ConsumerWidget {
@@ -375,7 +375,7 @@ class _PrintLogCard extends ConsumerWidget {
       if (entry.durationSeconds != null)
         formatSeconds(l10n, entry.durationSeconds!),
       if (entry.filamentUsedGrams != null) fmtGrams(entry.filamentUsedGrams!),
-      // Below 1.2.6 these are null for every row, which is not the same as
+      // Below 1.2.5.3 these are null for every row, which is not the same as
       // "this run cost nothing" — the gate is what keeps the two apart.
       if (showMoney && entry.cost != null)
         formatMoney(currency, fmtNum(entry.cost!)),

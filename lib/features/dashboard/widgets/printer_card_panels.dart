@@ -5,11 +5,15 @@ part of 'printer_card.dart';
 /// the server provides neither reading.
 /// The readings of the connectivity row: Wi-Fi strength and the door. Empty when
 /// the printer reports neither.
-List<Widget> _infoFigures(BuildContext context, PrinterStatus status) {
+List<Widget> _infoFigures(
+  BuildContext context,
+  PrinterStatus status, {
+  required bool doorSensor,
+}) {
   final t = DashTokens.of(context);
   final l10n = AppLocalizations.of(context);
   final dbm = status.wifiSignal;
-  final doorOpen = status.doorOpen;
+  final doorOpen = doorSensor ? status.doorOpen : null;
 
   Widget item(IconData icon, String text, Color color) => Row(
     mainAxisSize: MainAxisSize.min,
@@ -41,17 +45,18 @@ List<Widget> _infoFigures(BuildContext context, PrinterStatus status) {
 }
 
 class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.status});
+  const _InfoRow({required this.status, this.doorSensor = true});
 
   final PrinterStatus status;
+  final bool doorSensor;
 
   @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
     final dbm = status.wifiSignal;
-    final doorOpen = status.doorOpen;
+    final doorOpen = doorSensor ? status.doorOpen : null;
     if (dbm == null && doorOpen == null) return const SizedBox.shrink();
-    final figures = _infoFigures(context, status);
+    final figures = _infoFigures(context, status, doorSensor: doorSensor);
 
     return Container(
       margin: const EdgeInsets.only(top: DashSpace.lg),
@@ -248,7 +253,15 @@ class _PrintPanel extends ConsumerWidget {
     final progress = status.progress;
     final name = status.currentPrint ?? status.gcodeFile;
 
-    final meta = _printMeta(context, ref, l10n, status, printerId);
+    final paused = ref.watch(detectionPauseProvider(printerId)) != null;
+    final meta = _printMeta(
+      context,
+      ref,
+      l10n,
+      status,
+      printerId,
+      withAi: !paused,
+    );
 
     final stage = status.preparingStage;
     final showStage = stage != null;
@@ -293,7 +306,7 @@ class _PrintPanel extends ConsumerWidget {
           Row(
             children: [
               _CoverThumbnail(
-                coverUrl: status.isCalibration ? null : status.coverUrl,
+                coverUrl: status.isCalibration ? null : status.coverPath(),
               ),
               const SizedBox(width: DashSpace.md),
               Expanded(child: nameBlock),
@@ -311,13 +324,20 @@ class _PrintPanel extends ConsumerWidget {
               ),
               if (progress != null && !showStage) ...[
                 const SizedBox(width: DashSpace.md),
-                Text('${status.progressPercent}%', style: t.monoValue),
+                DashRollingText(
+                  '${status.progressPercent}%',
+                  style: t.monoValue,
+                ),
               ],
             ],
           ),
           if (meta.isNotEmpty) ...[
             const SizedBox(height: DashSpace.md),
             PrintMetaRow(items: meta),
+          ],
+          if (paused) ...[
+            const SizedBox(height: DashSpace.sm),
+            DetectionPausedLink(printerId: printerId),
           ],
         ],
       ),
@@ -486,7 +506,7 @@ class _TempGrid extends StatelessWidget {
     required this.readings,
     required this.printerId,
     required this.model,
-    required this.chamberHeater,
+    required this.traits,
     required this.activeExtruder,
     required this.printing,
     this.panda,
@@ -510,7 +530,10 @@ class _TempGrid extends StatelessWidget {
   final PandaBreathState? panda;
   final int printerId;
   final String? model;
-  final bool chamberHeater;
+
+  /// What the machine has and what its server can do for it: which tiles take a
+  /// target.
+  final PrinterTraits traits;
   final int? activeExtruder;
   final bool printing;
 
@@ -581,7 +604,7 @@ class _TempGrid extends StatelessWidget {
       reading: r,
       printerId: printerId,
       model: model,
-      chamberHeater: chamberHeater,
+      traits: traits,
       nozzleIndex: hardwareIndex(r),
       dualNozzle: dual,
       activeExtruder: activeExtruder,
@@ -618,7 +641,7 @@ class _TempGrid extends StatelessWidget {
                       reading: readings[i],
                       printerId: printerId,
                       model: model,
-                      chamberHeater: chamberHeater,
+                      traits: traits,
                       nozzleIndex: hardwareIndex(readings[i]),
                       dualNozzle: dual,
                       activeExtruder: activeExtruder,
@@ -705,10 +728,17 @@ class _TempGrid extends StatelessWidget {
 /// auxiliary sits before the right-hand one. Most printers show three; only a
 /// P2S with both accessory kits, or an X2D, reaches four.
 class _FansGrid extends StatelessWidget {
-  const _FansGrid({required this.status, required this.printerId});
+  const _FansGrid({
+    required this.status,
+    required this.printerId,
+    required this.traits,
+  });
 
   final PrinterStatus status;
   final int printerId;
+
+  /// Which of the fans the provider's route can set; the others are readings.
+  final PrinterTraits traits;
 
   @override
   Widget build(BuildContext context) {
@@ -727,6 +757,7 @@ class _FansGrid extends StatelessWidget {
           sheetLabel: l10n.ctrlFanPart,
           value: status.coolingFanSpeed!,
           printerId: printerId,
+          controllable: traits.canSetFanOf('part'),
         ),
       if (status.leftAuxFanSpeed != null)
         _FanCell(
@@ -735,6 +766,7 @@ class _FansGrid extends StatelessWidget {
           sheetLabel: l10n.ctrlFanAux2,
           value: status.leftAuxFanSpeed!,
           printerId: printerId,
+          controllable: traits.canSetFanOf('aux2'),
         ),
       if (status.bigFan1Speed != null)
         _FanCell(
@@ -743,6 +775,7 @@ class _FansGrid extends StatelessWidget {
           sheetLabel: l10n.ctrlFanAux,
           value: status.bigFan1Speed!,
           printerId: printerId,
+          controllable: traits.canSetFanOf('aux'),
         ),
       if (status.chamberFanAvailable)
         _FanCell(
@@ -751,6 +784,7 @@ class _FansGrid extends StatelessWidget {
           sheetLabel: exhaust ? l10n.ctrlFanExhaust : l10n.ctrlFanChamber,
           value: status.bigFan2Speed!,
           printerId: printerId,
+          controllable: traits.canSetFanOf('chamber'),
         ),
     ];
     if (cells.isEmpty) return const SizedBox.shrink();
@@ -776,6 +810,7 @@ class _FanCell extends ConsumerWidget {
     required this.sheetLabel,
     required this.value,
     required this.printerId,
+    required this.controllable,
   });
 
   /// Fan id sent to the server ('part'/'aux'/'aux2'/'chamber').
@@ -784,6 +819,9 @@ class _FanCell extends ConsumerWidget {
   final String sheetLabel;
   final int value;
   final int printerId;
+
+  /// False where the provider has no route for this fan: a reading, not a button.
+  final bool controllable;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -818,18 +856,25 @@ class _FanCell extends ConsumerWidget {
             style: tokens.micro,
           ),
           const SizedBox(height: DashSpace.xs),
-          Text(
-            '$shown%',
-            style: tokens.monoTitle.copyWith(
-              color: valueColor,
-              fontFeatures: const [FontFeature.tabularFigures()],
+          // The speed rolls its changed digits, and the ink moves between
+          // neutral and blue over a tint when a fan starts or stops.
+          TweenAnimationBuilder<Color?>(
+            tween: ColorTween(end: valueColor),
+            duration: DashMotion.of(context, DashMotion.tint),
+            curve: DashMotion.curve,
+            builder: (context, ink, _) => DashRollingText(
+              '$shown%',
+              style: tokens.monoTitle.copyWith(
+                color: ink,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ],
       ),
     );
 
-    if (forbidden) return cell;
+    if (forbidden || !controllable) return cell;
 
     return Material(
       color: Colors.transparent,
@@ -885,15 +930,13 @@ class _FanControlSheetState extends ConsumerState<_FanControlSheet> {
 
   Future<void> _apply(int speed) async {
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final l10n = AppLocalizations.of(context);
     setState(() => _busy = true);
     try {
       final result = await ref
           .read(controlsProvider.notifier)
           .setFanSpeed(widget.printerId, widget.fan, speed);
-      if (!mounted) return;
-      navigator.pop();
+      if (mounted) closeOwnRoute(context);
       snackOutcome(messenger, result, l10n);
     } catch (_) {
       if (mounted) setState(() => _busy = false);
@@ -936,8 +979,8 @@ class _FanControlSheetState extends ConsumerState<_FanControlSheet> {
                 presets: _presets,
                 presetLabel: (p) => '$p%',
                 idFor: (part) => 'fan.$part',
-                lessLabel: '−1%',
-                moreLabel: '+1%',
+                lessLabel: l10n.stepDecrease('1%'),
+                moreLabel: l10n.stepIncrease('1%'),
               ),
               const SizedBox(height: DashSpace.xl),
               Row(

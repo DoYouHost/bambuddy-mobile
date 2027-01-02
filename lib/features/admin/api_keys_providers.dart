@@ -20,6 +20,7 @@ class ApiKeysListNotifier extends AsyncNotifier<List<ApiKey>> {
   }
 
   Future<void> refresh() async {
+    final ref = this.ref;
     state = const AsyncLoading<List<ApiKey>>();
     final next = await AsyncValue.guard(
       () => ref.read(apiKeysRepositoryProvider).list(),

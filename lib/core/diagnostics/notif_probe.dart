@@ -13,6 +13,9 @@ enum NotifSkip {
   /// [typeOff] and a different answer to "why didn't I get one".
   alertsOff,
 
+  /// The user turned the alerts of this one server off.
+  serverOff,
+
   /// The printer was disconnected. Deliberate: an error on a printer we cannot
   /// reach is not news, and this is not the user having switched anything off.
   offline,
@@ -61,7 +64,7 @@ enum NotifSkip {
 /// Records what the notification layer decided, and what it decided *not* to do —
 /// the useful half is usually a decision not to post, which leaves no trace on the
 /// device. `title` and `body` never enter a record, so [postError] logs the
-/// exception's *class* (docs/logging-guide.md, "What the notification probe records").
+/// exception's *class* (docs/20-logging-guide.md, "What the notification probe records").
 class NotifProbe {
   const NotifProbe._();
 
@@ -114,7 +117,7 @@ class NotifProbe {
 
   /// What became of the finish photo the server attached to an archive. Its own record,
   /// not a [NotifSkip]: every way it fails looks identical from outside
-  /// (docs/logging-guide.md, "What the notification probe records").
+  /// (docs/20-logging-guide.md, "What the notification probe records").
   static void finishPhoto({
     required int archiveId,
     required String state,
@@ -175,8 +178,8 @@ class NotifProbe {
   );
 
   /// A ringing alarm ended, as the native side reported it: [why] is `screen`,
-  /// `notification`, `timeout` or `expired` (the screen came back after a sleep
-  /// past the deadline). [nid] is the alarm's notification id, as in `posted`.
+  /// `notification`, `timeout`, `expired` (the screen came back after a sleep
+  /// past the deadline) or `removed` (with the printer's server). [nid] is the alarm's notification id, as in `posted`.
   /// The length tells a tap from a sound that died early.
   static void alarmStopped(
     int nid, {
@@ -202,7 +205,7 @@ class NotifProbe {
   /// The baseline a fresh monitor latched from a printer's first frame: the silence of a
   /// new monitor is correct and invisible, so this one record answers "the app
   /// swallowed my notification". Not a [suppressed]: no event was evaluated
-  /// (docs/logging-guide.md, "What the notification probe records").
+  /// (docs/20-logging-guide.md, "What the notification probe records").
   static void primed(int printerId, {Map<String, Object?> fields = const {}}) =>
       DiagnosticRecorder.active?.add(
         LogSource.notif,
@@ -318,7 +321,7 @@ class NotifProbe {
   /// alerts off wholesale, the OS permission and the alerts channel's importance. One
   /// line instead of a record per suppressed event. [permission] and
   /// [channelImportance] are injected for tests and may answer null, logged as an
-  /// absent field (docs/logging-guide.md, "What the notification probe records").
+  /// absent field (docs/20-logging-guide.md, "What the notification probe records").
   static Future<void> openSession(
     NotificationPrefs prefs, {
     Future<bool?> Function()? permission,
@@ -355,7 +358,7 @@ class NotifProbe {
 
 /// Records every alert the app hands to the platform. One decorator rather than a log
 /// call at each site, wrapping the *outer* service in the foreground-service isolate;
-/// unused in the UI isolate (docs/logging-guide.md, "What the notification probe records").
+/// unused in the UI isolate (docs/20-logging-guide.md, "What the notification probe records").
 class LoggingNotifications implements NotificationService {
   const LoggingNotifications(this._inner);
 

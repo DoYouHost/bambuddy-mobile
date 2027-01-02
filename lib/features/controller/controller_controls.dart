@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/models/printer_status.dart';
 import '../../core/models/smart_plug.dart';
+import '../../core/printers/printer_traits.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
@@ -15,6 +16,7 @@ import '../dashboard/smart_plugs_providers.dart';
 import '../dashboard/temp_glyph.dart';
 import '../dashboard/temp_readings.dart';
 import '../dashboard/widgets/pill_switch.dart';
+import 'controller_providers.dart';
 import 'scale_to_fit.dart';
 
 // The widgets below fill the height they are given: the Overview divides its
@@ -34,13 +36,23 @@ List<TempReading> controllerReadings(PrinterStatus status) => [
 
 /// Speed is offered while printing only, as the printer card does, and not to a
 /// session the server refuses control to.
-bool controllerSpeedVisible(PrinterStatus status, {required bool refused}) =>
-    (status.connected ?? false) && status.isPrinting && !refused;
+bool controllerSpeedVisible(
+  PrinterStatus status,
+  PrinterTraits traits, {
+  required bool refused,
+}) =>
+    (status.connected ?? false) &&
+    status.isPrinting &&
+    !refused &&
+    traits.canSetSpeed;
 
 /// The light needs a printer that answers and a session that may drive it; the
 /// plug is shown whenever the printer has one.
-bool controllerLightVisible(PrinterStatus status, {required bool refused}) =>
-    (status.connected ?? false) && !refused;
+bool controllerLightVisible(
+  PrinterStatus status,
+  PrinterTraits traits, {
+  required bool refused,
+}) => (status.connected ?? false) && !refused && traits.hasChamberLight;
 
 /// Nozzle, bed and chamber as they are now and where they are heading, with the
 /// active nozzle outlined on a dual-nozzle printer. Read-only here: setting a
@@ -158,10 +170,15 @@ class _ReadingTile extends ConsumerWidget {
     // The heat state tints the pictogram and nothing else; the reading and the
     // bar are neutral, as on the printer card.
     final inkOfState = reading.gaugeInk(t);
-    final glyph = TempGlyph(
-      kind: reading.kind,
-      color: inkOfState,
-      airductIsHeating: reading.airductIsHeating,
+    final glyph = TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: inkOfState),
+      duration: DashMotion.of(context, DashMotion.tint),
+      curve: DashMotion.curve,
+      builder: (context, ink, _) => TempGlyph(
+        kind: reading.kind,
+        color: ink ?? inkOfState,
+        airductIsHeating: reading.airductIsHeating,
+      ),
     );
     // On two heads the plain key is the first nozzle, not "the" nozzle.
     final label =
@@ -169,22 +186,34 @@ class _ReadingTile extends ConsumerWidget {
         ? l10n.tempNozzleNumbered('1')
         : reading.label(l10n);
     final radius = BorderRadius.circular(DashSpace.md + DashSpace.xs);
-    final readingText = Text.rich(
-      TextSpan(
+    // Two figures, each rolling its own changed digits. The actual one takes the
+    // room it needs (up to the whole row) and the target is what gives way: two
+    // equal `Flexible`s would cap each at half the row, ellipsizing a pair that
+    // fits.
+    final readingText = LayoutBuilder(
+      builder: (context, box) => Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
         children: [
-          TextSpan(
-            text: actual == null ? '—' : '${actual.round()}°',
-            style: t.monoHeadline.copyWith(color: t.textPrimary),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: box.maxWidth),
+            child: DashRollingText(
+              actual == null ? '—' : '${actual.round()}°',
+              style: t.monoHeadline.copyWith(color: t.textPrimary),
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
           if (showTarget && target != null && target > 0)
-            TextSpan(
-              text: ' / ${target.round()}°',
-              style: t.monoValue.copyWith(color: t.textTertiary),
+            Flexible(
+              child: DashRollingText(
+                ' / ${target.round()}°',
+                style: t.monoValue.copyWith(color: t.textTertiary),
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
         ],
       ),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
     );
     return Semantics(
       container: true,
@@ -324,12 +353,12 @@ class ControllerSpeed extends ConsumerWidget {
   }
 
   Future<void> _setSpeed(BuildContext context, WidgetRef ref, int mode) async {
+    final messenger = ScaffoldMessenger.of(context);
     final l10n = AppLocalizations.of(context);
     final result = await ref
         .read(controlsProvider.notifier)
         .setSpeed(printerId, mode);
-    if (!context.mounted) return;
-    snackOutcome(ScaffoldMessenger.of(context), result, l10n);
+    snackOutcome(messenger, result, l10n);
   }
 }
 
@@ -353,8 +382,12 @@ class ControllerSwitches extends ConsumerWidget {
     final plug = ref.watch(
       smartPlugsProvider.select((s) => s.plugForPrinterCard(printerId)),
     );
+    final traits = traitsOf(
+      ref.watch(controllerPrinterProvider(printerId)).item?.printer,
+      status,
+    );
     final tiles = [
-      if (controllerLightVisible(status, refused: refused))
+      if (controllerLightVisible(status, traits, refused: refused))
         _light(context, ref),
       if (plug != null) _plug(context, ref, plug),
     ];
@@ -401,12 +434,12 @@ class ControllerSwitches extends ConsumerWidget {
   }
 
   Future<void> _setLight(BuildContext context, WidgetRef ref, bool on) async {
+    final messenger = ScaffoldMessenger.of(context);
     final l10n = AppLocalizations.of(context);
     final result = await ref
         .read(controlsProvider.notifier)
         .setLight(printerId, on: on);
-    if (!context.mounted) return;
-    snackOutcome(ScaffoldMessenger.of(context), result, l10n);
+    snackOutcome(messenger, result, l10n);
   }
 
   /// The printer card's plug rules: not while printing, not for a monitor-only
@@ -755,6 +788,7 @@ class ControllerCard extends StatelessWidget {
     Widget? trailing,
     required Widget child,
     bool shrink = false,
+    bool wrapAtLargeText = false,
   }) : this(
          key: key,
          sections: [
@@ -763,6 +797,7 @@ class ControllerCard extends StatelessWidget {
              titleLeading: titleLeading,
              trailing: trailing,
              shrink: shrink,
+             wrapAtLargeText: wrapAtLargeText,
              child: child,
            ),
          ],
@@ -844,9 +879,15 @@ class ControllerSection extends StatelessWidget {
     this.trailing,
     this.flex = 1,
     this.shrink = false,
+    this.wrapAtLargeText = false,
   });
 
   static const headerHeight = 44.0;
+
+  /// From a large text size the title may take two lines and the [trailing]
+  /// control moves under it. Opt-in: only a header whose title and button fight
+  /// for one line needs it.
+  final bool wrapAtLargeText;
 
   /// The content takes its own height; see [ControllerCard.single].
   final bool shrink;
@@ -864,6 +905,26 @@ class ControllerSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
+    final large = wrapAtLargeText && controllerLargeText(context);
+    final heading = Row(
+      children: [
+        if (titleLeading case final leading?) ...[
+          leading,
+          const SizedBox(width: DashSpace.sm),
+        ],
+        Expanded(
+          child: Text(
+            title,
+            style: t.titleLg,
+            // Two lines at large text, with the trailing control under them: a
+            // long title (pt, "Mapeamento de filamentos") lost to the button.
+            maxLines: large ? 2 : 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        if (trailing case final control? when !large) control,
+      ],
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: shrink ? MainAxisSize.min : MainAxisSize.max,
@@ -871,24 +932,10 @@ class ControllerSection extends StatelessWidget {
         // A minimum: a trailing button that is taller than the header makes it so.
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: headerHeight),
-          child: Row(
-            children: [
-              if (titleLeading case final leading?) ...[
-                leading,
-                const SizedBox(width: DashSpace.sm),
-              ],
-              Expanded(
-                child: Text(
-                  title,
-                  style: t.titleLg,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              ?trailing,
-            ],
-          ),
+          child: heading,
         ),
+        if (large && trailing != null)
+          Align(alignment: AlignmentDirectional.centerStart, child: trailing),
         const SizedBox(height: DashSpace.sm),
         if (shrink) child else Expanded(child: child),
       ],

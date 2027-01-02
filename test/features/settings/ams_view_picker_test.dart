@@ -158,7 +158,7 @@ void main() {
     expect(short.height, lessThan(tiles.height));
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('holds at text ${(scale * 100).round()} %', (tester) async {
       await pump(tester, scale: scale);
 
@@ -174,7 +174,7 @@ void main() {
   testWidgets('at a large text size the tiles stack, one per row', (
     tester,
   ) async {
-    await pump(tester, scale: 2);
+    await pump(tester, scale: testTextScales.last);
 
     final tops = [
       for (final id in _ids.values) tester.getRect(byLogId(id)).top,

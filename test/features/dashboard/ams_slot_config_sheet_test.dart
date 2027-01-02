@@ -138,6 +138,10 @@ class _FakeRepo implements AmsSlotConfigRepository {
     if (saveError != null) throw saveError!;
   }
 
+  /// Held to answer the reset late; [resetError] then refuses it.
+  Completer<void>? resetGate;
+  Object? resetError;
+
   @override
   Future<void> resetSlot(
     int printerId, {
@@ -145,6 +149,8 @@ class _FakeRepo implements AmsSlotConfigRepository {
     required int trayId,
   }) async {
     calls.add('reset:$printerId:$amsId:$trayId');
+    await resetGate?.future;
+    if (resetError != null) throw resetError!;
   }
 
   @override
@@ -175,13 +181,14 @@ void main() {
     Future<List<ColorEntry>>? loadingColours,
     AuthMode authMode = AuthMode.jwt,
     double scale = 1,
+    double? dp,
   }) async {
     final fake = repo ?? _FakeRepo();
     // A phone, not the 800x600 default: the sheet is 75% of the window with a
     // pinned action bar, so on the default surface almost no list rows are
     // built and the tests would be measuring the test window rather than the
     // sheet.
-    usePhoneWindow(tester);
+    dp == null ? usePhoneWindow(tester) : usePhoneWindow(tester, dp: dp);
     await pumpPhone(
       tester,
       Scaffold(
@@ -217,8 +224,7 @@ void main() {
       await tester.scrollUntilVisible(
         finder,
         120,
-        // The list, not the search field's own horizontal Scrollable, which is
-        // the first one in the tree.
+        // The list: the last vertical one, below the form band's own.
         scrollable: find
             .descendant(
               of: find.byType(AmsSlotConfigSheet),
@@ -226,7 +232,7 @@ void main() {
                 (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
               ),
             )
-            .first,
+            .last,
       );
     }
     await tester.ensureVisible(finder);
@@ -526,6 +532,53 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repo.calls, ['reset:1:0:2']);
+  });
+
+  group('dismissed before the reset is answered', () {
+    Future<Completer<void>> resetAndDismiss(
+      WidgetTester tester, {
+      Object? error,
+    }) async {
+      final held = Completer<void>();
+      await openSheet(
+        tester,
+        repo: _FakeRepo()
+          ..resetGate = held
+          ..resetError = error,
+      );
+      await tapVisible(tester, find.text(pl.amsSlotReset));
+      await tester.tap(find.text(pl.amsSlotReset).last);
+      // The button spins until the answer, so nothing settles.
+      await settle(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      return held;
+    }
+
+    testWidgets('only the sheet goes, not the page under it', (tester) async {
+      final held = await resetAndDismiss(tester);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(AmsSlotConfigSheet), findsOneWidget);
+      held.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AmsSlotConfigSheet), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+      expect(find.text(pl.amsSlotResetStarted), findsOneWidget);
+    });
+
+    testWidgets('a refusal is still said', (tester) async {
+      final held = await resetAndDismiss(
+        tester,
+        error: const AuthException(AppErrorCode.forbidden),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AmsSlotConfigSheet), findsNothing);
+      held.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SnackBar), findsOneWidget);
+    });
   });
 
   group('printer filter', () {
@@ -1008,7 +1061,7 @@ void main() {
     final field = byLogId('ams_slot_config.k_profile');
     String facts(String tail) => 'K\u00A00,035 · $tail';
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('a rack slot names its nozzle and each profile\'s, and the '
           'one picked is written, at $scale', (tester) async {
         final repo = _FakeRepo()..profiles = const [hotend3, hotend4];
@@ -1308,6 +1361,19 @@ void main() {
     });
   });
 
+  testWidgets('on a short screen at large text the form scrolls, not spills', (
+    tester,
+  ) async {
+    await openSheet(tester, scale: testTextScales.last, dp: 560);
+
+    // The overflow is a FlutterError; reaching here without one is the point.
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getRect(byLogId('ams_slot_config.apply')).bottom,
+      lessThanOrEqualTo(560),
+    );
+  });
+
   group('the colour picker', () {
     const catalogue = [
       ColorEntry(
@@ -1439,7 +1505,7 @@ void main() {
       expect(find.byIcon(Icons.check), findsNothing);
     });
 
-    for (final scale in const [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the dialog\'s hex code reads in full at ${scale * 100}%', (
         tester,
       ) async {
@@ -1545,7 +1611,7 @@ void main() {
         expect(repo.written!.trayColour, written(listedEntries(shown).last));
       });
 
-      for (final scale in const [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets(
           'with the keyboard open the search and the last result stay above '
           'it at ${scale * 100}% text',

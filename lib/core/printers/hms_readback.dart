@@ -13,7 +13,7 @@ const hmsRecheckAttempts = 3;
 ///
 /// The server's 200 only says the command was published. An `hms[]` fault is
 /// the printer's own state, rebuilt from every report it sends, so one whose
-/// cause is still there comes straight back (docs/server-contract-traps.md,
+/// cause is still there comes straight back (docs/10-server-contract-traps.md,
 /// "Clearing HMS errors"). The server pushes no frame for an HMS-only change, so
 /// [read] has to be a REST read, not the socket.
 Future<int?> hmsStillReported(Future<PrinterStatus?> Function() read) async {

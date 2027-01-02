@@ -1,0 +1,23 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/queue/",
+    "body": {
+      "library_file_id": 77,
+      "quantity": 1,
+      "target_model": "X1C",
+      "extra_target_models": [
+        "P1S"
+      ],
+      "require_previous_success": false,
+      "auto_off_after": false,
+      "manual_start": false,
+      "bed_levelling": true,
+      "flow_cali": true,
+      "vibration_cali": true,
+      "layer_inspect": true,
+      "timelapse": false,
+      "preheat_override": "inherit"
+    }
+  }
+]

@@ -288,7 +288,7 @@ void main() {
   });
 
   group('the permission editor', () {
-    for (final scale in [1.0, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('explains the own-prints camera permission at $scale', (
         tester,
       ) async {

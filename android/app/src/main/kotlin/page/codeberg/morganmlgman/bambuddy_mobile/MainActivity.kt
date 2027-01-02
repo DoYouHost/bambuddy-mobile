@@ -40,9 +40,9 @@ private typealias MethodHandler = (MethodCall, MethodChannel.Result) -> Unit
  * the controller's screen saver is up — the window's own `screenBrightness`, not the
  * system setting, so it needs no permission either and ends with the window.
  *
- * `edge_cookie` reads the sign-in WebView's cookies for Cloudflare Access (#72). Its
- * `CF_Authorization` is HttpOnly, which no script in the page can see and the
- * `CookieManager` can (`lib/core/api/edge_cookie.dart`).
+ * `edge_cookie` reads the cookies a login gateway leaves in the sign-in WebView (#72, #92).
+ * They are HttpOnly, which no script in the page can see and the `CookieManager` can
+ * (`lib/core/api/edge_cookie.dart`).
  */
 class MainActivity : FlutterActivity() {
 
@@ -135,6 +135,7 @@ class MainActivity : FlutterActivity() {
                     val url = call.argument<String>("url")
                     result.success(if (url == null) null else EdgeCookies.header(url))
                 },
+                "flush" to { _, result -> EdgeCookies.flush { result.success(null) } },
                 "clear" to { _, result -> EdgeCookies.clear { result.success(null) } }
             )
         )

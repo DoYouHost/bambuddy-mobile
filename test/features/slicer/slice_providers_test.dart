@@ -1,4 +1,7 @@
 import 'package:bambuddy_mobile/core/models/inventory.dart';
+import 'package:bambuddy_mobile/core/models/plate_list.dart';
+import 'package:bambuddy_mobile/data/archive_repository.dart';
+import 'package:bambuddy_mobile/data/library_repository.dart';
 import 'package:bambuddy_mobile/core/models/slicer_preset.dart';
 import 'package:bambuddy_mobile/data/inventory_repository.dart';
 import 'package:bambuddy_mobile/data/slicer_repository.dart';
@@ -26,6 +29,15 @@ class _CountingRepository extends SlicerRepository {
 }
 
 class _MockInventory extends Mock implements InventoryRepository {}
+
+class _PlatesRepository extends ArchiveRepository {
+  _PlatesRepository(this.answer) : super(Dio());
+
+  PlateList answer;
+
+  @override
+  Future<PlateList> plates(int archiveId) async => answer;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -237,4 +249,66 @@ void main() {
       expect(shelf.map((f) => f.name), ['Bambu PLA Basic']);
     });
   });
+
+  group('plateListProvider tells the filament settings latch what it saw', () {
+    // A server that has the feature sends the key on every answer, an empty list
+    // included; one that has not leaves it out. A failed read says nothing.
+    Future<bool?> observed(PlateList answer) async {
+      final slicer = SlicerRepository(Dio());
+      final c = container(
+        overrides: [
+          slicerRepositoryProvider.overrideWithValue(slicer),
+          archiveRepositoryProvider.overrideWithValue(
+            _PlatesRepository(answer),
+          ),
+        ],
+      );
+      await c.read(plateListProvider((true, 5)).future);
+      return slicer.filamentSettingsCapability.observedAnswer;
+    }
+
+    test('the key, even an empty list, opens it', () async {
+      expect(
+        await observed(
+          PlateList.fromJson({'design_filament_setting_overrides': const []}),
+        ),
+        isTrue,
+      );
+    });
+
+    test('an answer without the key closes it', () async {
+      expect(await observed(PlateList.fromJson({'plates': const []})), isFalse);
+    });
+
+    test('a failed read settles nothing', () async {
+      expect(await observed(PlateList.none), isNull);
+    });
+
+    test('the library route is watched the same way', () async {
+      final slicer = SlicerRepository(Dio());
+      final c = container(
+        overrides: [
+          slicerRepositoryProvider.overrideWithValue(slicer),
+          libraryRepositoryProvider.overrideWithValue(
+            _LibraryPlates(
+              PlateList.fromJson({
+                'design_filament_setting_overrides': const [],
+              }),
+            ),
+          ),
+        ],
+      );
+      await c.read(plateListProvider((false, 7)).future);
+      expect(slicer.filamentSettingsCapability.observedAnswer, isTrue);
+    });
+  });
+}
+
+class _LibraryPlates extends LibraryRepository {
+  _LibraryPlates(this.answer) : super(Dio());
+
+  final PlateList answer;
+
+  @override
+  Future<PlateList> plates(int fileId) async => answer;
 }

@@ -9,7 +9,7 @@ import '../../l10n/error_messages.dart';
 
 /// A capability the app has to ask the server for, read as a plain flag:
 /// **unresolved is off.** A name rather than a spelling, since `!= false` says the
-/// opposite; loading, an error and a refusal must all read the same (docs/ui-primitives.md, "Async
+/// opposite; loading, an error and a refusal must all read the same (docs/30-ui-primitives.md, "Async
 /// state"). A gate that would rather show its control while loading belongs in
 /// `ObservedCapability.whenUnknown`.
 extension AsyncFlag on AsyncValue<bool> {
@@ -41,7 +41,7 @@ enum ControlOffer {
   /// On screen but not pressable, because nothing has answered yet: better greyed out
   /// for a moment than absent and then suddenly there. Only for a widget that
   /// **watches** the answer, and only while there is nothing to say; a control left
-  /// disabled for good owes the user a line saying why (docs/ui-primitives.md, "Async state").
+  /// disabled for good owes the user a line saying why (docs/30-ui-primitives.md, "Async state").
   pending,
 
   /// The answer is in, and it is yes.
@@ -51,7 +51,7 @@ enum ControlOffer {
 /// A screen's three states, with the two every screen words identically already
 /// written: the spinner, and "could not load it, try again". Only the data branch is
 /// left to the caller. Both skip flags are on by default, so a list already on screen
-/// does not blink back to a spinner while it is refreshed (docs/ui-primitives.md, "Async state").
+/// does not blink back to a spinner while it is refreshed (docs/30-ui-primitives.md, "Async state").
 Widget dashAsync<T>(
   BuildContext context,
   AsyncValue<T> value, {
@@ -113,7 +113,7 @@ Widget dashAsync<T>(
 
 /// The same three states for a section inside a screen. One [padding] for both
 /// states, so the page does not jump as the answer arrives; [height] keeps a chart's
-/// slot from collapsing and springing back (docs/ui-primitives.md, "Async state").
+/// slot from collapsing and springing back (docs/30-ui-primitives.md, "Async state").
 Widget dashAsyncStrip<T>(
   BuildContext context,
   AsyncValue<T> value, {
@@ -173,7 +173,7 @@ Widget dashAsyncStrip<T>(
 /// Where a row that was optimistically removed belongs in the list **as it is now**,
 /// read off the rows that were around it, never off the index it used to sit at: with
 /// two removals in flight an index puts two failed rows back swapped. [before] is the
-/// list as it stood when the row was still in it (docs/ui-primitives.md, "Optimistic removal").
+/// list as it stood when the row was still in it (docs/30-ui-primitives.md, "Optimistic removal").
 int restoredPositionOf<T>(
   List<T> now,
   T row,
@@ -194,7 +194,7 @@ int restoredPositionOf<T>(
 /// Put a row that was optimistically removed back into the list **as it is now**, never
 /// into the snapshot it was removed from; only the row that failed goes back. Its place
 /// comes from [restoredPositionOf]. Returns [now] itself when something has already
-/// restored the row (docs/ui-primitives.md, "Optimistic removal").
+/// restored the row (docs/30-ui-primitives.md, "Optimistic removal").
 List<T> withRowRestored<T>(
   List<T> now,
   T row,
@@ -209,7 +209,7 @@ List<T> withRowRestored<T>(
 
 /// Rebuilds on [ServerReachability], and asks its screen to fetch again the moment the
 /// server comes back. Only a connection failure is retried: a 500 or a refusal is the
-/// server's answer (docs/ui-primitives.md, "Refetching when the server returns").
+/// server's answer (docs/30-ui-primitives.md, "Refetching when the server returns").
 class _WhenServerReturns extends StatefulWidget {
   const _WhenServerReturns({
     required this.value,
@@ -272,7 +272,7 @@ class _WhenServerReturnsState extends State<_WhenServerReturns> {
 
   /// Whether this screen is holding a failure the server has since disproved. A request
   /// still in the air is not one: a second alongside it races for which answer the
-  /// provider keeps (docs/ui-primitives.md, "Refetching when the server returns").
+  /// provider keeps (docs/30-ui-primitives.md, "Refetching when the server returns").
   bool get _waitingOnTheServer {
     final value = widget.value;
     if (value.hasValue) return false;

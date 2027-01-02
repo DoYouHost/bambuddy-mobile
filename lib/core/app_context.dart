@@ -1,5 +1,6 @@
 import 'dart:ui' show PlatformDispatcher;
 
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -24,10 +25,33 @@ abstract final class DemoConfig {
   static const username = 'demo';
   static const password = 'demo1234';
 
+  /// The address of the demo that plays a Printbuddy. Another single-label host,
+  /// so the profile itself says which demo it is and a saved one comes back as it
+  /// was, without a field of its own.
+  static const printbuddyBaseUrl = 'http://demo-printbuddy';
+
   static bool isDemoUrl(String normalizedUrl) {
     final host = Uri.tryParse(normalizedUrl)?.host.toLowerCase();
-    return host == 'demo' || host == 'demo.bambuddy.app';
+    return host == 'demo' ||
+        host == 'demo.bambuddy.app' ||
+        host == 'demo-printbuddy';
   }
+
+  /// Whether [normalizedUrl] is the demo that plays a Printbuddy.
+  static bool isPrintbuddyDemoUrl(String normalizedUrl) =>
+      Uri.tryParse(normalizedUrl)?.host.toLowerCase() == 'demo-printbuddy';
+
+  /// The canonical address of the demo that [normalizedUrl] names.
+  static String canonical(String normalizedUrl) =>
+      isPrintbuddyDemoUrl(normalizedUrl) ? printbuddyBaseUrl : baseUrl;
+
+  /// What the sign-in screen offers as a demo, as typed in the address field: a
+  /// name for the person and the address behind it. The screen never names a
+  /// server flavor; it passes the address on.
+  static const choices = [
+    (name: 'Bambuddy', address: 'demo'),
+    (name: 'Printbuddy', address: 'demo-printbuddy'),
+  ];
 }
 
 /// The app's language for code outside the widget tree — notifications, the
@@ -68,9 +92,19 @@ typedef DetachedHandles = ({
 /// including that the action failed.
 ///
 /// This is about the handles, not the widget: a `setState` after the await
-/// still needs its own `mounted` check, and `showApiFailure` still wants
-/// `mounted ? messenger : null` so a refusal nobody saw is recorded as one.
+/// still needs its own `mounted` check.
 DetachedHandles detachFrom(BuildContext context) => (
   providers: ProviderScope.containerOf(context, listen: false),
   messenger: ScaffoldMessenger.of(context),
 );
+
+/// The path of the screen on top, null before the router has its first.
+String? openPath(GoRouter router) {
+  final matches = router.routerDelegate.currentConfiguration;
+  return matches.isEmpty ? null : matches.last.matchedLocation;
+}
+
+/// The user is signing in. An expired session keeps its server profile, so a tap
+/// from outside the app must ask this too, or it opens a screen over the sign-in
+/// that nothing can load.
+bool isSigningIn(GoRouter router) => openPath(router) == '/setup';

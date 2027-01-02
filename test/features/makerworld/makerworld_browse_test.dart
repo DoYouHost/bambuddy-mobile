@@ -571,7 +571,7 @@ void main() {
       expect(find.text('Older'), findsNothing);
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('browse and the picked profile fit at text scale $scale', (
         tester,
       ) async {
@@ -598,6 +598,7 @@ void main() {
       final router = GoRouter(
         routes: [
           GoRoute(path: '/', builder: (_, _) => const Text('home')),
+          GoRoute(path: '/setup', builder: (_, _) => const Text('setup')),
           GoRoute(
             path: '/model-sources',
             builder: (_, _) => const Text('sources'),
@@ -622,6 +623,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('home'), findsOneWidget);
       expect(router.canPop(), isFalse);
+    });
+
+    testWidgets('but not over the sign-in', (tester) async {
+      final router = await pump(tester);
+      router.go('/setup');
+      await tester.pumpAndSettle();
+      showModelSources(router);
+      await tester.pumpAndSettle();
+      expect(find.text('setup'), findsOneWidget);
     });
   });
 }

@@ -21,13 +21,13 @@ import '../../data/printers_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/color_catalog.dart';
+import '../common/nozzle_labels.dart';
 import '../controller/scale_to_fit.dart';
+import '../dashboard/external_slot_providers.dart';
 import '../inventory/inventory_providers.dart';
 import '../slicer/slice_providers.dart';
 import 'queue_form_parts.dart';
 import 'mapping_slot_options.dart';
-
-export 'mapping_slot_options.dart' show rackNozzleLabel;
 
 /// The printer's live status — the only source of slots the web's mapping
 /// reads (`useFilamentMapping.ts::buildLoadedFilaments`): it is what the
@@ -448,6 +448,7 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
       spools: spools,
       status: status,
       inletOf: mappingInletOf(status),
+      externalNames: ref.watch(externalSlotsProvider(widget.printerId)).orNone,
     );
     // `FilamentMapping.tsx`: the nozzle badge shows when the file was sliced
     // for two nozzles.
@@ -459,19 +460,18 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
       sent == null ? widget.item.filamentOverrides : sent(),
       ref.watch(filamentPoliciesProvider),
     );
-    final (summary, summaryInk) =
-        blocked.isNotEmpty ||
-            // "Type not found" over a row that says blocked would be untrue.
-            comparison.any(
-              (c) =>
-                  c.loaded == null && blockedTrayFor(c, loaded, status) != null,
-            )
-        ? (l10n.mappingStatusBlocked, t.dangerInk)
-        : comparison.any((c) => c.status == FilamentMatch.mismatch)
-        ? (l10n.mappingStatusTypeNotFound, t.dangerInk)
-        : comparison.any((c) => c.status == FilamentMatch.typeOnly)
-        ? (l10n.mappingStatusColorMismatch, t.warningInk)
-        : (l10n.mappingStatusReady, t.accentGreenInk);
+    final verdict = mappingVerdict(
+      comparison,
+      filamentBlocked: blocked.isNotEmpty,
+      loaded: loaded,
+      status: status,
+    );
+    final summary = verdict.text(l10n);
+    final summaryInk = switch (verdict.severity) {
+      MappingSeverity.danger => t.dangerInk,
+      MappingSeverity.warning => t.warningInk,
+      null => t.accentGreenInk,
+    };
 
     final header = <Widget>[
       _title(theme),
@@ -769,10 +769,10 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
     final l10n = _l10n;
     final theme = Theme.of(context);
     final current = rack.positions[groupId];
-    final needs = rackNozzleLabel(
+    final needs = slicedNozzleLabel(
       l10n,
       diameter: group.nozzleDiameter,
-      highFlow: highFlowFromName(group.volumeType),
+      volumeType: group.volumeType,
     );
     final hint =
         '${l10n.mappingRackNeeds(needs)} ${l10n.mappingRackPositionHint}';
@@ -823,14 +823,7 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
         ? null
         : empty
         ? l10n.mappingRackEmptyPosition
-        : l10n.mappingRackWrongNozzle(
-            rackNozzleLabel(
-              l10n,
-              diameter: slot.nozzleDiameter,
-              highFlow: highFlowFromCode(slot.nozzleType),
-            ),
-            needs,
-          );
+        : l10n.mappingRackWrongNozzle(fittedNozzleLabel(l10n, slot), needs);
     return ListTile(
       enabled: eligible,
       title: Text(
@@ -912,19 +905,22 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
       (name: required, hex: hex),
       (name: pick == null ? null : options.colorOf(pick), hex: pick?.color),
     );
-    final refused = blockedTrayFor(c, loaded, options.status);
-    // A blocked slot outranks the match: the server picks another for it, and
-    // "not loaded" would be untrue.
-    final warning = refused != null
-        ? (blockedSlotText(l10n, refused), t.dangerInk)
-        : switch (c.status) {
-            FilamentMatch.match => null,
-            FilamentMatch.typeOnly => (
-              l10n.mappingSameTypeOtherColor(requiredLabel, loadedLabel),
-              t.warningInk,
-            ),
-            FilamentMatch.mismatch => (l10n.mappingTypeNotLoaded, t.dangerInk),
-          };
+    final note = mappingRowNote(
+      l10n,
+      c,
+      loaded,
+      options.status,
+      needs: requiredLabel,
+      uses: loadedLabel,
+    );
+    final warning = note == null
+        ? null
+        : (
+            note.text,
+            note.severity == MappingSeverity.danger
+                ? t.dangerInk
+                : t.warningInk,
+          );
     final nozzle = !dualNozzle
         ? null
         : switch (req.nozzleId) {

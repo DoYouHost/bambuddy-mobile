@@ -76,6 +76,7 @@ void main() {
         enabled: {if (on) NotifEvent.filamentWait},
         filamentWaitNoStockOnly: noStockOnly,
       ),
+      serverId: 'srv',
       initialNotified: persisted,
       persist: save ?? (keys) async => persisted = {...keys},
       l10n: () => en,
@@ -466,9 +467,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       settings = SettingsRepository(await SharedPreferences.getInstance());
       await settings.saveProfile(server);
-      await settings.saveNotifiedFilamentWaits({
-        '5:load',
-      }, serverUrl: server.baseUrl);
+      await settings.saveNotifiedFilamentWaits({'5:load'}, serverId: server.id);
     });
 
     test('survives signing in to the same server again', () async {
@@ -484,9 +483,7 @@ void main() {
 
       expect(settings.loadNotifiedFilamentWaits(), isEmpty);
       // And a late write from the server left behind is refused.
-      await settings.saveNotifiedFilamentWaits({
-        '6:load',
-      }, serverUrl: server.baseUrl);
+      await settings.saveNotifiedFilamentWaits({'6:load'}, serverId: server.id);
       expect(settings.loadNotifiedFilamentWaits(), isEmpty);
     });
   });

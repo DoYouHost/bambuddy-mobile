@@ -54,7 +54,7 @@ class PrinterModelSpec {
   /// (`PrintersPage.tsx`) for the kit.
   final EnclosureFan fan;
 
-  /// Two nozzles (`DUAL_NOZZLE_MODELS`): the nozzle offset calibration option.
+  /// Two nozzles (`DUAL_NOZZLE_MODELS`).
   final bool dualNozzle;
 
   /// The Z axis carries the toolhead rather than the plate

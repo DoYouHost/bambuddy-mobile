@@ -238,7 +238,11 @@ void main() {
       ],
     });
 
-    await open(tester, archive(), scaler: const TextScaler.linear(2));
+    await open(
+      tester,
+      archive(),
+      scaler: TextScaler.linear(testTextScales.last),
+    );
 
     // The names do run out of room — that is the premise, not a failure.
     expect(

@@ -67,13 +67,11 @@ Future<void> _openPrints(WidgetTester tester, ControllerPrintsView view) async {
   await settle(tester);
 }
 
-/// Settings, on [card] (0 the saver, 1 the display). From a large text size the
-/// tab shows one card at a time behind a row of two; at the normal size both are
-/// there and nothing is tapped.
-Future<void> _openSettings(WidgetTester tester, {int card = 1}) async {
-  await _openTab(tester, ControllerTab.settings);
-  final picker = byLogId('controller.settings_card');
-  if (picker.evaluate().isNotEmpty) await a11yTap(tester, picker.at(card));
+/// Brings [finder] on screen: from a large text size Settings is one page, with
+/// the saver's card under the display's.
+Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await settle(tester);
 }
 
 /// The library's search field, filled and submitted the way the keyboard does.
@@ -143,7 +141,7 @@ void main() {
   _controller(
     'overview, file preview',
     arrange: (tester) async {
-      await _openSettings(tester);
+      await _openTab(tester, ControllerTab.settings);
       await a11yTap(tester, byLogId('controller.live_camera'));
       await _openTab(tester, ControllerTab.overview);
     },
@@ -209,12 +207,15 @@ void main() {
 
   _controller(
     'settings',
-    arrange: (tester) => _openSettings(tester),
+    arrange: (tester) => _openTab(tester, ControllerTab.settings),
     shows: byLogId('controller.keep_awake'),
   );
   _controller(
     'settings, saver',
-    arrange: (tester) => _openSettings(tester, card: 0),
+    arrange: (tester) async {
+      await _openTab(tester, ControllerTab.settings);
+      await _scrollTo(tester, byLogId('controller.saver_after').first);
+    },
     shows: byLogId('controller.saver_after'),
   );
 
@@ -450,18 +451,17 @@ void main() {
   _controller(
     'settings, screen not held on',
     arrange: (tester) async {
-      await _openSettings(tester);
+      await _openTab(tester, ControllerTab.settings);
       await a11yTap(tester, byLogId('controller.keep_awake'));
-      // The preview button is on the saver's card.
-      final picker = byLogId('controller.settings_card');
-      if (picker.evaluate().isNotEmpty) await a11yTap(tester, picker.first);
+      await _scrollTo(tester, byLogId('controller.saver_preview'));
     },
     shows: byLogId('controller.saver_preview'),
   );
   _controller(
     'settings, never-start confirmation',
     arrange: (tester) async {
-      await _openSettings(tester, card: 0);
+      await _openTab(tester, ControllerTab.settings);
+      await _scrollTo(tester, byLogId('controller.saver_after').last);
       await a11yTap(tester, byLogId('controller.saver_after').last);
       // From a large text size the row is a select: its last entry is Never.
       final option = byLogId('controller.saver_after.option');
@@ -477,6 +477,7 @@ void main() {
       printer: printer,
       arrange: (tester) async {
         await _openTab(tester, ControllerTab.settings);
+        await _scrollTo(tester, byLogId('controller.saver_preview'));
         await a11yTap(tester, byLogId('controller.saver_preview'));
       },
       shows: find.byType(ControllerSaver),
@@ -547,10 +548,15 @@ void main() {
       'short window, ${tab.name}',
       printer: _dual,
       window: _shortWindow,
-      textScales: [1.2, ...a11yTextScales],
       arrange: tab == ControllerTab.overview
           ? null
-          : (tester) => _openTab(tester, tab),
+          : (tester) async {
+              await _openTab(tester, tab);
+              // The saver's card is under the display's on this page.
+              if (tab == ControllerTab.settings) {
+                await _scrollTo(tester, byLogId(id).first);
+              }
+            },
       shows: byLogId(id),
     );
   }

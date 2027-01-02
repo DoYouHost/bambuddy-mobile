@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dio/dio.dart';
@@ -8,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import '../api/endpoints.dart';
 import '../api/media_auth.dart';
 import '../api/media_fetch.dart';
+import '../replace_file.dart';
 import 'notification_service.dart';
 
 /// Pulls a print's finish photo down to files a notification can be built from.
@@ -25,10 +25,14 @@ class FinishPhotoImage {
   static const photoWidth = 1024;
   static const thumbnailWidth = 256;
 
-  /// Downloads the photo and writes both sizes; null when anything fails — a
+  /// Downloads the photo and writes both sizes, over the printer's last ones: its
+  /// next alert replaces this one, while another printer's may be posted again
+  /// from its file. Null when anything fails — a
   /// notification without a picture is the working outcome here, never an error.
   static Future<AlertPicture?> store({
     required String baseUrl,
+    required String serverId,
+    required int printerId,
     required int archiveId,
     required String filename,
     required Dio dio,
@@ -45,7 +49,7 @@ class FinishPhotoImage {
       final dir = await getApplicationSupportDirectory();
       final photo = await _write(
         bytes,
-        '${dir.path}/finish_photo.png',
+        '${dir.path}/finish_photo_${serverId}_$printerId.png',
         photoWidth,
       );
       if (photo == null) return null;
@@ -53,7 +57,7 @@ class FinishPhotoImage {
         photoPath: photo,
         thumbnailPath: await _write(
           bytes,
-          '${dir.path}/finish_photo_thumb.png',
+          '${dir.path}/finish_photo_thumb_${serverId}_$printerId.png',
           thumbnailWidth,
         ),
       );
@@ -64,11 +68,6 @@ class FinishPhotoImage {
 
   /// Scales [bytes] down to [width] and writes them to [path], returning it.
   /// A photo already narrower than [width] is written as it came.
-  ///
-  /// Two isolates can reach the same fixed path, so the bytes go to a per-call
-  /// temp file and are renamed into place — a rename inside one directory is
-  /// atomic, and the decoder never sees a half-written file (same reason as
-  /// `WidgetCoverCache`).
   static Future<String?> _write(Uint8List bytes, String path, int width) async {
     Uint8List data;
     try {
@@ -80,10 +79,7 @@ class FinishPhotoImage {
       data = bytes;
     }
     try {
-      final tmp = File('$path.${DateTime.now().microsecondsSinceEpoch}.tmp');
-      await tmp.writeAsBytes(data, flush: true);
-      final file = await tmp.rename(path);
-      return file.path;
+      return await replaceFile(path, data);
     } on Object {
       return null;
     }

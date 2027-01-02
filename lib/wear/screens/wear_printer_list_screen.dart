@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,11 +18,46 @@ import 'wear_queue_screen.dart';
 
 /// Printer picker (shown only when more than one printer). Tapping a row pushes
 /// its control screen.
-class WearPrinterListBody extends ConsumerWidget {
+class WearPrinterListBody extends ConsumerStatefulWidget {
   const WearPrinterListBody({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<WearPrinterListBody> createState() =>
+      _WearPrinterListBodyState();
+}
+
+class _WearPrinterListBodyState extends ConsumerState<WearPrinterListBody> {
+  /// How long a row built now still rises in: the first screenful only. A row
+  /// that arrives with a later poll, or is built as the list scrolls, is simply
+  /// there. Not `DashEntrance`: that replays when the app comes back after 30 s,
+  /// which on a watch that sleeps between glances would be every look.
+  static const _entranceWindow = Duration(seconds: 1);
+
+  bool _entering = true;
+
+  /// Rows that have had their turn. The cached frame of a cold start and the
+  /// live answer that follows it build the list under different parents, so
+  /// the rows are new elements: asking the row by id keeps the second build
+  /// from playing the rise again.
+  final _risen = <int>{};
+  late final Timer _closing;
+
+  @override
+  void initState() {
+    super.initState();
+    _closing = Timer(_entranceWindow, () {
+      if (mounted) setState(() => _entering = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _closing.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final fleet = ref.watch(wearFleetProvider).drawable;
     final printers = fleet?.printers ?? const [];
     return wearDimIfStale(
@@ -44,18 +81,22 @@ class WearPrinterListBody extends ConsumerWidget {
           ],
           for (final (i, p) in printers.indexed) ...[
             if (i > 0) const SizedBox(height: WearSpace.inGroup),
-            _PrinterRow(
-              name: p.printer.name,
-              stateLabel: wearStateOf(
-                p.status,
-              ).label(AppLocalizations.of(context)),
-              stateColor: wearStateOf(
-                p.status,
-              ).colorIn(Theme.of(context).colorScheme),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      WearPrinterControlScreen(printerId: p.printer.id),
+            DashRiseIn(
+              delay: DashMotion.stagger * i,
+              play: _entering && _risen.add(p.printer.id),
+              child: _PrinterRow(
+                name: p.printer.name,
+                stateLabel: wearStateOf(
+                  p.status,
+                ).label(AppLocalizations.of(context)),
+                stateColor: wearStateOf(
+                  p.status,
+                ).colorIn(Theme.of(context).colorScheme),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        WearPrinterControlScreen(printerId: p.printer.id),
+                  ),
                 ),
               ),
             ),

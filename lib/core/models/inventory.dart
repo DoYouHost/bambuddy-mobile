@@ -55,6 +55,7 @@ class Spool {
     required this.material,
     this.subtype,
     this.colorName,
+    this.colorNameIsSynthesized = false,
     this.rgba,
     this.extraColors,
     this.effectType,
@@ -147,7 +148,9 @@ class Spool {
       subtype: toStringOrNull(json['subtype']),
       colorName:
           toStringOrNull(json['color_name']) ?? toStringOrNull(fil['name']),
+      colorNameIsSynthesized: json['color_name_is_synthesized'] == true,
       rgba: toStringOrNull(json['rgba']) ?? toStringOrNull(fil['color_hex']),
+      extraColors: toStringOrNull(json['extra_colors']),
       brand:
           toStringOrNull(json['brand']) ??
           toStringOrNull((fil['vendor'] as Map?)?['name']),
@@ -202,6 +205,10 @@ class Spool {
   final String material;
   final String? subtype;
   final String? colorName;
+
+  /// Spoolman mode only: the backend had no colour name and put the subtype in
+  /// [colorName] (`_spoolman_helpers.py::_map_spoolman_spool`).
+  final bool colorNameIsSynthesized;
 
   /// Raw color for swatch (e.g. hex8 `RRGGBBAA` or `#RRGGBB`).
   final String? rgba;
@@ -737,6 +744,7 @@ class SpoolAssignment {
     this.amsLabel,
     this.spool,
     this.printerModel,
+    this.assignedAt,
   });
 
   factory SpoolAssignment.fromNative(Map<String, dynamic> json) =>
@@ -748,6 +756,7 @@ class SpoolAssignment {
         printerName: toStringOrNull(json['printer_name']),
         amsLabel: toStringOrNull(json['ams_label']),
         printerModel: toStringOrNull(json['printer_model']),
+        assignedAt: dateTimeFromJson(json['created_at']),
         spool: switch (json['spool']) {
           final Map<String, dynamic> spool => Spool.fromNative(spool),
           _ => null,
@@ -763,6 +772,7 @@ class SpoolAssignment {
         printerName: toStringOrNull(json['printer_name']),
         amsLabel: toStringOrNull(json['ams_label']),
         printerModel: toStringOrNull(json['printer_model']),
+        assignedAt: dateTimeFromJson(json['assigned_at']),
       );
 
   final int spoolId;
@@ -775,6 +785,11 @@ class SpoolAssignment {
   /// The printer's model, which names a rack printer's external inputs "Ext-n"
   /// (server #3442); absent on an older server.
   final String? printerModel;
+
+  /// When the spool was put on the slot: `created_at` from the built-in
+  /// inventory, `assigned_at` from Spoolman, as the web reads them. The web
+  /// shows it nowhere, so neither does the app.
+  final DateTime? assignedAt;
 
   /// A rack printer's external input: by model, or by a tray past the two a
   /// holder has, which only a rack printer reports.

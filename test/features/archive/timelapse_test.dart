@@ -90,7 +90,7 @@ void main() {
     await pumpPushed(
       tester,
       const TimelapseScreen(archiveId: 42),
-      textScale: 2,
+      textScale: testTextScales.last,
       overrides: [noServerProfileOverride],
     );
 

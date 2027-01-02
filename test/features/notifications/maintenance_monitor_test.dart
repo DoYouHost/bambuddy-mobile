@@ -89,7 +89,7 @@ void main() {
     repo: repo,
     prefs:
         prefs ?? const NotificationPrefs(enabled: {NotifEvent.maintenanceDue}),
-    serverUrl: _server,
+    serverId: serverTag(_server),
     initialNotified: persisted,
     persist: (s) async => persisted = {...s},
     reload: reload,
@@ -111,7 +111,10 @@ void main() {
 
     expect(notifications.alerts, hasLength(1));
     final alert = notifications.alerts.single;
-    expect(alert['payload'], maintenancePayload([10], serverUrl: _server));
+    expect(
+      alert['payload'],
+      maintenancePayload([10], serverId: serverTag(_server)),
+    );
     expect(alert['actionIds'], [maintenancePerformActionId]);
     expect(persisted, {10});
   });
@@ -218,6 +221,20 @@ void main() {
     },
   );
 
+  test('stopped while the server is asked, it announces nothing and keeps '
+      'nothing', () async {
+    repo.overview = [
+      _printer([_item(id: 10, isDue: true)]),
+    ];
+    persisted = {};
+    final m = monitor();
+    repo.duringFetch = () async => m.stop();
+    await m.check();
+    await m.remindOnPrintEnd(1);
+    expect(notifications.alerts, isEmpty);
+    expect(persisted, isEmpty);
+  });
+
   test('check: a disabled event → silence', () async {
     repo.overview = [
       _printer([_item(id: 10, isDue: true)]),
@@ -268,7 +285,7 @@ void main() {
       expect(alert['id'], 13 * alertBandWidth + 1);
       expect(
         alert['payload'],
-        maintenancePayload([10, 12], serverUrl: _server),
+        maintenancePayload([10, 12], serverId: serverTag(_server)),
       );
       expect(alert['actionIds'], [maintenancePerformActionId]);
     },
@@ -297,7 +314,10 @@ void main() {
       await monitor().remindOnPrintEnd(1);
 
       final alert = notifications.alerts.single;
-      expect(alert['payload'], maintenancePayload([12], serverUrl: _server));
+      expect(
+        alert['payload'],
+        maintenancePayload([12], serverId: serverTag(_server)),
+      );
     },
   );
 
@@ -417,10 +437,12 @@ void main() {
       notifications,
       repo: repo,
       prefs: const NotificationPrefs(enabled: {NotifEvent.maintenanceDue}),
-      serverUrl: _server,
+      serverId: serverTag(_server),
       initialNotified: settings.loadNotifiedMaintenanceDueIds(),
-      persist: (ids) =>
-          settings.saveNotifiedMaintenanceDueIds(ids, serverUrl: _server),
+      persist: (ids) => settings.saveNotifiedMaintenanceDueIds(
+        ids,
+        serverId: serverTag(_server),
+      ),
       reload: () async =>
           (await settings.reloaded()).loadNotifiedMaintenanceDueIds(),
       l10n: () => en,

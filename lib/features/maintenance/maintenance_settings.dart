@@ -2,29 +2,16 @@ import 'package:app_util/app_util.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/api/action_outcome.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import '../../core/models/maintenance.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
-import '../../l10n/error_messages.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
+import '../common/outcome_snack.dart';
 import 'maintenance_format.dart';
 import 'maintenance_icons.dart';
 import 'maintenance_providers.dart';
-
-/// Shows a SnackBar for a maintenance action: the shared reason when it
-/// failed, this screen's own confirmation when it did not.
-void showMaintenanceResult(
-  BuildContext context,
-  AppLocalizations l10n,
-  ActionOutcome result,
-) {
-  ScaffoldMessenger.of(
-    context,
-  ).snack(result.messageFor(l10n) ?? l10n.maintenanceSaved);
-}
 
 /// Maintenance settings screen (pushed from the Status screen's gear action).
 /// Everything configurable lives here: manage maintenance types (create / edit
@@ -140,11 +127,11 @@ class MaintenanceSettingsScreen extends ConsumerWidget {
       confirmLabel: l10n.maintenanceRestoreDefaults,
     );
     if (!ok || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     final result = await ref
         .read(maintenanceTypesProvider.notifier)
         .restoreDefaults();
-    if (!context.mounted) return;
-    showMaintenanceResult(context, l10n, result);
+    snackOutcome(messenger, result, l10n, fallback: l10n.maintenanceSaved);
   }
 }
 
@@ -260,11 +247,11 @@ class _TypeTile extends ConsumerWidget {
       destructive: true,
     );
     if (!ok || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     final result = await ref
         .read(maintenanceTypesProvider.notifier)
         .delete(type.id);
-    if (!context.mounted) return;
-    showMaintenanceResult(context, l10n, result);
+    snackOutcome(messenger, result, l10n, fallback: l10n.maintenanceSaved);
   }
 }
 
@@ -324,10 +311,11 @@ class _OverrideTile extends ConsumerWidget {
     final result = await ref
         .read(maintenanceOverviewProvider.notifier)
         .setEnabled(item.id, !item.enabled);
-    if (!context.mounted) return;
-    messenger.snack(
-      result.messageFor(l10n) ??
-          (item.enabled ? l10n.maintenanceMuted : l10n.maintenanceUnmuted),
+    snackOutcome(
+      messenger,
+      result,
+      l10n,
+      fallback: item.enabled ? l10n.maintenanceMuted : l10n.maintenanceUnmuted,
     );
   }
 
@@ -341,11 +329,11 @@ class _OverrideTile extends ConsumerWidget {
       builder: (_) => _IntervalEditDialog(item: item),
     );
     if (outcome == null || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     final result = await ref
         .read(maintenanceOverviewProvider.notifier)
         .setInterval(item.id, outcome.reset ? null : outcome.hours);
-    if (!context.mounted) return;
-    showMaintenanceResult(context, l10n, result);
+    snackOutcome(messenger, result, l10n, fallback: l10n.maintenanceSaved);
   }
 }
 
@@ -375,6 +363,9 @@ class _TypeFormSheetState extends ConsumerState<_TypeFormSheet> {
 
   bool get _isEdit => widget.existing != null;
 
+  /// A default type keeps its name: tracking is keyed on it (#4052).
+  bool get _nameLocked => widget.existing?.isSystem ?? false;
+
   @override
   void initState() {
     super.initState();
@@ -399,13 +390,14 @@ class _TypeFormSheetState extends ConsumerState<_TypeFormSheet> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     // Custom types only appear on printers they're assigned to (create only).
     if (!_isEdit && _availablePrinters().isNotEmpty && _printers.isEmpty) {
       ScaffoldMessenger.of(context).snack(l10n.maintenanceSelectPrinter);
       return;
     }
     final draft = MaintenanceTypeDraft(
-      name: _name.text.trim(),
+      name: _nameLocked ? null : _name.text.trim(),
       defaultIntervalHours: parseUserDecimal(_interval.text),
       intervalType: _intervalType,
       icon: _icon,
@@ -417,13 +409,12 @@ class _TypeFormSheetState extends ConsumerState<_TypeFormSheet> {
       final result = _isEdit
           ? await notifier.editType(widget.existing!.id, draft)
           : await notifier.create(draft, _printers.toList());
+      snackOutcome(messenger, result, l10n, fallback: l10n.maintenanceSaved);
       if (!mounted) return;
       if (result.isOk) {
-        Navigator.of(context).pop();
-        showMaintenanceResult(context, l10n, result);
+        closeOwnRoute(context);
       } else {
         setState(() => _saving = false);
-        showMaintenanceResult(context, l10n, result);
       }
     } catch (_) {
       if (mounted) setState(() => _saving = false);
@@ -475,14 +466,16 @@ class _TypeFormSheetState extends ConsumerState<_TypeFormSheet> {
             const SizedBox(height: DashSpace.lg),
             TextFormField(
               controller: _name,
+              enabled: !_nameLocked,
               textCapitalization: TextCapitalization.sentences,
               decoration: dashDecoration(
                 t,
                 labelText: l10n.maintenanceFieldName,
                 hintText: l10n.maintenanceFieldNameHint,
               ),
-              validator: (v) =>
-                  (v ?? '').trim().isEmpty ? l10n.inventoryFieldRequired : null,
+              validator: (v) => _nameLocked || (v ?? '').trim().isNotEmpty
+                  ? null
+                  : l10n.inventoryFieldRequired,
             ).tagged('maintenance_type_form.name'),
             const SizedBox(height: DashSpace.md),
             Row(
@@ -619,7 +612,7 @@ class _IconChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Tooltip(
-      message: name,
+      message: AppLocalizations.of(context).pickerIconName(name.toLowerCase()),
       child: PickerTile(
         drawing: drawing,
         onTap: onTap,

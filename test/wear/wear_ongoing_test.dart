@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:bambuddy_mobile/core/format/datetime_format.dart';
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/wear/screens/wear_home.dart';
 import 'package:bambuddy_mobile/wear/wear_app.dart';
 import 'package:bambuddy_mobile/wear/wear_fleet_cache.dart';
@@ -12,6 +13,7 @@ import 'package:bambuddy_mobile/wear/wear_transport.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers.dart';
@@ -24,6 +26,7 @@ Map<String, Object?> _printer(
   String state, {
   num? progress,
   int? eta,
+  int? totalLayers,
 }) => {
   'printer': {'id': id, 'name': 'P$id'},
   'status': {
@@ -34,6 +37,7 @@ Map<String, Object?> _printer(
     'current_print': 'job$id',
     'progress': ?progress,
     'remaining_time': ?eta,
+    'total_layers': ?totalLayers,
   },
 };
 
@@ -94,6 +98,21 @@ void main() {
       expect(args['etaInMs'], isNull);
     });
   });
+
+  for (final layers in [0, 157]) {
+    test('a job stating no time has no countdown ($layers layers)', () {
+      final args = wearOngoingArgs(
+        _fleet([
+          _printer(1, 'RUNNING', progress: 40, eta: 0, totalLayers: layers),
+        ]),
+        pl,
+        _formats,
+        _now,
+      )!;
+      expect(args['body'], '40%', reason: 'not "ETA soon"');
+      expect(args['etaInMs'], isNull);
+    });
+  }
 
   group('the background poll', () {
     late int polls;
@@ -169,20 +188,37 @@ void main() {
       });
     });
 
-    test('the last minute gets the next poll in half a minute', () {
+    test('a due print gets the next poll 30 s past its estimate', () {
       fakeAsync((async) {
-        // Zero minutes on a machine past preparing: the print is ending.
-        transport.eta = 0;
+        transport.eta = 1;
         final container = start();
         async.flushMicrotasks();
         container.read(wearFleetProvider.notifier).pollInBackground();
 
-        async.elapse(const Duration(seconds: 31));
+        async.elapse(const Duration(seconds: 91));
         expect(polls, 2);
 
         container.read(wearFleetProvider.notifier).stopPolling();
       });
     });
+
+    // 157 is the issue 89 payload: an Elegoo SDCP print with layers counted.
+    for (final layers in [null, 0, 157]) {
+      test('a zero estimate keeps the slow cadence ($layers layers)', () {
+        fakeAsync((async) {
+          transport.eta = 0;
+          transport.totalLayers = layers;
+          final container = start();
+          async.flushMicrotasks();
+          container.read(wearFleetProvider.notifier).pollInBackground();
+
+          async.elapse(const Duration(seconds: 31));
+          expect(polls, 1, reason: 'zero is no estimate, layers or not');
+
+          container.read(wearFleetProvider.notifier).stopPolling();
+        });
+      });
+    }
 
     test('a failed rebuild does not end it', () {
       fakeAsync((async) {
@@ -226,14 +262,18 @@ void main() {
   group('WearApp', () {
     setUp(WearHome.forgetNotificationAsk);
 
-    Future<_FakeOngoing> pumpApp(WidgetTester tester, _Transport t) async {
+    Future<_FakeOngoing> pumpApp(
+      WidgetTester tester,
+      _Transport t, {
+      Override? profile,
+    }) async {
       final ongoing = _FakeOngoing();
       await pumpWear(
         tester,
         const WearApp(),
         wrapInApp: false,
         overrides: [
-          fakeServerProfileOverride(),
+          profile ?? fakeServerProfileOverride(),
           wearFleetCacheProvider.overrideWithValue(const _NoCache()),
           wearTransportProvider.overrideWithValue(
             HybridWearTransport.restOnly(t),
@@ -318,6 +358,29 @@ void main() {
       await goTo(tester, back);
     });
 
+    testWidgets('a sign-out on the phone takes it off and ends the '
+        'poll', (tester) async {
+      var polls = 0;
+      final server = SwitchableProfile(
+        ServerProfile(baseUrl: fakeServerBaseUrl, authMode: AuthMode.none),
+      );
+      final ongoing = await pumpApp(
+        tester,
+        _Transport(() => polls++)..eta = 60,
+        profile: serverProfileProvider.overrideWith(() => server),
+      );
+      await goTo(tester, away);
+      final stopsBefore = ongoing.stops;
+
+      server.set(null);
+      await tester.pump();
+      expect(ongoing.stops, stopsBefore + 1);
+      final pollsBefore = polls;
+      await tester.pump(WearFleetNotifier.backgroundInterval * 3);
+      await goTo(tester, back);
+      expect(polls, pollsBefore);
+    });
+
     testWidgets('leaving with nothing running shows nothing', (tester) async {
       final ongoing = await pumpApp(tester, _Transport(() {}));
       await goTo(tester, away);
@@ -339,6 +402,7 @@ class _Transport implements WearTransport {
 
   /// Minutes left on printer 1; null is an idle printer.
   int? eta;
+  int? totalLayers;
 
   @override
   Future<WearFleet> getFleet() async {
@@ -348,7 +412,13 @@ class _Transport implements WearTransport {
     return _fleet([
       minutes == null
           ? _printer(1, 'IDLE')
-          : _printer(1, 'RUNNING', progress: 50, eta: minutes),
+          : _printer(
+              1,
+              'RUNNING',
+              progress: 50,
+              eta: minutes,
+              totalLayers: totalLayers,
+            ),
     ]);
   }
 

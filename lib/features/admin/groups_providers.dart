@@ -22,6 +22,7 @@ class GroupsListNotifier extends AsyncNotifier<List<GroupSummary>> {
   }
 
   Future<void> refresh() async {
+    final ref = this.ref;
     state = const AsyncLoading<List<GroupSummary>>();
     final next = await AsyncValue.guard(
       () => ref.read(groupsRepositoryProvider).list(),
@@ -48,6 +49,7 @@ class GroupDetailNotifier extends AsyncNotifier<GroupDetail> {
   }
 
   Future<void> refresh() async {
+    final ref = this.ref;
     state = const AsyncLoading<GroupDetail>();
     final next = await AsyncValue.guard(
       () => ref.read(groupsRepositoryProvider).get(arg),

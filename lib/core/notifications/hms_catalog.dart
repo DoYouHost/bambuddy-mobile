@@ -41,7 +41,7 @@ class HmsCatalog {
   /// The code's description, or null when nothing names it: the lossless full code,
   /// then the short form (a `print_error` fault only, never an `hms[]` code, #2728),
   /// then the server's English sentence, last because this table is the localized one
-  /// (docs/notification-delivery.md, "Which HMS faults count").
+  /// (docs/10-notification-delivery.md, "Which HMS faults count").
   String? describe(HmsError e) {
     final full = e.fullCode?.toUpperCase();
     if (full != null) {
@@ -57,7 +57,7 @@ class HmsCatalog {
 /// Whether an HMS error should be shown at all: only one the client can name, as
 /// bambuddy's `filterKnownHMSErrors`, except that an uncataloged fault with actions
 /// is dropped too. No "recognized severity" escape hatch: `severity` was not the HMS
-/// level before #2728 (docs/notification-delivery.md, "Which HMS faults count").
+/// level before #2728 (docs/10-notification-delivery.md, "Which HMS faults count").
 bool hmsIsDisplayable(HmsError e, {String? description}) =>
     (e.message?.trim().isNotEmpty ?? false) ||
     (description?.trim().isNotEmpty ?? false);
@@ -65,7 +65,7 @@ bool hmsIsDisplayable(HmsError e, {String? description}) =>
 /// The faults on [status] worth putting in front of a user, in the order the server
 /// listed them. **A disconnected printer has none**: its codes are last-known, not
 /// live. [describe] is required, not defaulted to [HmsCatalog.instance], so no isolate
-/// is handed another's catalogue (docs/notification-delivery.md, "Which HMS faults count").
+/// is handed another's catalogue (docs/10-notification-delivery.md, "Which HMS faults count").
 List<HmsError> displayableHmsErrors(
   PrinterStatus? status, {
   required String? Function(HmsError)? describe,
@@ -93,7 +93,7 @@ HmsError? firstDisplayableHmsError(
 
 /// Whether an HMS error should fire a NOTIFICATION — [hmsIsDisplayable] plus
 /// bambuddy's level rule (`main.py::_hms_fault_counts`). Read from [HmsError.level],
-/// never `severity` (docs/notification-delivery.md, "Which HMS faults count").
+/// never `severity` (docs/10-notification-delivery.md, "Which HMS faults count").
 bool hmsIsNotifiable(HmsError e, {String? description}) {
   final level = e.level;
   // A numeric code with no level is Bambu's "invalid" 0. A fault without `attr`
@@ -125,7 +125,7 @@ String hmsHumanText(HmsError e, {String? description}) =>
 
 /// URL to the Bambu wiki page for the given code. Per-code pages exist for the
 /// `hms[]` channel only; a `print_error` fault gets bambuddy's own answer, the HMS
-/// index (docs/notification-delivery.md, "Which HMS faults count").
+/// index (docs/10-notification-delivery.md, "Which HMS faults count").
 String? hmsWikiUrl(HmsError e) {
   final full = e.fullCode;
   if (full != null && full.length == 8) return _hmsWikiHome;

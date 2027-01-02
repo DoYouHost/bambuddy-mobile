@@ -35,36 +35,82 @@ class PendingWatchConfig extends Notifier<WatchConfig?> {
 
   /// Persist [config] as this watch's server, clear the offer and re-read the
   /// profile so the app re-routes. Rethrows what secure storage threw, and a failure
-  /// leaves the offer standing (docs/wear-fleet-poll.md, "Adopting a pushed config").
+  /// leaves the offer standing (docs/30-wear-fleet-poll.md, "Adopting a pushed config").
   ///
   /// Queued: `WearApp` adopts every push as it arrives, and the phone sends two
   /// within milliseconds when both certificates change. Run side by side, the
   /// later one compared against state the earlier had not written yet and could
   /// skip the change it carried.
   Future<void> adopt(WatchConfig config) => _adopts.run(() async {
+    final settings = ref.read(settingsRepositoryProvider);
+    final tls = ref.read(tlsSlotsProvider.notifier);
+    final id =
+        config.profile.assignedId ??
+        settings.serverIdFor(config.profile.baseUrl);
     // Before the profile, so a failed write never leaves a stored server whose CA,
-    // client certificate or Cloudflare credential is missing. Each part skips
+    // client certificate or gateway credential is missing. Each part skips
     // what is unchanged. The watch has no way to set the last one up itself, so
     // the phone's is the only truth: none pushed clears it.
     await ref
-        .read(tlsIdentityProvider.notifier)
+        .read(addressTlsProvider((serverId: id, local: false)).notifier)
         .setAll(config.ca, config.clientCert, config.edge);
     if (!ref.mounted) return;
-    await ref.read(watchConfigSyncProvider).apply(config);
-    if (!ref.mounted) return;
-    state = null;
-    // Only a changed profile is worth the invalidate: it rebuilds the transport and
-    // disposes the relay's reply listener under a request already on the bridge.
-    if (ref.read(serverProfileProvider) != config.profile) {
-      ref.invalidate(serverProfileProvider);
+    try {
+      await ref.read(watchConfigSyncProvider).apply(config);
+      if (!ref.mounted) return;
+      state = null;
+    } finally {
+      // Also after a secret that was not written: the profile has moved by then.
+      if (ref.mounted) {
+        final stored = settings.loadProfile();
+        tls.install(stored);
+        // Only a changed profile is worth the invalidate: it rebuilds the transport
+        // and disposes the relay's reply listener under a request already on the
+        // bridge.
+        if (ref.read(serverProfileProvider) != stored) {
+          ref.invalidate(serverProfileProvider);
+        }
+      }
     }
+    await _keepOneServer();
+  });
+
+  /// The watch holds one server at a time, and the phone hands another one over
+  /// whole.
+  Future<void> _keepOneServer() async {
+    final selected = ref.read(serverProfileProvider)?.id;
+    for (final server in ref.read(settingsRepositoryProvider).loadServers()) {
+      if (server.id == selected || !ref.mounted) continue;
+      try {
+        await ref.read(serverProfileProvider.notifier).remove(server.id);
+      } on Object {
+        // Out of use all the same: the next start takes the rest.
+      }
+    }
+  }
+
+  /// Leaves the servers in [ids], which the phone has signed out of: an offer of
+  /// one is withdrawn, and the one this watch is on is cleared. Queued with
+  /// [adopt], so a config that came first is not written after this.
+  Future<void> leave(Set<String> ids) => _adopts.run(() async {
+    if (!ref.mounted) return;
+    if (ids.contains(state?.profile.assignedId)) state = null;
+    final leaving = ids.contains(ref.read(serverProfileProvider)?.id);
+    // One left over from before would be selected once this one is gone.
+    await _keepOneServer();
+    if (!leaving || !ref.mounted) return;
+    if (ref.read(settingsRepositoryProvider).loadServers().length > 1) {
+      // The phone's list stays on the Data Layer: the next start tries again.
+      throw StateError('a server left over was not removed');
+    }
+    await ref.read(serverProfileProvider.notifier).clear();
   });
 
   final _adopts = SerialQueue();
 }
 
 /// Transport for everything the watch asks of the server: relay through the phone
-/// first, direct REST as fallback. Not `autoDispose` (docs/wear-fleet-poll.md, "Transport").
+/// first, direct REST as fallback. Not `autoDispose` (docs/30-wear-fleet-poll.md, "Transport").
 final wearTransportProvider = Provider<HybridWearTransport>((ref) {
   final profile = ref.watch(serverProfileProvider);
   // REST needs a configured profile; only called on a branch that has one.
@@ -85,7 +131,10 @@ final wearTransportProvider = Provider<HybridWearTransport>((ref) {
   if (profile != null && profile.isDemo) {
     return HybridWearTransport.restOnly(rest());
   }
-  final relay = RelayTransport(ref.watch(watchConnectivityProvider));
+  final relay = RelayTransport(
+    ref.watch(watchConnectivityProvider),
+    server: profile?.id,
+  );
   ref.onDispose(relay.dispose);
   return HybridWearTransport(
     relay: relay,
@@ -129,7 +178,7 @@ class WearFleetNotifier extends AsyncNotifier<WearFleet> {
   Timer? _timer;
 
   /// Which run of this notifier is the current one, bumped by every build and every
-  /// poll. Not a one-way "disposed" latch (docs/wear-fleet-poll.md, "three flags and an epoch").
+  /// poll. Not a one-way "disposed" latch (docs/30-wear-fleet-poll.md, "three flags and an epoch").
   int _epoch = 0;
 
   /// Whether the notifier is mounted at all; [_epoch] cannot answer that alone.
@@ -140,8 +189,11 @@ class WearFleetNotifier extends AsyncNotifier<WearFleet> {
   bool _paused = false;
 
   /// Set while the app is in the background with a print running: the Ongoing
-  /// Activity needs the fleet, at [backgroundInterval] (docs/wear-fleet-poll.md, "Background").
+  /// Activity needs the fleet, at [backgroundInterval] (docs/30-wear-fleet-poll.md, "Background").
   bool _background = false;
+
+  /// Whether the last build had a server to ask.
+  bool _hadServer = false;
 
   static const backgroundInterval = Duration(minutes: 5);
 
@@ -159,16 +211,19 @@ class WearFleetNotifier extends AsyncNotifier<WearFleet> {
     // Watched: switching the server empties the state and re-reads the cache for the
     // new URL.
     final profile = ref.watch(serverProfileProvider);
+    // Just signed out of: asked without a server, the phone answers for its own.
+    if (profile == null && _hadServer) return const WearFleet(printers: []);
+    _hadServer = profile != null;
     final cached = ref.read(wearFleetCacheProvider).load(profile);
     if (cached != null) {
       // Painted at once, refreshed underneath through a zero-length timer, since the
       // poll may only start once `build` has returned. Not while paused: the resume
       // hook starts it. In the background poll it does run, once, since the server may
-      // have changed (docs/wear-fleet-poll.md, "build").
+      // have changed (docs/30-wear-fleet-poll.md, "build").
       if (!_paused) _timer = Timer(Duration.zero, refresh);
       return cached;
     }
-    // Fetched even while paused: `build` owes its caller a fleet (docs/wear-fleet-poll.md, "build").
+    // Fetched even while paused: `build` owes its caller a fleet (docs/30-wear-fleet-poll.md, "build").
     final WearFleet fleet;
     try {
       fleet = await _fetch(epoch);
@@ -211,7 +266,7 @@ class WearFleetNotifier extends AsyncNotifier<WearFleet> {
         fleet?.printers.any((p) => p.status?.isJobActive ?? false) ??
         // Unknown fleet (fetch failed) → poll fast to recover quickly.
         true;
-    // Also slower after a failed poll that left a frame on screen (docs/wear-fleet-poll.md, "Cadence").
+    // Also slower after a failed poll that left a frame on screen (docs/30-wear-fleet-poll.md, "Cadence").
     final interval = (relaying && !active) || (afterFailure && fleet != null)
         ? const Duration(seconds: 30)
         : const Duration(seconds: 5);
@@ -268,13 +323,10 @@ class WearFleetNotifier extends AsyncNotifier<WearFleet> {
   Duration _backgroundDelay(WearFleet? fleet) {
     final statuses = fleet?.printers.map((p) => p.status).nonNulls ?? const [];
     final lead = runningByEta(statuses).firstOrNull;
-    final minutes = lead?.remainingTime;
-    // Zero on a preparing machine is "not measured yet"; otherwise it is the
-    // last minute ([PrinterStatus.etaRank]).
-    if (lead == null || minutes == null || (minutes <= 0 && lead.isPreparing)) {
-      return backgroundInterval;
-    }
-    final untilDone = Duration(minutes: minutes < 0 ? 0 : minutes, seconds: 30);
+    final minutes = lead?.minutesLeft;
+    // No estimate (zero included) leaves nothing to be due by.
+    if (minutes == null) return backgroundInterval;
+    final untilDone = Duration(minutes: minutes, seconds: 30);
     return untilDone < backgroundInterval ? untilDone : backgroundInterval;
   }
 
@@ -288,7 +340,7 @@ class WearFleetNotifier extends AsyncNotifier<WearFleet> {
   Future<void> refresh() async {
     if (!_alive) return;
     // Nothing may outrun a build: what this wrote would be replaced by the build's own
-    // answer. `isLoading` alone is the guard (docs/wear-fleet-poll.md, "refresh").
+    // answer. `isLoading` alone is the guard (docs/30-wear-fleet-poll.md, "refresh").
     if (state.isLoading) return;
     // Before anything else, or a tick armed earlier matures while this request is out.
     _timer?.cancel();
@@ -451,7 +503,7 @@ bool _isForbidden(Object e) =>
     (e is AppApiException && e.code == AppErrorCode.forbidden);
 
 /// What a screen should draw out of [wearFleetProvider]: an error is always the
-/// answer, never the old frame Riverpod keeps behind it (docs/wear-fleet-poll.md, "WearFleetView.drawable").
+/// answer, never the old frame Riverpod keeps behind it (docs/30-wear-fleet-poll.md, "WearFleetView.drawable").
 extension WearFleetView on AsyncValue<WearFleet> {
   WearFleet? get drawable => hasError ? null : value;
 }

@@ -110,13 +110,13 @@ void main() {
   test('signing out finishes even when the store cannot delete', () async {
     // By the time this runs the profile is already gone from disk, so a throw
     // here leaves the app holding a server it has forgotten how to reach. The
-    // entries are then tried one by one: `deleteAll` either happens or does
-    // not, and the one entry that cannot be decrypted must not keep the other
-    // three.
+    // entries are tried one by one: the one that cannot be decrypted must not
+    // keep the other three. Never `deleteAll`, which would take the other
+    // servers' too.
     final storage = _FlakyStorage({});
 
     await expectLater(SecureCredentialsStore(storage).clearAll(), completes);
-    expect(storage.deleteAlls, 1);
+    expect(storage.deleteAlls, 0);
     expect(storage.deletes, 4);
   });
 }

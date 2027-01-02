@@ -1,16 +1,16 @@
+import 'package:app_gateway/app_gateway.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:bambuddy_mobile/core/api/api_client.dart';
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
-import 'package:bambuddy_mobile/core/api/edge_access.dart';
-import 'package:bambuddy_mobile/core/api/edge_access_probe.dart';
 import 'package:bambuddy_mobile/core/api/tls_overrides.dart';
 import 'package:bambuddy_mobile/core/auth/auth_service.dart';
-import 'package:bambuddy_mobile/core/auth/credentials_store.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers.dart';
 
 // What Cloudflare Access does to a request it does not accept (#72): a redirect
 // to the team domain, which the client follows to a 200 page of HTML. The
@@ -174,14 +174,17 @@ class _Counting extends Interceptor {
   }
 }
 
+/// Behind these answers the server itself is there: only what is known for
+/// Cloudflare's is told apart from it. `gateway_check_test` has the rest.
 Dio _dio(HttpClientAdapter adapter) =>
-    createBareDio()..httpClientAdapter = adapter;
+    createBareDio(check: fakeGatewayCheck(GatewayVerdict.server))
+      ..httpClientAdapter = adapter;
 
 void main() {
   tearDown(() {
     useTls(null, null);
-    EdgeSessionSignal.listener = null;
-    EdgeSessionSignal.acceptedListener = null;
+    GatewaySessionSignal.listener = null;
+    GatewaySessionSignal.acceptedListener = null;
   });
 
   group('the session signal', () {
@@ -192,7 +195,7 @@ void main() {
 
     Future<List<String>> ended(Dio dio) async {
       final heard = <String>[];
-      EdgeSessionSignal.listener = (host, token) =>
+      GatewaySessionSignal.listener = (host, token) =>
           heard.add(token ? 'token:$host' : host);
       try {
         await dio.get<Object?>('https://printers.example.com/api/v1/x');
@@ -261,7 +264,7 @@ void main() {
         String url = 'https://printers.example.com/api/v1/x',
       }) async {
         final heard = <String>[];
-        EdgeSessionSignal.acceptedListener = heard.add;
+        GatewaySessionSignal.acceptedListener = heard.add;
         try {
           await dio.get<Object?>(url);
         } on DioException {
@@ -277,11 +280,16 @@ void main() {
 
       test('also for an error status of the server\'s own', () async {
         useTls(null, null, session);
-        for (final status in [401, 404, 500]) {
+        for (final status in [401, 403, 404]) {
           expect(await accepted(_dio(_Status(status))), [
             'printers.example.com',
           ], reason: '$status');
         }
+      });
+
+      test('but not for a 5xx, which may be the proxy\'s', () async {
+        useTls(null, null, _token);
+        expect(await accepted(_dio(_Status(502))), isEmpty);
       });
 
       test(
@@ -348,7 +356,7 @@ void main() {
     test('is not told for a host the session is not for', () async {
       useTls(null, null, session);
       final heard = <String>[];
-      EdgeSessionSignal.listener = (host, token) => heard.add(host);
+      GatewaySessionSignal.listener = (host, token) => heard.add(host);
       try {
         await _dio(_Answer()).get<Object?>('https://other.example.com/x');
       } on DioException {
@@ -444,8 +452,10 @@ void main() {
             authMode: AuthMode.jwt,
             credentials: store,
             retryDio: dio,
-            refreshAuth: () =>
-                auth.silentReLogin('https://printers.example.com'),
+            refreshAuth: () => auth.silentReLogin(
+              'https://printers.example.com',
+              serverId: serverTag('https://printers.example.com'),
+            ),
           ),
         );
         try {
@@ -488,7 +498,7 @@ void main() {
       }
     });
 
-    test('reaches the setup probe as that error, after one request', () async {
+    test('reaches the setup probe as that error, soon', () async {
       final page = _Answer();
       final auth = AuthService(
         bareDio: _dio(page),
@@ -504,8 +514,9 @@ void main() {
           ),
         ),
       );
-      // The version check does not swallow it and ask again.
-      expect(page.calls, 1);
+      // The version check leaves the verdict to the sign-in check (a proxy may
+      // guard that route alone), and nothing is asked after it.
+      expect(page.calls, 2);
     });
   });
 
@@ -664,7 +675,7 @@ void main() {
         // `dart:io` followed the redirect, so the credential never left.
         useTls(null, null, _token);
         final heard = <String>[];
-        EdgeSessionSignal.listener = (host, _) => heard.add(host);
+        GatewaySessionSignal.listener = (host, _) => heard.add(host);
         final code = await codeOf(
           _dio(_Answer(hops: ['https://printers.example.com/x', _login])),
           url: 'https://example.com/api/v1/x',

@@ -2,16 +2,17 @@ import 'dart:typed_data';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_usage/app_usage.dart';
+import 'package:app_usage_ui/app_usage_ui.dart';
 import 'package:bambuddy_mobile/core/api/api_client.dart';
+import 'package:bambuddy_mobile/core/api/capabilities/server_identity.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/core/app_context.dart';
 import 'package:bambuddy_mobile/core/diagnostics/report_config.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
-import 'package:bambuddy_mobile/core/usage/usage_providers.dart';
-import 'package:bambuddy_mobile/core/usage/usage_stats.dart';
 import 'package:bambuddy_mobile/features/bug_report/report_wiring.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:bambuddy_mobile/router.dart';
+import 'package:bambuddy_mobile/features/usage/usage_wiring.dart';
 import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -208,7 +209,8 @@ void main() {
         overrides: [
           usageReporterProvider.overrideWithValue(reporter),
           usageAvailableProvider.overrideWithValue(available),
-          serverVersionProvider.overrideWith((ref) async => null),
+          usageBindingsOverride,
+          serverIdentityProvider.overrideWith((ref) async => null),
           serverProfileOverride(
             profile ??
                 ServerProfile(
@@ -394,7 +396,12 @@ void main() {
     late ProviderContainer container;
     var reads = 0;
     ServerVersion? reported;
+
+    /// Wins over [reported] when a test needs a flavor other than a Bambuddy.
+    ServerIdentity? reportedIdentity;
     var disposed = false;
+
+    tearDown(() => reportedIdentity = null);
 
     ProviderContainer build({bool demo = false}) {
       reads = 0;
@@ -403,9 +410,10 @@ void main() {
         overrides: [
           usageReporterProvider.overrideWithValue(reporter),
           usageAvailableProvider.overrideWithValue(true),
-          serverVersionProvider.overrideWith((ref) async {
+          usageBindingsOverride,
+          serverIdentityProvider.overrideWith((ref) async {
             reads++;
-            return reported;
+            return reportedIdentity ?? bambuddyIdentity(reported);
           }),
           serverProfileOverride(
             ServerProfile(
@@ -432,13 +440,18 @@ void main() {
 
     setUp(() => reported = ServerVersion.tryParse('1.3.3b1'));
 
+    /// The server's answer lands, and what is derived from it is refreshed on a
+    /// timer, which only elapsed time runs.
+    Future<void> settleServer(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+
     Future<void> grant(WidgetTester tester) async {
       await container
           .read(usageControllerProvider.notifier)
           .setConsent(UsageConsent.granted);
-      // Real time does not pass in a widget test; a pump lets the provider's
-      // future land.
-      await tester.pump();
+      await settleServer(tester);
     }
 
     testWidgets('is not even read before the user has agreed', (tester) async {
@@ -447,6 +460,35 @@ void main() {
 
       expect(reads, 0);
       expect(await nextDay(), isEmpty);
+      close();
+    });
+
+    testWidgets('a Printbuddy is counted as one, never as a Bambuddy', (
+      tester,
+    ) async {
+      reportedIdentity = ServerIdentity.tryParse({
+        'version': '0.2.5.7b1',
+        'display_version': '0.2.5.7b1 (6df5941)',
+        'repo': 'vmhomelab/Printbuddy',
+      });
+      build();
+      await withClock(Clock.fixed(monday), () => grant(tester));
+
+      expect(await nextDay(), ['server:printbuddy:0.2.5.7']);
+      close();
+    });
+
+    testWidgets('a fork nobody has measured is counted as `other`', (
+      tester,
+    ) async {
+      reportedIdentity = ServerIdentity.tryParse({
+        'version': '3.1.0',
+        'repo': 'acme/farmhand',
+      });
+      build();
+      await withClock(Clock.fixed(monday), () => grant(tester));
+
+      expect(await nextDay(), ['server:other:3.1.0']);
       close();
     });
 
@@ -472,7 +514,7 @@ void main() {
       reported = ServerVersion.tryParse('1.4.0');
       final readsBefore = reads;
       await withClock(Clock.fixed(monday), () async {
-        container.invalidate(serverVersionProvider);
+        container.invalidate(serverIdentityProvider);
         // A refresh is scheduled on a timer, which only elapsed time runs.
         await tester.pump(const Duration(milliseconds: 10));
       });
@@ -587,17 +629,18 @@ void main() {
         overrides: [
           usageReporterProvider.overrideWithValue(reporter),
           usageAvailableProvider.overrideWithValue(true),
-          serverVersionProvider.overrideWith((ref) async {
+          usageBindingsOverride,
+          serverIdentityProvider.overrideWith((ref) async {
             ref.watch(serverProfileProvider);
-            return reported;
+            return bambuddyIdentity(reported);
           }),
-          serverProfileProvider.overrideWith(_SwitchableProfile.new),
+          serverProfileProvider.overrideWith(SwitchableProfile.new),
         ],
       );
       addTearDown(container.dispose);
       final profile =
-          container.read(serverProfileProvider.notifier) as _SwitchableProfile;
-      profile.swap(
+          container.read(serverProfileProvider.notifier) as SwitchableProfile;
+      profile.set(
         ServerProfile(baseUrl: DemoConfig.baseUrl, authMode: AuthMode.none),
       );
       container.read(usageControllerProvider);
@@ -605,11 +648,11 @@ void main() {
         await container
             .read(usageControllerProvider.notifier)
             .setConsent(UsageConsent.granted);
-        await tester.pump();
+        await settleServer(tester);
       });
 
       reported = null;
-      profile.swap(
+      profile.set(
         ServerProfile(baseUrl: fakeServerBaseUrl, authMode: AuthMode.none),
       );
       await tester.pump(const Duration(milliseconds: 10));
@@ -633,18 +676,19 @@ void main() {
         overrides: [
           usageReporterProvider.overrideWithValue(reporter),
           usageAvailableProvider.overrideWithValue(true),
-          serverVersionProvider.overrideWith((ref) async {
+          usageBindingsOverride,
+          serverIdentityProvider.overrideWith((ref) async {
             ref.watch(serverProfileProvider);
             if (!answers) throw StateError('no answer');
-            return reported;
+            return bambuddyIdentity(reported);
           }),
-          serverProfileProvider.overrideWith(_SwitchableProfile.new),
+          serverProfileProvider.overrideWith(SwitchableProfile.new),
         ],
       );
       addTearDown(container.dispose);
       final profile =
-          container.read(serverProfileProvider.notifier) as _SwitchableProfile;
-      profile.swap(
+          container.read(serverProfileProvider.notifier) as SwitchableProfile;
+      profile.set(
         ServerProfile(baseUrl: fakeServerBaseUrl, authMode: AuthMode.none),
       );
       container.read(usageControllerProvider);
@@ -652,11 +696,11 @@ void main() {
         await container
             .read(usageControllerProvider.notifier)
             .setConsent(UsageConsent.granted);
-        await tester.pump();
+        await settleServer(tester);
       });
 
       answers = false;
-      profile.swap(
+      profile.set(
         ServerProfile(baseUrl: 'http://other.test', authMode: AuthMode.none),
       );
       await tester.pump(const Duration(milliseconds: 10));
@@ -664,6 +708,46 @@ void main() {
       await withClock(Clock.fixed(DateTime(2026, 12, 9, 9)), reporter.flush);
 
       expect(transport.sent.where((id) => id == 'server:1.3.3'), hasLength(1));
+      container.dispose();
+    });
+
+    testWidgets('a server the user has left is not counted on the next day', (
+      tester,
+    ) async {
+      // As in the app: with no profile the last client stands in, so the
+      // identity keeps the answer of the server that was left.
+      final container = ProviderContainer(
+        retry: neverRetry,
+        overrides: [
+          usageReporterProvider.overrideWithValue(reporter),
+          usageAvailableProvider.overrideWithValue(true),
+          usageBindingsOverride,
+          serverIdentityProvider.overrideWith(
+            (ref) async => bambuddyIdentity(reported),
+          ),
+          serverProfileProvider.overrideWith(
+            () => SwitchableProfile.at(fakeServerBaseUrl),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await withClock(Clock.fixed(monday), () async {
+        await container
+            .read(usageControllerProvider.notifier)
+            .setConsent(UsageConsent.granted);
+        await settleServer(tester);
+      });
+
+      (container.read(serverProfileProvider.notifier) as SwitchableProfile).set(
+        null,
+      );
+      await settleServer(tester);
+      await withClock(Clock.fixed(tuesday), reporter.newDay);
+      await withClock(Clock.fixed(DateTime(2026, 12, 9, 9)), reporter.flush);
+
+      expect(transport.sent, [
+        'server:1.3.3',
+      ], reason: 'the day it was used, and no day after');
       container.dispose();
     });
 
@@ -707,12 +791,4 @@ void main() {
       close();
     });
   });
-}
-
-/// A server profile a test can swap while the controller is listening.
-class _SwitchableProfile extends ServerProfileNotifier {
-  @override
-  ServerProfile? build() => null;
-
-  void swap(ServerProfile? profile) => state = profile;
 }

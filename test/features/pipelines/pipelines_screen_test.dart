@@ -151,6 +151,23 @@ void main() {
       );
     });
 
+    testWidgets('each menu says which pipeline it is of', (tester) async {
+      await pump(
+        tester,
+        pipelines: [
+          _pipeline(name: 'PETG'),
+          _pipeline(name: 'PLA'),
+        ],
+      );
+      final names = [
+        for (final menu in tester.widgetList<PopupMenuButton<dynamic>>(
+          find.byWidgetPredicate((w) => w is PopupMenuButton),
+        ))
+          menu.tooltip,
+      ];
+      expect(names, [contains('PETG'), contains('PLA')]);
+    });
+
     testWidgets('authoring is behind the overflow menu, not beside the name', (
       tester,
     ) async {
@@ -187,7 +204,7 @@ void main() {
       await pump(
         tester,
         pipelines: [_pipeline()],
-        scaler: const TextScaler.linear(2),
+        scaler: TextScaler.linear(testTextScales.last),
       );
       final scaled = heightOf('0.20mm Standard');
 
@@ -309,7 +326,7 @@ void main() {
       await pump(
         tester,
         pipelines: [_pipeline()],
-        scaler: const TextScaler.linear(2),
+        scaler: TextScaler.linear(testTextScales.last),
         size: const Size(360, 640),
       );
       await openFilters(tester);
@@ -326,7 +343,7 @@ void main() {
       await pump(
         tester,
         pipelines: [_pipeline()],
-        scaler: const TextScaler.linear(2),
+        scaler: TextScaler.linear(testTextScales.last),
         size: const Size(360, 640),
       );
       await openFilters(tester);

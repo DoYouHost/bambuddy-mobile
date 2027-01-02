@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/api/api_exceptions.dart';
 import '../core/models/queue_item.dart';
+import '../core/same_server.dart';
 import '../core/watch/wear_queue_op.dart';
 import '../features/queue/queue_removal.dart';
 import '../l10n/app_localizations.dart';
@@ -146,6 +147,7 @@ class WearQueueNotifier extends AsyncNotifier<WearQueue> {
   /// phone sends it (every active job with its new place), and read back
   /// whatever the answer was.
   Future<void> reorder(List<int> waitingIds) async {
+    final ref = this.ref;
     final current = state.value;
     if (current == null) return release();
     final byId = {for (final i in current.waiting) i.id: i};
@@ -160,16 +162,20 @@ class WearQueueNotifier extends AsyncNotifier<WearQueue> {
     ];
     hold();
     state = AsyncData(current.withItems(next));
+    final transport = ref.read(wearTransportProvider);
     try {
-      await ref.read(wearTransportProvider).queueCall(WearQueueOp.reorder, {
+      await transport.queueCall(WearQueueOp.reorder, {
         'ids': [for (final i in next) i.id],
       });
     } catch (_) {
       if (ref.mounted) state = AsyncData(current);
       rethrow;
     } finally {
-      release();
-      if (ref.mounted) unawaited(refresh());
+      // Not a drag begun meanwhile on another server.
+      if (ref.mounted) release();
+      if (this.ref.stillOn(wearTransportProvider, transport)) {
+        unawaited(refresh());
+      }
     }
   }
 }

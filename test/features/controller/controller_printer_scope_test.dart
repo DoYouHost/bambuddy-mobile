@@ -10,18 +10,6 @@ import 'package:bambuddy_mobile/providers.dart';
 
 import '../../helpers.dart';
 
-/// Live statuses the test can change, as the socket would.
-class _Statuses extends PrinterStatusesNotifier {
-  _Statuses(this._initial);
-
-  final Map<int, PrinterStatus> _initial;
-
-  @override
-  Map<int, PrinterStatus> build() => _initial;
-
-  void put(PrinterStatus status) => state = {...state, status.id: status};
-}
-
 HmsError _fault(String message) => HmsError(code: '0x10001', message: message);
 
 PrinterWithStatus _printer(int id, {List<HmsError> faults = const []}) =>
@@ -31,13 +19,13 @@ PrinterWithStatus _printer(int id, {List<HmsError> faults = const []}) =>
     );
 
 void main() {
-  late _Statuses statuses;
+  late FixedStatuses statuses;
 
   ProviderContainer container({
     List<PrinterWithStatus>? roster,
     Map<int, PrinterStatus> live = const {},
   }) {
-    statuses = _Statuses(live);
+    statuses = FixedStatuses(live);
     final c = ProviderContainer(
       retry: neverRetry,
       overrides: [

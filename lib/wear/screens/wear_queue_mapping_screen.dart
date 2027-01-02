@@ -184,19 +184,18 @@ class _MappingBodyState extends ConsumerState<_MappingBody> {
       data.item.filamentOverrides,
       data.policies,
     );
-    final (summary, ink) =
-        blocked.isNotEmpty ||
-            // "Type not found" over a row that says blocked would be untrue.
-            comparison.any(
-              (c) =>
-                  c.loaded == null && blockedTrayFor(c, loaded, status) != null,
-            )
-        ? (l10n.mappingStatusBlocked, wearFaultText)
-        : comparison.any((c) => c.status == FilamentMatch.mismatch)
-        ? (l10n.mappingStatusTypeNotFound, wearFaultText)
-        : comparison.any((c) => c.status == FilamentMatch.typeOnly)
-        ? (l10n.mappingStatusColorMismatch, Colors.amber)
-        : (l10n.mappingStatusReady, Theme.of(context).colorScheme.primary);
+    final verdict = mappingVerdict(
+      comparison,
+      filamentBlocked: blocked.isNotEmpty,
+      loaded: loaded,
+      status: status,
+    );
+    final summary = verdict.text(l10n);
+    final ink = switch (verdict.severity) {
+      MappingSeverity.danger => wearFaultText,
+      MappingSeverity.warning => Colors.amber,
+      null => Theme.of(context).colorScheme.primary,
+    };
     final inlet = sameSwitchInlet(comparison, options.inletOf);
     final printerName = ref
         .read(wearFleetProvider)
@@ -299,20 +298,22 @@ class _MappingBodyState extends ConsumerState<_MappingBody> {
       ),
       (name: pick == null ? null : options.colorOf(pick), hex: pick?.color),
     );
-    final refused = blockedTrayFor(c, loaded, data.status);
-    final warning = refused != null
-        ? (blockedSlotText(l10n, refused), wearFaultText)
-        : switch (c.status) {
-            FilamentMatch.match => null,
-            FilamentMatch.typeOnly => (
-              l10n.mappingSameTypeOtherColor(needs, uses),
-              Colors.amber,
-            ),
-            FilamentMatch.mismatch => (
-              l10n.mappingTypeNotLoaded,
-              wearFaultText,
-            ),
-          };
+    final note = mappingRowNote(
+      l10n,
+      c,
+      loaded,
+      data.status,
+      needs: needs,
+      uses: uses,
+    );
+    final warning = note == null
+        ? null
+        : (
+            note.text,
+            note.severity == MappingSeverity.danger
+                ? wearFaultText
+                : Colors.amber,
+          );
     final group = req.groupId == null ? null : rack?.groups[req.groupId];
     final nozzle = switch (group) {
       RackGroup(onRack: true) => null,

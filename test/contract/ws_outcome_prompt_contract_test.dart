@@ -37,7 +37,8 @@ void main() {
       )).data!;
       served = settings.containsKey('confirm_outcome_external_prints');
       final printers = (await dio.get<List<dynamic>>(Endpoints.printers)).data!;
-      serial = (printers.first as Map)['serial_number'] as String;
+      serial =
+          (printers.firstWhere(isSeededRow) as Map)['serial_number'] as String;
     });
 
     test('a print that asked sends the question, naming its archive', () async {

@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:app_util/app_util.dart';
 
 import '../models/label_template.dart';
@@ -33,7 +34,7 @@ class DemoLabelTemplates {
   var _nextId = 3;
 
   static Map<String, dynamic> _row(int id, String name, SheetLayout layout) {
-    final now = isoUtc(DateTime.now());
+    final now = isoUtc(clock.now());
     return {
       'id': id,
       'name': name,
@@ -105,7 +106,7 @@ class DemoLabelTemplates {
       }
       row['name'] = parsed.name;
       row['layout'] = parsed.layout.toJson();
-      row['updated_at'] = isoUtc(DateTime.now());
+      row['updated_at'] = isoUtc(clock.now());
       return demoOk(row);
     }
     if (method == 'DELETE') {

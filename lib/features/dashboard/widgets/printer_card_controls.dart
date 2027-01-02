@@ -233,12 +233,12 @@ Future<void> _setChamberLight(
   int printerId, {
   required bool on,
 }) async {
+  final messenger = ScaffoldMessenger.of(context);
   final l10n = AppLocalizations.of(context);
   final result = await ref
       .read(controlsProvider.notifier)
       .setLight(printerId, on: on);
-  if (!context.mounted) return;
-  snackOutcome(ScaffoldMessenger.of(context), result, l10n);
+  snackOutcome(messenger, result, l10n);
 }
 
 /// Smart plug control (M7)—compact ghost icon button in the card header. Plug
@@ -251,6 +251,7 @@ class _SmartPlugButton extends ConsumerWidget {
     required this.printerId,
     required this.printing,
     this.pill = false,
+    this.padding = EdgeInsetsDirectional.zero,
   });
 
   final int printerId;
@@ -259,6 +260,9 @@ class _SmartPlugButton extends ConsumerWidget {
   /// The dense card's footer: the plug and its power draw as a button of its
   /// own, rather than an icon among the header's.
   final bool pill;
+
+  /// Around the header's button, and only when there is one.
+  final EdgeInsetsDirectional padding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -318,15 +322,18 @@ class _SmartPlugButton extends ConsumerWidget {
       );
     }
 
-    return _HeaderIconButton(
-      id: 'printer.smart_plug',
-      tooltip: tip,
-      icon: on ? Icons.power : Icons.power_off,
-      color: fg,
-      borderColor: on
-          ? t.accentGreen.withValues(alpha: DashAlpha.scrim)
-          : t.subCardBorder,
-      onPressed: canControl ? () => _onToggle(context, ref, plug, !on) : null,
+    return Padding(
+      padding: padding,
+      child: _HeaderIconButton(
+        id: 'printer.smart_plug',
+        tooltip: tip,
+        icon: on ? Icons.power : Icons.power_off,
+        color: fg,
+        borderColor: on
+            ? t.accentGreen.withValues(alpha: DashAlpha.scrim)
+            : t.subCardBorder,
+        onPressed: canControl ? () => _onToggle(context, ref, plug, !on) : null,
+      ),
     );
   }
 
@@ -346,7 +353,7 @@ class _SmartPlugButton extends ConsumerWidget {
   );
 }
 
-/// Compact square icon button used in the card header (camera, files, plug).
+/// Compact square icon button used in the card header (camera, plug).
 /// Ghost style: translucent fill + hairline border, tinted icon. Built on
 /// [IconButton] so `onPressed: null` reads as disabled (grayed) consistently.
 class _HeaderIconButton extends StatelessWidget {
@@ -378,24 +385,27 @@ class _HeaderIconButton extends StatelessWidget {
         tooltip: tooltip,
         onPressed: onPressed,
         icon: Icon(icon, size: DashIcon.md),
-        // The 34 dp box is the look; the target around it is Material's 48.
-        style: IconButton.styleFrom(
-          tapTargetSize: MaterialTapTargetSize.padded,
-          backgroundColor: t.subCard,
-          foregroundColor: fg,
-          disabledForegroundColor: fg.withValues(alpha: DashAlpha.outline),
-          fixedSize: const Size(34, 34),
-          minimumSize: const Size(34, 34),
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(DashRadius.md),
-            side: BorderSide(color: borderColor ?? t.subCardBorder),
-          ),
-        ),
+        style: _headerIconStyle(t, fg, borderColor: borderColor),
       ),
     );
   }
 }
+
+/// The 34 dp box is the look; the target around it is Material's 48.
+ButtonStyle _headerIconStyle(DashTokens t, Color fg, {Color? borderColor}) =>
+    IconButton.styleFrom(
+      tapTargetSize: MaterialTapTargetSize.padded,
+      backgroundColor: t.subCard,
+      foregroundColor: fg,
+      disabledForegroundColor: fg.withValues(alpha: DashAlpha.outline),
+      fixedSize: const Size(34, 34),
+      minimumSize: const Size(34, 34),
+      padding: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(DashRadius.md),
+        side: BorderSide(color: borderColor ?? t.subCardBorder),
+      ),
+    );
 
 const _btnSpinner = DashSpinner(size: DashIcon.md);
 
@@ -516,7 +526,13 @@ class _LifecycleButton extends StatelessWidget {
               children: [
                 busy ? _btnSpinner : Icon(icon, size: DashIcon.md, color: fg),
                 const SizedBox(width: DashSpace.sm),
-                Text(label, style: t.bodyBold.copyWith(color: fg)),
+                Flexible(
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: t.bodyBold.copyWith(color: fg),
+                  ),
+                ),
               ],
             ),
           ),
@@ -576,12 +592,12 @@ class _SpeedControlTile extends ConsumerWidget {
   }
 
   Future<void> _setSpeed(BuildContext context, WidgetRef ref, int mode) async {
+    final messenger = ScaffoldMessenger.of(context);
     final l10n = AppLocalizations.of(context);
     final result = await ref
         .read(controlsProvider.notifier)
         .setSpeed(printerId, mode);
-    if (!context.mounted) return;
-    snackOutcome(ScaffoldMessenger.of(context), result, l10n);
+    snackOutcome(messenger, result, l10n);
   }
 }
 

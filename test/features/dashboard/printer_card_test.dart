@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' show max, min;
 import 'dart:ui' show Tristate;
 
@@ -24,6 +25,8 @@ import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/demo/demo_backend.dart';
 import 'package:bambuddy_mobile/core/format/duration_format.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/pause_marker.dart';
+import 'package:bambuddy_mobile/core/models/drying_plan.dart';
+import 'package:bambuddy_mobile/core/models/external_slot.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/printers/nozzle_rack.dart';
 import 'package:bambuddy_mobile/core/models/scheduled_drying.dart';
@@ -34,7 +37,9 @@ import 'package:bambuddy_mobile/features/dashboard/add_printer_screen.dart';
 import 'package:bambuddy_mobile/features/dashboard/temp_glyph.dart';
 import 'package:bambuddy_mobile/features/dashboard/temp_readings.dart';
 import 'package:bambuddy_mobile/core/printers/hms_readback.dart';
-import 'package:bambuddy_mobile/features/dashboard/controls_providers.dart';
+import 'package:bambuddy_mobile/features/dashboard/controls_providers.dart'
+    hide SlotConfigOutcome;
+import 'package:bambuddy_mobile/features/dashboard/external_slot_providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/firmware_providers.dart';
 import 'package:bambuddy_mobile/core/settings/ams_view.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
@@ -48,6 +53,7 @@ import 'package:bambuddy_mobile/data/scheduled_drying_repository.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/camera/camera_view.dart';
 import 'package:bambuddy_mobile/features/dashboard/smart_plugs_providers.dart';
+import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/features/inventory/inventory_providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/ams_history_sheet.dart';
@@ -55,6 +61,7 @@ import 'package:bambuddy_mobile/features/dashboard/widgets/heater_history_sheet.
 import 'package:bambuddy_mobile/features/dashboard/widgets/ams_slot_config_sheet.dart';
 import 'package:bambuddy_mobile/features/common/filament_dot.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/printer_card.dart';
+import 'package:bambuddy_mobile/l10n/app_localizations.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:bambuddy_mobile/router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -218,6 +225,34 @@ class _RecordingInventory extends InventoryNotifier {
   }
 }
 
+/// Records assignments; [reload] holds a refresh, which then brings the spool
+/// the scan is about.
+class _AssigningInventory extends InventoryNotifier {
+  _AssigningInventory(this._first);
+
+  final InventoryState _first;
+  final assigned = <int>[];
+  Completer<void>? reload;
+
+  @override
+  Future<InventoryState> build() async => _first;
+
+  @override
+  Future<void> refresh({bool askBackend = false}) async {
+    await reload?.future;
+    state = AsyncData(InventoryState(spools: const [_assignedSpool]));
+  }
+
+  @override
+  Future<SlotConfigOutcome> assignSpool(
+    SpoolAssignmentDraft draft, {
+    SpoolAssignment? from,
+  }) async {
+    assigned.add(draft.spoolId);
+    return SlotConfigOutcome.configured;
+  }
+}
+
 /// Refuses the registration with a staged failure, so each refusal can be
 /// checked by the words it leaves in front of the user. The exception is a
 /// static because the override takes a constructor, not an instance.
@@ -259,6 +294,9 @@ class _StubScheduledDrying extends ScheduledDryingRepository {
   /// answered: a 403, recorded on the latch as the real repository does.
   final bool refuseCreate;
 
+  /// Held to answer a schedule late.
+  Completer<void>? createGate;
+
   final List<ScheduledDrying> created = [];
   final List<int> cancelled = [];
   int listCalls = 0;
@@ -279,6 +317,7 @@ class _StubScheduledDrying extends ScheduledDryingRepository {
     bool rotateTray = false,
     DateTime? startAfter,
   }) async {
+    await createGate?.future;
     if (refuseCreate) {
       schedulingCapability.observeRefusal();
       throw const AuthException(AppErrorCode.forbidden);
@@ -680,7 +719,77 @@ void main() {
     ],
   );
 
-  for (final scale in [1.0, 2.0]) {
+  group('the target slider of a sheet', () {
+    Future<void> openNozzle(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(historyCard());
+      await tester.pumpAndSettle();
+      await tester.tap(_glyph(TempKind.nozzle));
+      await tester.pumpAndSettle();
+    }
+
+    double thumb(WidgetTester tester) =>
+        tester.widget<Slider>(find.byType(Slider)).value;
+
+    testWidgets('glides to a preset instead of jumping', (tester) async {
+      await openNozzle(tester);
+      final before = thumb(tester);
+
+      await tester.tap(byLogId('temperature.preset').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+      final mid = thumb(tester);
+      await tester.pumpAndSettle();
+      final end = thumb(tester);
+
+      expect(end, isNot(before), reason: 'the preset moved it');
+      expect(mid, isNot(before), reason: 'already on its way');
+      expect(mid, isNot(end), reason: 'not there yet');
+    });
+
+    testWidgets('jumps where animations are off', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await openNozzle(tester);
+      final before = thumb(tester);
+
+      await tester.tap(byLogId('temperature.preset').last);
+      await tester.pump();
+      await tester.pump();
+
+      final jumped = thumb(tester);
+      expect(jumped, isNot(before));
+      await tester.pumpAndSettle();
+      expect(thumb(tester), jumped, reason: 'it was already there');
+    });
+
+    testWidgets('follows a finger at once, with no glide behind it', (
+      tester,
+    ) async {
+      await openNozzle(tester);
+      final slider = byLogId('temperature.slider');
+      final box = tester.getRect(slider);
+      final before = thumb(tester);
+
+      final gesture = await tester.startGesture(box.center);
+      await gesture.moveBy(Offset(box.width * 0.2, 0));
+      await tester.pump();
+      final during = thumb(tester);
+      await tester.pump(const Duration(milliseconds: 16));
+
+      expect(during, isNot(before), reason: 'the thumb left where it was');
+      expect(thumb(tester), closeTo(during, 1.0), reason: 'and is not gliding');
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+  });
+
+  for (final scale in testTextScales) {
     testWidgets('the setting tab\'s controls are 48 dp and named at text scale '
         '$scale', (tester) async {
       tester.view.physicalSize = const Size(360, 2400);
@@ -717,9 +826,12 @@ void main() {
       // A minus and a plus say nothing on their own.
       expect(
         tester.getSemantics(byLogId('temperature.step_down')).label,
-        '−1°',
+        pl.stepLower('1°C'),
       );
-      expect(tester.getSemantics(byLogId('temperature.step_up')).label, '+1°');
+      expect(
+        tester.getSemantics(byLogId('temperature.step_up')).label,
+        pl.stepRaise('1°C'),
+      );
       handle.dispose();
     });
   }
@@ -947,6 +1059,96 @@ void main() {
     );
   });
 
+  group('a sheet dismissed before its command is answered', () {
+    // Everything the three sheets need: a temperature, a fan and a dryer.
+    const item = PrinterWithStatus(
+      printer: Printer(id: 3, name: 'X2D'),
+      status: PrinterStatus(
+        id: 3,
+        connected: true,
+        state: 'IDLE',
+        coolingFanSpeed: 40,
+        temperatures: {'nozzle': 244, 'bed': 70},
+        supportsDrying: true,
+        ams: [
+          AmsUnit(
+            id: 1,
+            humidity: 28,
+            temp: 24,
+            moduleType: 'n3f',
+            trays: [AmsTray(id: 0, trayType: 'PLA')],
+          ),
+        ],
+      ),
+    );
+
+    for (final (name, opener, send) in [
+      ('temperature', () => _glyph(TempKind.nozzle), 'temperature.set'),
+      ('fan', () => byLogId('printer.fan_part'), 'fan.off'),
+      ('drying', () => byLogId('printer.drying'), 'drying.start'),
+    ]) {
+      Future<Completer<void>> sendAndDismiss(
+        WidgetTester tester, {
+        Object? error,
+      }) async {
+        useLogicalWindow(tester, const Size(800, 1600));
+        final held = Completer<void>();
+        final commands = RecordingCommands()
+          ..gate = held
+          ..error = error;
+        await tester.pumpWidget(
+          _cardWithProviders(
+            item,
+            extra: [
+              printerCommandsRepositoryProvider.overrideWithValue(commands),
+              heaterHistoryRepositoryProvider.overrideWithValue(
+                _EmptyHeaterHistory(),
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(byLogId('printer.details_toggle'));
+        await tester.pumpAndSettle();
+        await tester.tap(opener());
+        await tester.pumpAndSettle();
+        await tester.tap(byLogId(send));
+        await tester.pump();
+        expect(commands.calls, hasLength(1));
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        return held;
+      }
+
+      testWidgets('$name: only the sheet goes, not the page under it', (
+        tester,
+      ) async {
+        final held = await sendAndDismiss(tester);
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(byLogId(send), findsOneWidget, reason: 'still sliding away');
+        held.complete();
+        await _settleCard(tester);
+
+        expect(byLogId(send), findsNothing);
+        expect(find.byType(PrinterCard), findsOneWidget);
+      });
+
+      testWidgets('$name: a refusal is still said', (tester) async {
+        final held = await sendAndDismiss(
+          tester,
+          error: const AuthException(AppErrorCode.forbidden),
+        );
+        await _settleCard(tester);
+        expect(byLogId(send), findsNothing);
+        held.complete();
+        await _settleCard(tester);
+
+        expect(find.byType(SnackBar), findsOneWidget);
+        expect(find.byType(PrinterCard), findsOneWidget);
+      });
+    }
+  });
+
   testWidgets('the tile opens one sheet with a setting tab and a history tab', (
     tester,
   ) async {
@@ -1040,7 +1242,7 @@ void main() {
     expect(find.byIcon(Icons.show_chart), findsNothing);
   });
 
-  testWidgets('card without status collapses to header with OFFLINE label', (
+  testWidgets('card without status is one row that says offline', (
     tester,
   ) async {
     const item = PrinterWithStatus(printer: Printer(id: 2, name: 'A1 mini'));
@@ -1048,13 +1250,19 @@ void main() {
     await tester.pumpWidget(_cardWithProviders(item));
 
     expect(find.text('A1 mini'), findsOneWidget);
-    expect(find.text(pl.statusOffline), findsOneWidget);
+    expect(offlineGlyph, findsOneWidget);
     expect(find.text(pl.statusUnavailable), findsNothing);
-    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(
+      find.descendant(
+        of: byLogId('sheet.drying'),
+        matching: find.byType(LinearProgressIndicator),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets(
-    'printer disconnected (connected:false) collapses section and shows OFFLINE',
+    'printer disconnected (connected:false) is one row that says offline',
     (tester) async {
       // Despite stale temperatures and RUNNING state from the last known frame
       // (sticky merge), a disconnected printer no longer shows tiles or controls.
@@ -1071,7 +1279,7 @@ void main() {
       await tester.pumpWidget(_cardWithProviders(item));
 
       expect(find.text('X1C Hala'), findsOneWidget);
-      expect(find.text(pl.statusOffline), findsOneWidget);
+      expect(offlineGlyph, findsOneWidget);
       expect(find.text('RUNNING'), findsNothing);
       expect(find.text('210°'), findsNothing);
       expect(find.textContaining(pl.detailsShow), findsNothing);
@@ -1517,7 +1725,7 @@ void main() {
       });
 
       for (final width in [1080 / (420 / 160), 360.0]) {
-        for (final scale in [1.0, 1.5, 2.0]) {
+        for (final scale in testTextScales) {
           testWidgets('the material sits at its swatch\'s centre and clear of '
               'the pill at $width dp, $scale× text', (tester) async {
             await pumpCompact(tester, width: width, scale: scale);
@@ -1768,7 +1976,7 @@ void main() {
         );
       });
 
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         for (final width in [360.0, 420.0]) {
           testWidgets('every tile is a 48 dp target and the material fits at '
               '$width dp, text scale $scale', (tester) async {
@@ -1854,99 +2062,93 @@ void main() {
     // text scale, columns of print buttons, and whether the door shares the
     // Wi-Fi line.
     for (final (scale, columns, doorBesideWifi) in [
-      (1.0, 2, true),
-      (1.5, 2, true),
-      (2.0, 1, false),
+      (testTextScales.first, 2, true),
+      (testTextScales.last, 1, false),
     ]) {
-      testWidgets('the print buttons, the Wi-Fi line and the AMS header hold at '
-          'text scale $scale', (tester) async {
-        tester.view.physicalSize = const Size(411, 3000);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-        await tester.pumpWidget(
-          MediaQuery(
-            data: MediaQueryData(
-              textScaler: TextScaler.linear(scale),
-              size: const Size(411, 3000),
-            ),
-            child: _scope(
-              Scaffold(
-                body: SingleChildScrollView(
-                  child: PrinterCard(item: realItem()),
+      testWidgets(
+        'the print buttons, the Wi-Fi line and the AMS header hold at '
+        'text scale $scale',
+        (tester) async {
+          tester.view.physicalSize = const Size(411, 3000);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await tester.pumpWidget(
+            MediaQuery(
+              data: MediaQueryData(
+                textScaler: TextScaler.linear(scale),
+                size: const Size(411, 3000),
+              ),
+              child: _scope(
+                Scaffold(
+                  body: SingleChildScrollView(
+                    child: PrinterCard(item: realItem()),
+                  ),
                 ),
               ),
             ),
-          ),
-        );
-        await tester.pump();
-        await tester.tap(find.text(pl.detailsShow));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 250));
-        // An overflow is a FlutterError, which fails the test on its own.
-
-        final pause = tester.getRect(byLogId('controls.pause'));
-        final stop = tester.getRect(byLogId('controls.stop'));
-        expect(pause.height, greaterThanOrEqualTo(48));
-        expect(stop.height, pause.height);
-        expect(pause.top == stop.top, columns == 2);
-
-        final wifi = tester.getRect(find.textContaining('dBm'));
-        final door = tester.getRect(find.text(pl.doorClosed.toUpperCase()));
-        expect(wifi.top == door.top, doorBesideWifi);
-        // Side by side they sit at the two ends, not glued: a Wrap is only as
-        // wide as its content unless it is given the whole line.
-        if (doorBesideWifi) expect(door.left - wifi.right, greaterThan(40));
-
-        // The speed picker and a filament slot's row.
-        final slot = find.byWidgetPredicate(
-          (w) =>
-              w is Semantics &&
-              (w.properties.identifier ?? '').startsWith('printer.ams_slot'),
-        );
-        expect(slot, findsWidgets);
-        for (final MapEntry(:key, :value) in {
-          'speed': byLogId('controls.speed').first,
-          'slot': slot.first,
-        }.entries) {
-          expect(
-            tester.getSize(value).height,
-            greaterThanOrEqualTo(48),
-            reason: key,
           );
-        }
+          await tester.pump();
+          await tester.tap(find.text(pl.detailsShow));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 250));
+          // An overflow is a FlutterError, which fails the test on its own.
 
-        // The readings open their history and the control the drying sheet:
-        // touch targets, however small they paint.
-        for (final id in ['printer.ams_meta', 'printer.drying']) {
-          for (final e in byLogId(id).evaluate()) {
-            final size = tester.getSize(find.byWidget(e.widget));
-            expect(size.width, greaterThanOrEqualTo(48), reason: id);
-            expect(size.height, greaterThanOrEqualTo(48), reason: id);
+          final pause = tester.getRect(byLogId('controls.pause'));
+          final stop = tester.getRect(byLogId('controls.stop'));
+          expect(pause.height, greaterThanOrEqualTo(48));
+          expect(stop.height, pause.height);
+          expect(pause.top == stop.top, columns == 2);
+
+          final wifi = tester.getRect(find.textContaining('dBm'));
+          final door = tester.getRect(find.text(pl.doorClosed.toUpperCase()));
+          expect(wifi.top == door.top, doorBesideWifi);
+          // Side by side they sit at the two ends, not glued: a Wrap is only as
+          // wide as its content unless it is given the whole line.
+          if (doorBesideWifi) expect(door.left - wifi.right, greaterThan(40));
+
+          // The speed picker and a filament slot's row.
+          final slot = find.byWidgetPredicate(
+            (w) =>
+                w is Semantics &&
+                (w.properties.identifier ?? '').startsWith('printer.ams_slot'),
+          );
+          expect(slot, findsWidgets);
+          for (final MapEntry(:key, :value) in {
+            'speed': byLogId('controls.speed').first,
+            'slot': slot.first,
+          }.entries) {
+            expect(
+              tester.getSize(value).height,
+              greaterThanOrEqualTo(48),
+              reason: key,
+            );
           }
-        }
-        // The chips share one line: a chip that grows to the width it is
-        // offered stacks every reading on a line of its own.
-        if (scale < 2.0) {
-          final tops = {
-            for (final id in ['printer.ams_meta', 'printer.drying'])
-              for (final e in byLogId(id).evaluate())
-                tester.getRect(find.byWidget(e.widget)).top,
-          };
-          expect(tops, hasLength(1));
-        }
-        // With room they stay at the end of the header, as they were; at 150 %
-        // the 48 dp chips no longer fit beside the name and take a line.
-        if (scale == 1.0) {
-          expect(
-            tester.getRect(byLogId('printer.drying')).right,
-            greaterThan(360),
-          );
-        }
-      });
+
+          // The readings open their history and the control the drying sheet:
+          // touch targets, however small they paint.
+          for (final id in ['printer.ams_meta', 'printer.drying']) {
+            for (final e in byLogId(id).evaluate()) {
+              final size = tester.getSize(find.byWidget(e.widget));
+              expect(size.width, greaterThanOrEqualTo(48), reason: id);
+              expect(size.height, greaterThanOrEqualTo(48), reason: id);
+            }
+          }
+          // The chips share one line: a chip that grows to the width it is
+          // offered stacks every reading on a line of its own.
+          if (scale < testTextScales.last) {
+            final tops = {
+              for (final id in ['printer.ams_meta', 'printer.drying'])
+                for (final e in byLogId(id).evaluate())
+                  tester.getRect(find.byWidget(e.widget)).top,
+            };
+            expect(tops, hasLength(1));
+          }
+        },
+      );
     }
 
     group('a slot holding a spool the printer cannot name', () {
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('reads "?", or the spool assigned to it, at text scale '
             '$scale', (tester) async {
           useLogicalWindow(tester, const Size(360, 3000));
@@ -2081,6 +2283,1842 @@ void main() {
       }
     });
 
+    group('external slot names (#3874)', () {
+      const feeder = ExternalSlotSetting(
+        name: 'Feeder',
+        link: 'http://feeder.local/',
+      );
+      const dryer = ExternalSlotSetting(name: 'Dryer');
+      const both = ExternalSlotSettings({254: feeder, 255: dryer});
+
+      Future<RecordingCommands> openCard(
+        WidgetTester tester, {
+        ExternalSlotSettings stored = const ExternalSlotSettings(),
+        bool supported = true,
+        bool apiKey = false,
+        double scale = 1,
+        bool compact = false,
+        Object? readError,
+      }) async {
+        useLogicalWindow(tester, const Size(360, 3000));
+        final commands = RecordingCommands()
+          ..stored = stored
+          ..externalSlotsError = readError;
+        await tester.pumpWidget(
+          _scope(
+            Scaffold(
+              body: SingleChildScrollView(
+                child: PrinterCard(item: realItem(top: {'state': 'IDLE'})),
+              ),
+            ),
+            apiKeySession: apiKey,
+            textScaler: TextScaler.linear(scale),
+            extra: [
+              printerCommandsRepositoryProvider.overrideWithValue(commands),
+              externalSlotsSupportedProvider.overrideWithValue(
+                AsyncData(supported),
+              ),
+              amsViewOverride(compact ? AmsView.tiles : AmsView.list),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.text(pl.detailsShow));
+        await _settleCard(tester);
+        return commands;
+      }
+
+      // The icon is part of its row's merged label, not a node of its own.
+      Finder hasLinkIcon() =>
+          find.bySemanticsLabel(RegExp(RegExp.escape(pl.externalSlotHasLink)));
+
+      Finder field(String id, int index) => find.descendant(
+        of: byLogId(id).at(index),
+        matching: find.byType(EditableText),
+      );
+
+      Finder saveButton() => find.descendant(
+        of: byLogId('external_slots.save'),
+        matching: find.byType(FilledButton),
+      );
+
+      Future<void> openHolder(WidgetTester tester, String material) async {
+        final row = find
+            .byWidgetPredicate(
+              (w) =>
+                  w is Semantics &&
+                  (w.properties.identifier ?? '') ==
+                      'printer.ams_slot@$material',
+            )
+            .first;
+        await tester.ensureVisible(row);
+        await tester.tap(row);
+        await _settleCard(tester);
+      }
+
+      testWidgets('a named input leads its row, with what is in it under it', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await openCard(tester, stored: both);
+
+        expect(find.text('Feeder'), findsOneWidget);
+        expect(find.text('Dryer'), findsOneWidget);
+        // The material that used to be the title is now the second line.
+        expect(find.text('TPU'), findsNothing);
+        expect(find.textContaining('TPU · '), findsOneWidget);
+        // Only the input with a link says so.
+        expect(hasLinkIcon(), findsOneWidget);
+        semantics.dispose();
+      });
+
+      testWidgets('an input without a name looks as it always did', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await openCard(tester);
+
+        expect(find.text('TPU'), findsOneWidget);
+        expect(find.text('Feeder'), findsNothing);
+        expect(hasLinkIcon(), findsNothing);
+        semantics.dispose();
+      });
+
+      testWidgets('naming only one leaves the other row alone', (tester) async {
+        await openCard(
+          tester,
+          stored: const ExternalSlotSettings({255: dryer}),
+        );
+
+        expect(find.text('Dryer'), findsOneWidget);
+        expect(find.text('TPU'), findsOneWidget);
+      });
+
+      testWidgets('a name is read whatever the stored link, and a link that is '
+          'not an address is not offered', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await openCard(
+          tester,
+          stored: const ExternalSlotSettings({
+            254: ExternalSlotSetting(
+              name: 'Feeder',
+              link: 'javascript:alert(1)',
+            ),
+          }),
+        );
+
+        expect(find.text('Feeder'), findsOneWidget);
+        expect(hasLinkIcon(), findsNothing);
+        await openHolder(tester, 'TPU');
+        expect(byLogId('assign_spool.external_open'), findsNothing);
+        expect(byLogId('assign_spool.external_name'), findsOneWidget);
+        semantics.dispose();
+      });
+
+      for (final (label, supported, apiKey) in [
+        ('a server before the route', false, false),
+        ('an API-key session', true, true),
+      ]) {
+        testWidgets('$label has no pencil and no way to name a slot', (
+          tester,
+        ) async {
+          final commands = await openCard(
+            tester,
+            stored: both,
+            supported: supported,
+            apiKey: apiKey,
+          );
+
+          expect(byLogId('printer.external_slots_edit'), findsNothing);
+          await openHolder(tester, 'TPU');
+          expect(byLogId('assign_spool.external_name'), findsNothing);
+          // A server before the route is never asked; a key still reads.
+          expect(
+            commands.calls.where((c) => c.startsWith('externalSlots')),
+            supported ? isNotEmpty : isEmpty,
+          );
+          if (supported) {
+            expect(find.text('Feeder'), findsWidgets);
+            expect(byLogId('assign_spool.external_open'), findsOneWidget);
+          }
+        });
+      }
+
+      testWidgets('the pencil opens every input, filled in, and saves only '
+          'what changed', (tester) async {
+        final commands = await openCard(tester, stored: both);
+
+        await tester.tap(byLogId('printer.external_slots_edit'));
+        await _settleCard(tester);
+
+        expect(byLogId('external_slots.name'), findsNWidgets(2));
+        expect(
+          tester
+              .widget<EditableText>(field('external_slots.name', 0))
+              .controller
+              .text,
+          'Feeder',
+        );
+        expect(
+          tester
+              .widget<EditableText>(field('external_slots.link', 0))
+              .controller
+              .text,
+          'http://feeder.local/',
+        );
+
+        await tester.enterText(field('external_slots.name', 1), '  Heater ');
+        await tester.enterText(
+          field('external_slots.link', 1),
+          'http://192.168.1.40:8080/',
+        );
+        await tester.tap(saveButton());
+        await _settleCard(tester);
+
+        expect(commands.calls.where((c) => c.startsWith('saveExternalSlot')), [
+          'saveExternalSlot:1:255:Heater:http://192.168.1.40:8080/',
+        ]);
+        // Closed, and the card reads the new name from the server.
+        expect(byLogId('sheet.external_slots'), findsNothing);
+        expect(
+          commands.calls.where((c) => c == 'externalSlots:1'),
+          hasLength(2),
+        );
+        expect(find.text('Heater'), findsOneWidget);
+        expect(find.text('Dryer'), findsNothing);
+      });
+
+      testWidgets('the writes the editor sends, recorded for the live server', (
+        tester,
+      ) async {
+        useLogicalWindow(tester, const Size(360, 3000));
+        final dio = testDio();
+        final adapter = mockServer(dio)
+          ..onGet(
+            '/api/v1/printers/1/external-slots',
+            (s) => s.reply(200, {
+              '254': {'name': 'Feeder', 'link': 'http://feeder.local/'},
+              '255': {'name': 'Dryer', 'link': null},
+            }),
+          );
+        for (final tray in [254, 255]) {
+          adapter.onPut(
+            '/api/v1/printers/1/external-slots/$tray',
+            (s) => s.reply(200, {'name': 'x', 'link': null}),
+            data: Matchers.any,
+          );
+        }
+        final log = captureRequests(dio);
+        await tester.pumpWidget(
+          _scope(
+            Scaffold(
+              body: SingleChildScrollView(
+                child: PrinterCard(item: realItem(top: {'state': 'IDLE'})),
+              ),
+            ),
+            extra: [
+              printerCommandsRepositoryProvider.overrideWithValue(
+                PrinterCommandsRepository(dio),
+              ),
+              externalSlotsSupportedProvider.overrideWithValue(
+                const AsyncData(true),
+              ),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.text(pl.detailsShow));
+        await _settleCard(tester);
+        await tester.tap(byLogId('printer.external_slots_edit'));
+        await _settleCard(tester);
+
+        // One input renamed with a new link, the other cleared.
+        await tester.enterText(field('external_slots.name', 0), '  Spool box ');
+        await tester.enterText(
+          field('external_slots.link', 0),
+          'http://192.168.1.40:8080/',
+        );
+        await tester.enterText(field('external_slots.name', 1), '');
+        await tester.tap(saveButton());
+        await _settleCard(tester);
+
+        // Replayed by `external_slots_contract_test.dart`.
+        expectSentAsRecorded('external_slot_save', writesOf(log.requests));
+      });
+
+      testWidgets('emptying both fields clears the name', (tester) async {
+        final commands = await openCard(tester, stored: both);
+        await tester.tap(byLogId('printer.external_slots_edit'));
+        await _settleCard(tester);
+
+        await tester.enterText(field('external_slots.name', 0), '');
+        await tester.enterText(field('external_slots.link', 0), '');
+        await tester.tap(saveButton());
+        await _settleCard(tester);
+
+        expect(commands.calls.where((c) => c.startsWith('saveExternalSlot')), [
+          'saveExternalSlot:1:254::',
+        ]);
+        expect(find.text('Feeder'), findsNothing);
+        expect(find.text('TPU'), findsOneWidget);
+      });
+
+      testWidgets('saving nothing changed sends nothing and closes', (
+        tester,
+      ) async {
+        final commands = await openCard(tester, stored: both);
+        await tester.tap(byLogId('printer.external_slots_edit'));
+        await _settleCard(tester);
+
+        await tester.tap(saveButton());
+        await _settleCard(tester);
+
+        expect(
+          commands.calls.where((c) => c.startsWith('saveExternalSlot')),
+          isEmpty,
+        );
+        expect(byLogId('sheet.external_slots'), findsNothing);
+      });
+
+      testWidgets('a link that is not an address says so and holds Save back', (
+        tester,
+      ) async {
+        final commands = await openCard(tester, stored: both);
+        await tester.tap(byLogId('printer.external_slots_edit'));
+        await _settleCard(tester);
+
+        await tester.enterText(field('external_slots.link', 1), 'dryer.local');
+        await tester.pump();
+
+        expect(find.text(pl.externalSlotLinkInvalid), findsOneWidget);
+        expect(tester.widget<FilledButton>(saveButton()).onPressed, isNull);
+        expect(
+          commands.calls.where((c) => c.startsWith('saveExternalSlot')),
+          isEmpty,
+        );
+
+        // Mending it lets go.
+        await tester.enterText(
+          field('external_slots.link', 1),
+          'http://dryer.local',
+        );
+        await tester.pump();
+        expect(find.text(pl.externalSlotLinkInvalid), findsNothing);
+        expect(tester.widget<FilledButton>(saveButton()).onPressed, isNotNull);
+      });
+
+      testWidgets('a refused link is worded as the link, anything else as a '
+          'failed save, and the form stays', (tester) async {
+        final commands = await openCard(tester, stored: both);
+        await tester.tap(byLogId('printer.external_slots_edit'));
+        await _settleCard(tester);
+        await tester.enterText(field('external_slots.name', 0), 'Other');
+
+        commands.errors['saveExternalSlot'] = const ApiException(
+          AppErrorCode.badResponse,
+          statusCode: 422,
+        );
+        await tester.tap(saveButton());
+        await _settleCard(tester);
+        expect(find.text(pl.externalSlotSaveFailed), findsOneWidget);
+        expect(byLogId('sheet.external_slots'), findsOneWidget);
+
+        commands.errors['saveExternalSlot'] = const ApiException(
+          AppErrorCode.badResponse,
+          statusCode: 500,
+        );
+        await tester.tap(saveButton());
+        await _settleCard(tester);
+        expect(find.text(pl.externalSlotSaveError), findsOneWidget);
+        expect(find.text(pl.externalSlotSaveFailed), findsNothing);
+        // Usable again, with what was typed.
+        expect(tester.widget<FilledButton>(saveButton()).onPressed, isNotNull);
+        expect(
+          tester
+              .widget<EditableText>(field('external_slots.name', 0))
+              .controller
+              .text,
+          'Other',
+        );
+      });
+
+      testWidgets('a second tap on Save while it is sent sends once', (
+        tester,
+      ) async {
+        final commands = await openCard(tester, stored: both);
+        await tester.tap(byLogId('printer.external_slots_edit'));
+        await _settleCard(tester);
+        await tester.enterText(field('external_slots.name', 0), 'Other');
+
+        final hold = commands.holds['saveExternalSlot'] = Completer<void>();
+        await tester.tap(saveButton());
+        await tester.pump();
+        expect(tester.widget<FilledButton>(saveButton()).onPressed, isNull);
+        await tester.tap(saveButton(), warnIfMissed: false);
+        hold.complete();
+        await _settleCard(tester);
+
+        expect(
+          commands.calls.where((c) => c.startsWith('saveExternalSlot')),
+          hasLength(1),
+        );
+      });
+
+      testWidgets(
+        'a save in flight keeps the sheet against Back, and closes it '
+        'once saved, leaving the screen behind it',
+        (tester) async {
+          final commands = await openCard(tester, stored: both);
+          await tester.tap(byLogId('printer.external_slots_edit'));
+          await _settleCard(tester);
+          await tester.enterText(field('external_slots.name', 0), 'Other');
+          await tester.enterText(field('external_slots.name', 1), 'Heater');
+
+          final hold = commands.holds['saveExternalSlot'] = Completer<void>();
+          await tester.tap(saveButton());
+          await tester.pump();
+          // Back, and the scrim, are refused while the writes are going out.
+          await tester.binding.handlePopRoute();
+          await _settleCard(tester);
+          expect(byLogId('sheet.external_slots'), findsOneWidget);
+
+          hold.complete();
+          await _settleCard(tester);
+          expect(byLogId('sheet.external_slots'), findsNothing);
+          // Both inputs were written, and the card is still there.
+          expect(
+            commands.calls.where((c) => c.startsWith('saveExternalSlot')),
+            hasLength(2),
+          );
+          expect(find.text(pl.detailsHide), findsOneWidget);
+        },
+      );
+
+      testWidgets('a field put back after a save that failed part-way, with the '
+          'reload failing too, is still sent', (tester) async {
+        final commands = await openCard(tester);
+        await tester.tap(byLogId('printer.external_slots_edit'));
+        await _settleCard(tester);
+        await tester.enterText(field('external_slots.name', 0), 'Feeder');
+        await tester.enterText(field('external_slots.name', 1), 'Dryer');
+
+        // The first input is saved, the second is not, and the card cannot read
+        // what the server holds now.
+        commands.failSaveFor.add(255);
+        commands.externalSlotsError = const ApiException(
+          AppErrorCode.badResponse,
+          statusCode: 500,
+        );
+        await tester.tap(saveButton());
+        await _settleCard(tester);
+        expect(find.text(pl.externalSlotSaveError), findsOneWidget);
+        expect(commands.stored.nameOf(254), 'Feeder');
+
+        // The user takes the first back and saves again.
+        commands.failSaveFor.clear();
+        await tester.enterText(field('external_slots.name', 0), '');
+        await tester.tap(saveButton());
+        await _settleCard(tester);
+
+        expect(commands.calls.where((c) => c.startsWith('saveExternalSlot')), [
+          'saveExternalSlot:1:254:Feeder:',
+          'saveExternalSlot:1:255:Dryer:',
+          // 254 is cleared, though the sheet never saw a reload say so.
+          'saveExternalSlot:1:254::',
+          'saveExternalSlot:1:255:Dryer:',
+        ]);
+        expect(commands.stored.nameOf(254), isNull);
+      });
+
+      testWidgets('a slot sheet opened with nobody watching the names has '
+          'them, as the controller opens it', (tester) async {
+        useLogicalWindow(tester, const Size(360, 3000));
+        final commands = RecordingCommands()..stored = both;
+        final item = realItem(top: {'state': 'IDLE'});
+        await tester.pumpWidget(
+          _scope(
+            Scaffold(
+              body: Consumer(
+                builder: (context, ref, _) => TextButton(
+                  onPressed: () => showExternalSlotSheet(
+                    context,
+                    ref,
+                    status: item.status!,
+                    nozzleCount: 2,
+                    spoolIndex: 0,
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+            extra: [
+              printerCommandsRepositoryProvider.overrideWithValue(commands),
+              externalSlotsSupportedProvider.overrideWithValue(
+                const AsyncData(true),
+              ),
+            ],
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await _settleCard(tester);
+
+        expect(find.textContaining('X2D-3DP · Feeder'), findsOneWidget);
+        expect(byLogId('assign_spool.external_open'), findsOneWidget);
+      });
+
+      testWidgets('the editor does not draw its fields over names it could not '
+          'read', (tester) async {
+        final commands = await openCard(
+          tester,
+          stored: both,
+          readError: const ApiException(
+            AppErrorCode.badResponse,
+            statusCode: 500,
+          ),
+        );
+        // The card falls back to the default labels.
+        expect(find.text('Feeder'), findsNothing);
+
+        await tester.tap(byLogId('printer.external_slots_edit'));
+        await _settleCard(tester);
+        expect(find.text(pl.externalSlotLoadFailed), findsOneWidget);
+        expect(byLogId('external_slots.name'), findsNothing);
+
+        commands.externalSlotsError = null;
+        await tester.tap(byLogId('external_slots.retry'));
+        await _settleCard(tester);
+        expect(byLogId('external_slots.name'), findsNWidgets(2));
+        expect(
+          tester
+              .widget<EditableText>(field('external_slots.name', 0))
+              .controller
+              .text,
+          'Feeder',
+        );
+      });
+
+      testWidgets('the slot sheet carries the name, opens the link and names '
+          'that one input', (tester) async {
+        final commands = await openCard(tester, stored: both);
+
+        await openHolder(tester, 'TPU');
+        expect(find.textContaining('X2D-3DP · Feeder'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: byLogId('assign_spool.external_open'),
+            matching: find.text(pl.externalSlotOpen('Feeder')),
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(byLogId('assign_spool.external_name'));
+        await _settleCard(tester);
+        expect(byLogId('sheet.assign_spool'), findsNothing);
+        // One input, prefilled, and no heading of its own to tell two apart.
+        expect(byLogId('external_slots.name'), findsOneWidget);
+        expect(
+          tester
+              .widget<EditableText>(field('external_slots.name', 0))
+              .controller
+              .text,
+          'Feeder',
+        );
+        await tester.enterText(field('external_slots.name', 0), 'Spool box');
+        await tester.tap(saveButton());
+        await _settleCard(tester);
+        expect(commands.calls.where((c) => c.startsWith('saveExternalSlot')), [
+          'saveExternalSlot:1:254:Spool box:http://feeder.local/',
+        ]);
+      });
+
+      testWidgets('an input with no link has no Open button', (tester) async {
+        await openCard(tester, stored: both);
+
+        // The holder by its name: an AMS slot holds PLA too.
+        await tester.ensureVisible(find.text('Dryer'));
+        await tester.tap(find.text('Dryer'));
+        await _settleCard(tester);
+        expect(find.textContaining('X2D-3DP · Dryer'), findsOneWidget);
+        expect(byLogId('assign_spool.external_open'), findsNothing);
+        expect(byLogId('assign_spool.external_name'), findsOneWidget);
+      });
+
+      testWidgets('an AMS slot has neither', (tester) async {
+        await openCard(tester, stored: both);
+
+        await _openPlaSlot(tester);
+        expect(byLogId('assign_spool.external_open'), findsNothing);
+        expect(byLogId('assign_spool.external_name'), findsNothing);
+      });
+
+      testWidgets('the compact tiles keep their text, and the sheet of a tile '
+          'still has the name', (tester) async {
+        await openCard(tester, stored: both, compact: true);
+
+        expect(find.text('Feeder'), findsNothing);
+        expect(find.text('Dryer'), findsNothing);
+        expect(byLogId('printer.external_slots_edit'), findsNothing);
+
+        await openHolder(tester, 'TPU');
+        expect(find.textContaining('X2D-3DP · Feeder'), findsOneWidget);
+        expect(byLogId('assign_spool.external_open'), findsOneWidget);
+      });
+
+      for (final scale in testTextScales) {
+        testWidgets('a name of the longest allowed length fits at '
+            '${scale * 100}% text', (tester) async {
+          final long = 'A feeder box on the left of the machine, mind it.';
+          expect(long.length, lessThanOrEqualTo(externalSlotNameMax));
+          await openCard(
+            tester,
+            scale: scale,
+            stored: ExternalSlotSettings({
+              254: ExternalSlotSetting(
+                name: long,
+                link: 'http://feeder.local/',
+              ),
+              255: dryer,
+            }),
+          );
+
+          expect(tester.takeException(), isNull);
+          expect(find.textContaining('A feeder box'), findsOneWidget);
+          await tester.tap(byLogId('printer.external_slots_edit'));
+          await _settleCard(tester);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    });
+
+    group('drying plan (#3892)', () {
+      DryingPlanTray tray(
+        int slot, {
+        String? material = 'PETG',
+        int? temp = 65,
+        int? hours = 12,
+        String? source = 'studio',
+        bool limiting = false,
+        bool longest = false,
+        bool notLoaded = false,
+      }) => DryingPlanTray(
+        slot: slot,
+        material: material,
+        source: source,
+        temp: temp,
+        hours: hours,
+        limiting: limiting,
+        longest: longest,
+        assignedNotLoaded: notLoaded,
+      );
+
+      // Three PETG that want 65 °C for 12 h and a PLA that wants 55 °C for 8:
+      // the dryer runs 55 °C, and the PETG will only partly dry.
+      DryingPlan mixed({
+        int? inletSafeTemp,
+        int? temp = 55,
+        List<int> pullOut = const [],
+      }) => DryingPlan(
+        amsId: 0,
+        printing: false,
+        temp: temp,
+        hours: 12,
+        filament: 'PLA',
+        inletSafeTemp: inletSafeTemp,
+        pullOutSlots: pullOut,
+        limitingSlots: const [3],
+        longestSlots: const [0, 1, 2],
+        trays: [
+          tray(0, longest: true),
+          tray(1, longest: true),
+          tray(2, longest: true),
+          tray(3, material: 'PLA', temp: 55, hours: 8, limiting: true),
+        ],
+      );
+
+      const running = {
+        'dry_time': 312,
+        'dry_status': 2,
+        'dry_target_temp': 55,
+        'dry_filament': 'PLA',
+        'dry_duration_hours': 8,
+      };
+
+      Future<RecordingCommands> openSheet(
+        WidgetTester tester, {
+        DryingPlan? plan,
+        Object? error,
+        Completer<void>? gate,
+        double scale = 1,
+        Map<String, Object?> unit = const {},
+        List<Override> extra = const [],
+        bool supported = true,
+        PrinterWithStatus? item,
+      }) async {
+        useLogicalWindow(tester, const Size(360, 3000));
+        final commands = RecordingCommands()
+          ..plan = plan
+          ..planError = error
+          ..planGate = gate;
+        await tester.pumpWidget(
+          MediaQuery(
+            data: MediaQueryData(
+              textScaler: TextScaler.linear(scale),
+              size: const Size(360, 3000),
+            ),
+            child: _scope(
+              Scaffold(
+                body: SingleChildScrollView(
+                  child: PrinterCard(
+                    item: item ?? realItem(unit: unit, top: {'state': 'IDLE'}),
+                  ),
+                ),
+              ),
+              extra: [
+                printerCommandsRepositoryProvider.overrideWithValue(commands),
+                dryingPlanSupportedProvider.overrideWithValue(
+                  AsyncData(supported),
+                ),
+                ...extra,
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.text(pl.detailsShow));
+        await _settleCard(tester);
+        await tester.tap(byLogId('printer.drying'));
+        await _settleCard(tester);
+        return commands;
+      }
+
+      /// The temperature chip reading [text]: every chip shares one log id.
+      Finder dryPreset(String text) => find.descendant(
+        of: byLogId('drying.temp_preset'),
+        matching: find.text(text),
+      );
+
+      String filament(WidgetTester tester) => tester
+          .widget<EditableText>(
+            find.descendant(
+              of: byLogId('drying.filament'),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .controller
+          .text;
+
+      testWidgets('the dryer\'s slots, the plan\'s note and the pickers it '
+          'seeds', (tester) async {
+        final commands = await openSheet(tester, plan: mixed());
+
+        expect(commands.calls, contains('dryingPlan:1:0'));
+        expect(find.text(pl.ctrlDryDryerSlots.toUpperCase()), findsOneWidget);
+        // What Start will run, from the plan.
+        expect(find.text('55°C · ${pl.ctrlDryHours(12)}'), findsOneWidget);
+        expect(filament(tester), 'PLA');
+        expect(find.text('55°'), findsWidgets);
+        expect(find.text(pl.ctrlDrySpools(4)), findsOneWidget);
+        expect(
+          find.text(
+            [
+              pl.ctrlDryWantsTempSlots('1, 2, 3', 65),
+              pl.ctrlDryTimeBy(3, 12, '1, 2, 3'),
+            ].join(' · '),
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('the slots fold into one line and open on a tap', (
+        tester,
+      ) async {
+        await openSheet(tester, plan: mixed());
+        expect(byLogId('drying.slot'), findsNothing);
+
+        await tester.tap(byLogId('drying.slots_toggle'));
+        await _settleCard(tester);
+
+        expect(byLogId('drying.slot'), findsNWidgets(4));
+        // The temperature the plan gives each spool.
+        expect(find.text('65°'), findsWidgets);
+        await tester.tap(byLogId('drying.slots_toggle'));
+        await _settleCard(tester);
+        expect(byLogId('drying.slot'), findsNothing);
+      });
+
+      testWidgets('a server with no plan gets the sheet it always had', (
+        tester,
+      ) async {
+        await openSheet(tester);
+
+        expect(find.text(pl.ctrlDryDryerSlots.toUpperCase()), findsNothing);
+        expect(find.text(pl.ctrlDryPlanFailed), findsNothing);
+        expect(byLogId('drying.start'), findsOneWidget);
+      });
+
+      testWidgets('a server before the route is never asked', (tester) async {
+        final commands = await openSheet(
+          tester,
+          plan: mixed(),
+          supported: false,
+        );
+
+        expect(
+          commands.calls.where((c) => c.startsWith('dryingPlan')),
+          isEmpty,
+        );
+        expect(find.text(pl.ctrlDryDryerSlots.toUpperCase()), findsNothing);
+      });
+
+      testWidgets('a plan that fails says so and keeps the presets', (
+        tester,
+      ) async {
+        await openSheet(tester, error: StateError('boom'));
+
+        expect(find.text(pl.ctrlDryPlanFailed), findsOneWidget);
+        expect(filament(tester), 'PETG');
+      });
+
+      testWidgets('Start waits for the plan, so a cycle never starts from an '
+          'older answer', (tester) async {
+        final gate = Completer<void>();
+        final commands = await openSheet(tester, plan: mixed(), gate: gate);
+
+        expect(find.text(pl.ctrlDryPlanLoading), findsOneWidget);
+        await tester.ensureVisible(byLogId('drying.start'));
+        await tester.tap(byLogId('drying.start'), warnIfMissed: false);
+        await _settleCard(tester);
+        expect(
+          commands.calls.where((c) => c.startsWith('dryStart')),
+          isEmpty,
+          reason: 'the plan is still out',
+        );
+
+        gate.complete();
+        await _settleCard(tester);
+        expect(find.text(pl.ctrlDryPlanLoading), findsNothing);
+        await tester.ensureVisible(byLogId('drying.start'));
+        await tester.tap(byLogId('drying.start'));
+        await _settleCard(tester);
+        expect(commands.calls, contains('dryStart:1:0:55:12:PLA'));
+      });
+
+      testWidgets('a hand-set temperature outlives a plan that arrives late', (
+        tester,
+      ) async {
+        final gate = Completer<void>();
+        final commands = await openSheet(tester, plan: mixed(), gate: gate);
+
+        await tester.ensureVisible(dryPreset('45°'));
+        await tester.tap(dryPreset('45°'));
+        await _settleCard(tester);
+        gate.complete();
+        await _settleCard(tester);
+
+        await tester.ensureVisible(byLogId('drying.start'));
+        await tester.tap(byLogId('drying.start'));
+        await _settleCard(tester);
+        // The temperature stays the user's; the hours and the filament, which
+        // they did not touch, come from the plan.
+        expect(commands.calls, contains('dryStart:1:0:45:12:PLA'));
+      });
+
+      testWidgets('the pull-out note starts safe and offers the higher '
+          'temperature as an opt-in, and back', (tester) async {
+        await openSheet(
+          tester,
+          plan: mixed(temp: 80, inletSafeTemp: 65, pullOut: [0]),
+          unit: {'module_type': 'n3s'},
+        );
+
+        expect(byLogId('drying.pull_out'), findsOneWidget);
+        expect(find.text(pl.ctrlDryPullOutFirst(80)), findsOneWidget);
+
+        await tester.ensureVisible(byLogId('drying.pull_out'));
+        await tester.tap(byLogId('drying.pull_out'));
+        await _settleCard(tester);
+        expect(find.text(pl.ctrlDryKeepLoaded(65)), findsOneWidget);
+        expect(find.text('80°C · ${pl.ctrlDryHours(12)}'), findsOneWidget);
+
+        await tester.ensureVisible(byLogId('drying.keep_loaded'));
+        await tester.tap(byLogId('drying.keep_loaded'));
+        await _settleCard(tester);
+        expect(find.text('65°C · ${pl.ctrlDryHours(12)}'), findsOneWidget);
+      });
+
+      testWidgets('the pull-out note offers only what the dryer reaches', (
+        tester,
+      ) async {
+        // An AMS 2 Pro stops at 65 °C: a plan asking more is offered at 65.
+        await openSheet(
+          tester,
+          plan: mixed(temp: 80, inletSafeTemp: 55, pullOut: [0]),
+        );
+
+        expect(find.text(pl.ctrlDryPullOutFirst(65)), findsOneWidget);
+        expect(find.text(pl.ctrlDryPullOutFirst(80)), findsNothing);
+      });
+
+      testWidgets('with nothing above the safe temperature once held to the '
+          'dryer, there is no opt-in', (tester) async {
+        await openSheet(
+          tester,
+          plan: mixed(temp: 70, inletSafeTemp: 65, pullOut: [0]),
+        );
+
+        expect(byLogId('drying.pull_out'), findsNothing);
+        expect(byLogId('drying.keep_loaded'), findsNothing);
+      });
+
+      testWidgets('a temperature past a spool is warned about', (tester) async {
+        await openSheet(tester, plan: mixed());
+        await tester.ensureVisible(dryPreset('65°'));
+        await tester.tap(dryPreset('65°'));
+        await _settleCard(tester);
+
+        expect(find.text(pl.ctrlDryOverLimit(1, 65, '4')), findsOneWidget);
+      });
+
+      testWidgets('a plan with no settings says the preset is used', (
+        tester,
+      ) async {
+        await openSheet(
+          tester,
+          plan: const DryingPlan(amsId: 0, printing: false),
+        );
+
+        expect(find.text(pl.ctrlDryPlanNoSettings), findsOneWidget);
+        expect(filament(tester), 'PETG');
+      });
+
+      for (final scale in testTextScales) {
+        testWidgets('Start stays on screen under the scroll, at text scale '
+            '$scale', (tester) async {
+          useLogicalWindow(tester, const Size(360, 640));
+          final commands = RecordingCommands()..plan = mixed();
+          await tester.pumpWidget(
+            MediaQuery(
+              data: MediaQueryData(
+                textScaler: TextScaler.linear(scale),
+                size: const Size(360, 640),
+              ),
+              child: _scope(
+                Scaffold(
+                  body: SingleChildScrollView(
+                    child: PrinterCard(item: realItem(top: {'state': 'IDLE'})),
+                  ),
+                ),
+                extra: [
+                  printerCommandsRepositoryProvider.overrideWithValue(commands),
+                  dryingPlanSupportedProvider.overrideWithValue(
+                    const AsyncData(true),
+                  ),
+                ],
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.ensureVisible(find.text(pl.detailsShow));
+          await tester.tap(find.text(pl.detailsShow));
+          await _settleCard(tester);
+          await tester.ensureVisible(byLogId('printer.drying'));
+          await tester.tap(byLogId('printer.drying'));
+          await _settleCard(tester);
+          await tester.tap(byLogId('drying.slots_toggle'));
+          await _settleCard(tester);
+
+          final start = tester.getRect(byLogId('drying.start'));
+          expect(start.bottom, lessThanOrEqualTo(640));
+          expect(start.height, greaterThanOrEqualTo(48));
+          await tester.tap(byLogId('drying.start'));
+          await _settleCard(tester);
+          expect(commands.calls, contains('dryStart:1:0:55:12:PLA'));
+        });
+      }
+
+      testWidgets('a slot row opens the slot, where a spool is assigned', (
+        tester,
+      ) async {
+        final item = realItem(top: {'state': 'IDLE'});
+        final commands = await openSheet(
+          tester,
+          plan: mixed(),
+          item: item,
+          extra: [
+            printerStatusesProvider.overrideWith(
+              () => FixedStatuses.of([item.status!]),
+            ),
+          ],
+        );
+        expect(commands.calls, contains('dryingPlan:1:0'));
+
+        await tester.tap(byLogId('drying.slots_toggle'));
+        await _settleCard(tester);
+        await tester.ensureVisible(byLogId('drying.slot').first);
+        await tester.tap(byLogId('drying.slot').first);
+        await _settleCard(tester);
+
+        expect(byLogId('sheet.assign_spool'), findsOneWidget);
+      });
+
+      group('rotating the spools', () {
+        // Nothing in the tube: every tray out of state 11, and no active slot.
+        final free = {
+          for (var i = 0; i < 4; i++) i: <String, Object?>{'state': 10},
+        };
+
+        PrinterWithStatus freeItem({Map<String, Object?> unit = const {}}) =>
+            realItem(
+              unit: unit,
+              trays: free,
+              top: {'state': 'IDLE', 'tray_now': 255},
+            );
+
+        testWidgets('the switch is there on an AMS 2 Pro, and what it says '
+            'is sent', (tester) async {
+          final commands = await openSheet(tester, item: freeItem());
+
+          expect(byLogId('drying.rotate'), findsOneWidget);
+          expect(find.text(pl.ctrlDryRotateUnavailable), findsNothing);
+          await tester.ensureVisible(byLogId('drying.rotate'));
+          await tester.tap(byLogId('drying.rotate'));
+          await _settleCard(tester);
+          await tester.ensureVisible(byLogId('drying.start'));
+          await tester.tap(byLogId('drying.start'));
+          await _settleCard(tester);
+
+          expect(
+            commands.calls.where((c) => c.startsWith('dryStart')).single,
+            endsWith(':rotate'),
+          );
+        });
+
+        testWidgets('it starts off, and off sends nothing about it', (
+          tester,
+        ) async {
+          final commands = await openSheet(tester, item: freeItem());
+
+          await tester.ensureVisible(byLogId('drying.start'));
+          await tester.tap(byLogId('drying.start'));
+          await _settleCard(tester);
+
+          expect(
+            commands.calls.where((c) => c.startsWith('dryStart')).single,
+            isNot(contains('rotate')),
+          );
+        });
+
+        testWidgets('a slot loaded to the toolhead locks it, with the reason', (
+          tester,
+        ) async {
+          // The fixture's own trays are in the tube (state 11).
+          await openSheet(tester);
+
+          expect(find.text(pl.ctrlDryRotateUnavailable), findsOneWidget);
+        });
+
+        testWidgets('a switch left on is not sent once a slot has been '
+            'loaded', (tester) async {
+          final item = freeItem();
+          final live = FixedStatuses.of([item.status!]);
+          final commands = await openSheet(
+            tester,
+            item: item,
+            extra: [printerStatusesProvider.overrideWith(() => live)],
+          );
+          await tester.ensureVisible(byLogId('drying.rotate'));
+          await tester.tap(byLogId('drying.rotate'));
+          await _settleCard(tester);
+
+          // A spool is fed to the toolhead while the sheet is open.
+          live.put(
+            realItem(
+              trays: {
+                for (var i = 0; i < 4; i++)
+                  i: <String, Object?>{'state': i == 1 ? 11 : 10},
+              },
+              top: {'state': 'IDLE', 'tray_now': 255},
+            ).status!,
+          );
+          await _settleCard(tester);
+          expect(find.text(pl.ctrlDryRotateUnavailable), findsOneWidget);
+          await tester.ensureVisible(byLogId('drying.start'));
+          await tester.tap(byLogId('drying.start'));
+          await _settleCard(tester);
+
+          expect(
+            commands.calls.where((c) => c.startsWith('dryStart')).single,
+            isNot(contains('rotate')),
+          );
+        });
+
+        testWidgets('the active slot of the printer locks it too', (
+          tester,
+        ) async {
+          // Slot 2 of this unit is the printer's active tray.
+          final item = realItem(
+            trays: free,
+            top: {'state': 'IDLE', 'tray_now': 2},
+          );
+          await openSheet(
+            tester,
+            item: item,
+            extra: [
+              printerStatusesProvider.overrideWith(
+                () => FixedStatuses.of([item.status!]),
+              ),
+            ],
+          );
+
+          expect(find.text(pl.ctrlDryRotateUnavailable), findsOneWidget);
+        });
+
+        testWidgets('an AMS 3H cannot turn its spools, so it has no switch', (
+          tester,
+        ) async {
+          await openSheet(
+            tester,
+            unit: {
+              'id': 32,
+              'ams_type': 6,
+              'module_type': 'n10a',
+              'dryer_slots': [2, 3],
+            },
+          );
+
+          expect(byLogId('drying.rotate'), findsNothing);
+        });
+
+        testWidgets('a restart carries it', (tester) async {
+          final item = realItem(
+            unit: running,
+            trays: free,
+            top: {'state': 'IDLE', 'tray_now': 255},
+          );
+          final live = FixedStatuses.of([item.status!]);
+          final commands = await openSheet(
+            tester,
+            item: item,
+            extra: [printerStatusesProvider.overrideWith(() => live)],
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          await tester.ensureVisible(byLogId('drying.rotate'));
+          await tester.tap(byLogId('drying.rotate'));
+          await _settleCard(tester);
+
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump();
+          live.put(
+            realItem(
+              unit: {'dry_time': 0, 'dry_status': 0},
+              trays: free,
+              top: {'state': 'IDLE', 'tray_now': 255},
+            ).status!,
+          );
+          await tester.pump(const Duration(seconds: 2));
+          await _settleCard(tester);
+
+          expect(
+            commands.calls.where((c) => c.startsWith('dryStart')).single,
+            endsWith(':rotate'),
+          );
+        });
+
+        testWidgets('dismissed just before the restart is answered, only the '
+            'sheet goes', (tester) async {
+          final item = realItem(unit: running, top: {'state': 'IDLE'});
+          final live = FixedStatuses.of([item.status!]);
+          final commands = await openSheet(
+            tester,
+            item: item,
+            extra: [printerStatusesProvider.overrideWith(() => live)],
+          );
+          final held = commands.holds['dryStart'] = Completer<void>();
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump();
+          live.put(
+            realItem(
+              unit: {'dry_time': 0, 'dry_status': 0},
+              top: {'state': 'IDLE'},
+            ).status!,
+          );
+          await tester.pump(const Duration(seconds: 2));
+          await _settleCard(tester);
+          expect(commands.calls.last, startsWith('dryStart'));
+
+          await tester.binding.handlePopRoute();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(byLogId('sheet.drying'), findsOneWidget);
+          held.complete();
+          await _settleCard(tester);
+
+          expect(byLogId('sheet.drying'), findsNothing);
+          expect(find.byType(PrinterCard), findsOneWidget);
+        });
+
+        testWidgets('a spool fed to the toolhead during the restart wait '
+            'turns the rotation off', (tester) async {
+          final item = realItem(
+            unit: running,
+            trays: free,
+            top: {'state': 'IDLE', 'tray_now': 255},
+          );
+          final live = FixedStatuses.of([item.status!]);
+          final commands = await openSheet(
+            tester,
+            item: item,
+            extra: [printerStatusesProvider.overrideWith(() => live)],
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          await tester.ensureVisible(byLogId('drying.rotate'));
+          await tester.tap(byLogId('drying.rotate'));
+          await _settleCard(tester);
+
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump();
+          // Idle by now, but a slot is in the tube: the firmware would refuse a
+          // start that turns the spools.
+          live.put(
+            realItem(
+              unit: {'dry_time': 0, 'dry_status': 0},
+              trays: {
+                for (var i = 0; i < 4; i++)
+                  i: <String, Object?>{'state': i == 0 ? 11 : 10},
+              },
+              top: {'state': 'IDLE', 'tray_now': 255},
+            ).status!,
+          );
+          await tester.pump(const Duration(seconds: 2));
+          await _settleCard(tester);
+
+          expect(
+            commands.calls.where((c) => c.startsWith('dryStart')).single,
+            isNot(contains('rotate')),
+          );
+        });
+
+        testWidgets('the request it makes carries rotate_tray', (tester) async {
+          useLogicalWindow(tester, const Size(360, 3000));
+          final dio = testDio();
+          mockServer(dio).onPost(
+            '/api/v1/printers/1/drying/start',
+            (server) => server.reply(200, {'status': 'drying_started'}),
+          );
+          final log = captureRequests(dio);
+          await tester.pumpWidget(
+            _scope(
+              Scaffold(
+                body: SingleChildScrollView(
+                  child: PrinterCard(item: freeItem()),
+                ),
+              ),
+              extra: [
+                printerCommandsRepositoryProvider.overrideWithValue(
+                  PrinterCommandsRepository(dio),
+                ),
+                dryingPlanSupportedProvider.overrideWithValue(
+                  const AsyncData(false),
+                ),
+              ],
+            ),
+          );
+          await tester.pump();
+          await tester.tap(find.text(pl.detailsShow));
+          await _settleCard(tester);
+          await tester.tap(byLogId('printer.drying'));
+          await _settleCard(tester);
+          await tester.ensureVisible(byLogId('drying.rotate'));
+          await tester.tap(byLogId('drying.rotate'));
+          await _settleCard(tester);
+          await tester.ensureVisible(byLogId('drying.start'));
+          await tester.tap(byLogId('drying.start'));
+          await _settleCard(tester);
+
+          // No dryer in the contract stack can turn spools, so this is not
+          // replayed there; `drying_plan_contract_test.dart` checks the server
+          // names the parameter.
+          expectSentAsRecorded(
+            'ams_drying_start_rotate',
+            writesOf(log.requests),
+          );
+        });
+      });
+
+      testWidgets('a presets table that lands after the plan does not undo '
+          'it', (tester) async {
+        final commands = await openSheet(tester, plan: mixed());
+        expect(filament(tester), 'PLA');
+
+        // The server's own table arrives late, with a PETG row the sheet's
+        // first loaded tray would open on.
+        final container = ProviderScope.containerOf(
+          tester.element(byLogId('sheet.drying')),
+        );
+        container.read(serverSettingsProvider.notifier).adopt({
+          'drying_presets': jsonEncode({
+            'PETG': {'n3f': 60, 'n3s': 60, 'n3f_hours': 9, 'n3s_hours': 9},
+          }),
+        }, from: container.read(serverSettingsRepositoryProvider));
+        await _settleCard(tester);
+
+        await tester.ensureVisible(byLogId('drying.start'));
+        await tester.tap(byLogId('drying.start'));
+        await _settleCard(tester);
+        expect(commands.calls, contains('dryStart:1:0:55:12:PLA'));
+      });
+
+      testWidgets('a plan is asked again when the printer starts printing', (
+        tester,
+      ) async {
+        final item = realItem(top: {'state': 'IDLE'});
+        final live = FixedStatuses.of([item.status!]);
+        final commands = await openSheet(
+          tester,
+          plan: mixed(),
+          item: item,
+          extra: [printerStatusesProvider.overrideWith(() => live)],
+        );
+        expect(
+          commands.calls.where((c) => c.startsWith('dryingPlan')),
+          hasLength(1),
+        );
+
+        live.put(realItem(top: {'state': 'RUNNING'}).status!);
+        await _settleCard(tester);
+
+        expect(
+          commands.calls.where((c) => c.startsWith('dryingPlan')),
+          hasLength(2),
+          reason: 'the plan is cooler while it prints',
+        );
+      });
+
+      testWidgets('an AMS 3H that has not said which slots it heats says so', (
+        tester,
+      ) async {
+        await openSheet(
+          tester,
+          plan: const DryingPlan(amsId: 32, printing: false, dryerSlots: []),
+          unit: {
+            'id': 32,
+            'ams_type': 6,
+            'module_type': 'n10a',
+            'dryer_slots': <int>[],
+          },
+        );
+
+        expect(find.text(pl.ctrlDryDryerSlotsUnknown), findsOneWidget);
+        expect(byLogId('drying.slots_toggle'), findsNothing);
+        // The ambient slots are not the dryer's: nothing to open on.
+        expect(filament(tester), 'PLA');
+      });
+
+      group('a running cycle', () {
+        testWidgets('shows the time left, its length and the readings', (
+          tester,
+        ) async {
+          await openSheet(tester, plan: mixed(), unit: running);
+
+          expect(
+            find.descendant(
+              of: byLogId('sheet.drying'),
+              matching: find.textContaining(
+                pl.ctrlDryLeft('5h 12min'),
+                findRichText: true,
+              ),
+            ),
+            findsOneWidget,
+          );
+          expect(find.text(pl.ctrlDryOfTotal('8h')), findsOneWidget);
+          expect(byLogId('drying.start'), findsNothing);
+          expect(byLogId('drying.change'), findsOneWidget);
+          expect(byLogId('drying.stop'), findsOneWidget);
+          expect(find.text('55°C'), findsWidgets);
+        });
+
+        testWidgets('a cycle of unknown length has the time and no bar', (
+          tester,
+        ) async {
+          await openSheet(
+            tester,
+            unit: {...running, 'dry_duration_hours': null},
+          );
+
+          expect(
+            find.descendant(
+              of: byLogId('sheet.drying'),
+              matching: find.byType(LinearProgressIndicator),
+            ),
+            findsNothing,
+          );
+          expect(find.text(pl.ctrlDryOfTotal('8h')), findsNothing);
+        });
+
+        testWidgets('Stop asks first, and a refusal sends nothing', (
+          tester,
+        ) async {
+          final commands = await openSheet(tester, unit: running);
+
+          await tester.tap(byLogId('drying.stop'));
+          await _settleCard(tester);
+          expect(find.text(pl.ctrlDryStopTitle), findsOneWidget);
+          await tester.tap(find.text(pl.cancel));
+          await _settleCard(tester);
+
+          expect(commands.calls.where((c) => c.startsWith('dryStop')), isEmpty);
+          expect(byLogId('drying.stop'), findsOneWidget);
+        });
+
+        testWidgets('Stop sends once it is confirmed', (tester) async {
+          final commands = await openSheet(tester, unit: running);
+
+          await tester.tap(byLogId('drying.stop'));
+          await _settleCard(tester);
+          await tester.tap(find.text(pl.ctrlStop).last);
+          await _settleCard(tester);
+
+          expect(commands.calls, contains('dryStop:1:0'));
+        });
+
+        testWidgets('Change opens the pickers over the plan and Back returns', (
+          tester,
+        ) async {
+          final commands = await openSheet(
+            tester,
+            plan: mixed(),
+            unit: running,
+          );
+
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          expect(byLogId('drying.restart'), findsOneWidget);
+          expect(byLogId('drying.start'), findsNothing);
+          expect(
+            byLogId('drying.start_mode.now'),
+            findsNothing,
+            reason: 'a restart is always now',
+          );
+          expect(filament(tester), 'PLA');
+          expect(
+            commands.calls.where((c) => c.startsWith('dry')),
+            isNot(contains(startsWith('dryStop'))),
+            reason: 'Change alone stops nothing',
+          );
+
+          await tester.tap(byLogId('drying.change_back'));
+          await _settleCard(tester);
+          expect(byLogId('drying.stop'), findsOneWidget);
+        });
+
+        testWidgets('Restart stops, waits for an idle AMS, then starts what '
+            'the pickers say', (tester) async {
+          final item = realItem(unit: running, top: {'state': 'IDLE'});
+          final live = FixedStatuses.of([item.status!]);
+          final commands = await openSheet(
+            tester,
+            plan: mixed(),
+            item: item,
+            extra: [printerStatusesProvider.overrideWith(() => live)],
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          await tester.tap(dryPreset('45°'));
+          await _settleCard(tester);
+
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump();
+          expect(commands.calls, contains('dryStop:1:0'));
+          expect(
+            commands.calls.where((c) => c.startsWith('dryStart')),
+            isEmpty,
+            reason: 'the old cycle is still winding down',
+          );
+
+          // The AMS reports idle a few seconds later.
+          await tester.pump(const Duration(seconds: 3));
+          live.put(
+            realItem(
+              unit: {'dry_time': 0, 'dry_status': 0},
+              top: {'state': 'IDLE'},
+            ).status!,
+          );
+          await tester.pump(const Duration(seconds: 2));
+          await _settleCard(tester);
+
+          expect(commands.calls, contains('dryStart:1:0:45:12:PLA'));
+        });
+
+        testWidgets('a restart still starts the new cycle when the sheet is '
+            'closed under it', (tester) async {
+          final item = realItem(unit: running, top: {'state': 'IDLE'});
+          final live = FixedStatuses.of([item.status!]);
+          final commands = await openSheet(
+            tester,
+            plan: mixed(),
+            item: item,
+            extra: [printerStatusesProvider.overrideWith(() => live)],
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump();
+
+          // The user dismisses the sheet while the old cycle winds down.
+          await tester.tapAt(const Offset(180, 20));
+          await _settleCard(tester);
+          expect(byLogId('sheet.drying'), findsNothing);
+
+          live.put(
+            realItem(
+              unit: {'dry_time': 0, 'dry_status': 0},
+              top: {'state': 'IDLE'},
+            ).status!,
+          );
+          await tester.pump(const Duration(seconds: 2));
+          await _settleCard(tester);
+
+          expect(
+            commands.calls.where((c) => c.startsWith('dryStart')),
+            hasLength(1),
+            reason: 'stopped and never restarted would leave the dryer cold',
+          );
+        });
+
+        testWidgets('a restart is not started on the server the app moved to '
+            'meanwhile', (tester) async {
+          final item = realItem(unit: running, top: {'state': 'IDLE'});
+          final live = FixedStatuses.of([item.status!]);
+          final profile = SwitchableProfile.at('http://a.lan');
+          final commands = await openSheet(
+            tester,
+            plan: mixed(),
+            item: item,
+            extra: [
+              printerStatusesProvider.overrideWith(() => live),
+              serverProfileProvider.overrideWith(() => profile),
+            ],
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump();
+          await tester.tapAt(const Offset(180, 20));
+          await _settleCard(tester);
+
+          profile.moveTo('http://b.lan');
+          // Its printer 1 has an AMS too, and an idle one.
+          live.put(
+            realItem(
+              unit: {'dry_time': 0, 'dry_status': 0},
+              top: {'state': 'IDLE'},
+            ).status!,
+          );
+          await tester.pump(const Duration(seconds: 2));
+          await _settleCard(tester);
+
+          expect(commands.calls, contains('dryStop:1:0'));
+          expect(
+            commands.calls.where((c) => c.startsWith('dryStart')),
+            isEmpty,
+          );
+          expect(find.text(pl.ctrlDryRestartNotIdle), findsOneWidget);
+        });
+
+        testWidgets('dismissed just before the wait runs out, the refused '
+            'restart is said on the card', (tester) async {
+          final item = realItem(unit: running, top: {'state': 'IDLE'});
+          final commands = await openSheet(
+            tester,
+            item: item,
+            extra: [
+              printerStatusesProvider.overrideWith(
+                () => FixedStatuses.of([item.status!]),
+              ),
+            ],
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump();
+          // The last of the 15 polls, one a second, comes at 14 s.
+          await tester.pump(const Duration(milliseconds: 13900));
+          await tester.binding.handlePopRoute();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(byLogId('sheet.drying'), findsOneWidget);
+          await tester.pump(const Duration(milliseconds: 50));
+          await _settleCard(tester);
+
+          expect(byLogId('sheet.drying'), findsNothing);
+          expect(find.text(pl.ctrlDryRestartNotIdle), findsOneWidget);
+          expect(
+            commands.calls.where((c) => c.startsWith('dryStart')),
+            isEmpty,
+          );
+        });
+
+        testWidgets('a slot cannot be opened while a restart is out', (
+          tester,
+        ) async {
+          final item = realItem(unit: running, top: {'state': 'IDLE'});
+          final live = FixedStatuses.of([item.status!]);
+          await openSheet(
+            tester,
+            plan: mixed(),
+            item: item,
+            extra: [printerStatusesProvider.overrideWith(() => live)],
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          await tester.tap(byLogId('drying.slots_toggle'));
+          await _settleCard(tester);
+
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump();
+          await tester.ensureVisible(byLogId('drying.slot').first);
+          await tester.tap(byLogId('drying.slot').first, warnIfMissed: false);
+          await tester.pump(const Duration(milliseconds: 300));
+
+          expect(byLogId('sheet.assign_spool'), findsNothing);
+          await tester.pump(const Duration(seconds: 20));
+        });
+
+        testWidgets('a cycle that ends under the Change view turns it back '
+            'into a start', (tester) async {
+          final item = realItem(unit: running, top: {'state': 'IDLE'});
+          final live = FixedStatuses.of([item.status!]);
+          await openSheet(
+            tester,
+            plan: mixed(),
+            item: item,
+            extra: [printerStatusesProvider.overrideWith(() => live)],
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          expect(byLogId('drying.restart'), findsOneWidget);
+
+          live.put(
+            realItem(
+              unit: {'dry_time': 0, 'dry_status': 0},
+              top: {'state': 'IDLE'},
+            ).status!,
+          );
+          await _settleCard(tester);
+
+          expect(byLogId('drying.restart'), findsNothing);
+          expect(byLogId('drying.start'), findsOneWidget);
+        });
+
+        testWidgets('Back after a refused restart takes its warning away', (
+          tester,
+        ) async {
+          final item = realItem(unit: running, top: {'state': 'IDLE'});
+          final live = FixedStatuses.of([item.status!]);
+          await openSheet(
+            tester,
+            plan: mixed(),
+            item: item,
+            extra: [printerStatusesProvider.overrideWith(() => live)],
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump();
+          // The AMS stops heating but spends the wait cooling (phase 3): not
+          // drying any more, and not idle either.
+          live.put(
+            realItem(
+              unit: {'dry_time': 0, 'dry_status': 3},
+              top: {'state': 'IDLE'},
+            ).status!,
+          );
+          await tester.pump(const Duration(seconds: 20));
+          expect(find.text(pl.ctrlDryRestartNotIdle), findsOneWidget);
+          expect(byLogId('drying.restart'), findsOneWidget);
+
+          await tester.tap(byLogId('drying.change_back'));
+          await _settleCard(tester);
+
+          expect(byLogId('drying.start'), findsOneWidget);
+          expect(find.text(pl.ctrlDryRestartNotIdle), findsNothing);
+        });
+
+        testWidgets('a refused restart is over once the AMS reaches idle', (
+          tester,
+        ) async {
+          final item = realItem(unit: running, top: {'state': 'IDLE'});
+          final live = FixedStatuses.of([item.status!]);
+          await openSheet(
+            tester,
+            plan: mixed(),
+            item: item,
+            extra: [printerStatusesProvider.overrideWith(() => live)],
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump();
+          live.put(
+            realItem(
+              unit: {'dry_time': 0, 'dry_status': 3},
+              top: {'state': 'IDLE'},
+            ).status!,
+          );
+          await tester.pump(const Duration(seconds: 20));
+          expect(find.text(pl.ctrlDryRestartNotIdle), findsOneWidget);
+
+          // Cooling ends after the wait gave up.
+          live.put(
+            realItem(
+              unit: {'dry_time': 0, 'dry_status': 0},
+              top: {'state': 'IDLE'},
+            ).status!,
+          );
+          await _settleCard(tester);
+
+          expect(find.text(pl.ctrlDryRestartNotIdle), findsNothing);
+          expect(byLogId('drying.restart'), findsNothing);
+          expect(byLogId('drying.start'), findsOneWidget);
+        });
+
+        testWidgets(
+          'a printer missing from the reports does not read as an idle '
+          'dryer',
+          (tester) async {
+            // Opened on an idle unit, so the opening state is the idle one.
+            final idle = realItem(
+              unit: {'dry_time': 0, 'dry_status': 0},
+              top: {'state': 'IDLE'},
+            );
+            final live = FixedStatuses.of([idle.status!]);
+            await openSheet(
+              tester,
+              plan: mixed(),
+              item: idle,
+              extra: [printerStatusesProvider.overrideWith(() => live)],
+            );
+            // Another client starts a cycle; the user changes it and restarts.
+            live.put(realItem(unit: running, top: {'state': 'IDLE'}).status!);
+            await _settleCard(tester);
+            await tester.tap(byLogId('drying.change'));
+            await _settleCard(tester);
+            await tester.tap(byLogId('drying.restart'));
+            await tester.pump();
+            live.put(
+              realItem(
+                unit: {'dry_time': 0, 'dry_status': 3},
+                top: {'state': 'IDLE'},
+              ).status!,
+            );
+            await tester.pump(const Duration(seconds: 20));
+            expect(find.text(pl.ctrlDryRestartNotIdle), findsOneWidget);
+
+            live.report(const {});
+            await _settleCard(tester);
+
+            expect(find.text(pl.ctrlDryRestartNotIdle), findsOneWidget);
+          },
+        );
+
+        testWidgets('a cycle with a length of zero hours draws no bar', (
+          tester,
+        ) async {
+          await openSheet(
+            tester,
+            plan: mixed(),
+            unit: {...running, 'dry_duration_hours': 0, 'dry_time': 0},
+          );
+
+          expect(tester.takeException(), isNull);
+          expect(
+            find.descendant(
+              of: byLogId('sheet.drying'),
+              matching: find.byType(LinearProgressIndicator),
+            ),
+            findsNothing,
+          );
+        });
+
+        testWidgets('a cycle that starts again after one ended under Change '
+            'is shown running, not as settings', (tester) async {
+          final item = realItem(unit: running, top: {'state': 'IDLE'});
+          final live = FixedStatuses.of([item.status!]);
+          await openSheet(
+            tester,
+            plan: mixed(),
+            item: item,
+            extra: [printerStatusesProvider.overrideWith(() => live)],
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+
+          live.put(
+            realItem(
+              unit: {'dry_time': 0, 'dry_status': 0},
+              top: {'state': 'IDLE'},
+            ).status!,
+          );
+          await _settleCard(tester);
+          expect(byLogId('drying.start'), findsOneWidget);
+
+          // Auto-drying (or the printer's screen) starts another.
+          live.put(realItem(unit: running, top: {'state': 'IDLE'}).status!);
+          await _settleCard(tester);
+
+          expect(byLogId('drying.stop'), findsOneWidget);
+          expect(byLogId('drying.restart'), findsNothing);
+        });
+
+        testWidgets('a restart gives up after fifteen checks, not sixteen '
+            'seconds', (tester) async {
+          final commands = await openSheet(
+            tester,
+            plan: mixed(),
+            unit: running,
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump(const Duration(seconds: 14, milliseconds: 500));
+
+          expect(find.text(pl.ctrlDryRestartNotIdle), findsOneWidget);
+          expect(
+            commands.calls.where((c) => c.startsWith('dryStart')),
+            isEmpty,
+          );
+        });
+
+        testWidgets('Restart does not start the new cycle while the AMS is '
+            'still winding down', (tester) async {
+          final commands = await openSheet(
+            tester,
+            plan: mixed(),
+            unit: running,
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump(const Duration(seconds: 20));
+
+          expect(commands.calls, contains('dryStop:1:0'));
+          expect(
+            commands.calls.where((c) => c.startsWith('dryStart')),
+            isEmpty,
+          );
+          expect(find.text(pl.ctrlDryRestartNotIdle), findsOneWidget);
+          // Still the settings, so the user can try again.
+          expect(byLogId('drying.restart'), findsOneWidget);
+        });
+      });
+    });
+
     group('H3C', () {
       // The AMS 3H as the server reports it, over AMS 1 of the fixture.
       const dryer = {
@@ -2133,7 +4171,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 250));
       }
 
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('the drying control carries the dryer readings at text '
             'scale $scale', (tester) async {
           await pumpAt(tester, scale, realItem(unit: dryer));
@@ -2232,7 +4270,7 @@ void main() {
         expectSentAsRecorded('ams3h_drying_start', writesOf(log.requests));
       });
 
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('the drying sheet names the dryer slots and opens on their '
             'filament at text scale $scale', (tester) async {
           await pumpAt(
@@ -2442,7 +4480,7 @@ void main() {
               .onPressed !=
           null;
 
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('Unload all sits under the slots at text scale $scale', (
           tester,
         ) async {
@@ -2905,7 +4943,7 @@ void main() {
 
       // The demo's P3C is the widest case: seven slots, one in its hotend, and
       // seven docks in the rack.
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         for (final compact in [false, true]) {
           testWidgets('a full P3C card fits at text scale $scale, '
               '${compact ? 'compact' : 'detailed'}', (tester) async {
@@ -2972,7 +5010,7 @@ void main() {
           },
       ];
 
-      for (final scale in [1.0, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('a rack printer lists only its loaded input, by hotend, '
             'at text scale $scale', (tester) async {
           await pumpAt(
@@ -2998,6 +5036,85 @@ void main() {
         );
         expect(find.text(pl.externalInputsEmpty(9)), findsOneWidget);
         expect(find.text(pl.traySlotEmpty), findsNothing);
+      });
+
+      testWidgets('the pencil of a rack printer names every input it reports, '
+          'in the web\'s order, not only the loaded one', (tester) async {
+        useLogicalWindow(tester, const Size(360, 3000));
+        await tester.pumpWidget(
+          _scope(
+            Scaffold(
+              body: SingleChildScrollView(
+                child: PrinterCard(
+                  item: realItem(
+                    unit: dryer,
+                    top: {'vt_tray': inputs(loaded: 250)},
+                  ),
+                ),
+              ),
+            ),
+            extra: [
+              printerCommandsRepositoryProvider.overrideWithValue(
+                RecordingCommands(),
+              ),
+              externalSlotsSupportedProvider.overrideWithValue(
+                const AsyncData(true),
+              ),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.text(pl.detailsShow));
+        await _settleCard(tester);
+
+        await tester.tap(byLogId('printer.external_slots_edit'));
+        await _settleCard(tester);
+
+        String hint(int index) => tester
+            .widget<TextField>(
+              find.descendant(
+                of: byLogId('external_slots.name').at(index),
+                matching: find.byType(TextField),
+              ),
+            )
+            .decoration!
+            .hintText!;
+        expect(byLogId('external_slots.name'), findsNWidgets(9));
+        expect(hint(0), rackExternalLabel(255));
+        expect(hint(8), rackExternalLabel(247));
+      });
+
+      testWidgets('a rack printer with no input loaded still has its pencil, '
+          'to name the inputs it reports', (tester) async {
+        useLogicalWindow(tester, const Size(360, 3000));
+        await tester.pumpWidget(
+          _scope(
+            Scaffold(
+              body: SingleChildScrollView(
+                child: PrinterCard(
+                  item: realItem(unit: dryer, top: {'vt_tray': inputs()}),
+                ),
+              ),
+            ),
+            extra: [
+              printerCommandsRepositoryProvider.overrideWithValue(
+                RecordingCommands(),
+              ),
+              externalSlotsSupportedProvider.overrideWithValue(
+                const AsyncData(true),
+              ),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.text(pl.detailsShow));
+        await _settleCard(tester);
+        expect(find.text(pl.externalInputsEmpty(9)), findsOneWidget);
+
+        await tester.tap(byLogId('printer.external_slots_edit'));
+        await _settleCard(tester);
+
+        expect(byLogId('external_slots.name'), findsNWidgets(9));
       });
 
       testWidgets('an empty input with a spool assigned keeps its row', (
@@ -3065,7 +5182,7 @@ void main() {
             (label is! String || w.properties.label == label),
       );
 
-      for (final scale in [1.0, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('the H3C rack draws nine positions, the mounted one named, '
             'at text scale $scale', (tester) async {
           await pumpAt(
@@ -3144,7 +5261,7 @@ void main() {
         return shown;
       }
 
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('a rack chip opens the nozzle\'s figures, in the web\'s '
             'order, at text scale $scale', (tester) async {
           await pumpAt(
@@ -3201,7 +5318,7 @@ void main() {
         expect(find.text(pl.nozzleFlowTpu285), findsOneWidget);
       });
 
-      for (final scale in [1.0, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('every value sits against the right edge of its row, at '
             'text scale $scale', (tester) async {
           await pumpAt(
@@ -3309,7 +5426,7 @@ void main() {
         });
       }
 
-      for (final scale in [1.0, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('a lone colour dot is centred on a line of text, at text '
             'scale $scale', (tester) async {
           await pumpAt(
@@ -3434,7 +5551,7 @@ void main() {
         handle.dispose();
       });
 
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('nine positions sit 5 over 4, both rows centred, at text '
             'scale $scale', (tester) async {
           await pumpAt(
@@ -3524,7 +5641,7 @@ void main() {
       });
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the door reading holds on a 360 dp phone at text scale '
           '$scale', (tester) async {
         // At 2.0 the Polish closed-door label beside its icon was 1.6 px wider
@@ -3559,7 +5676,7 @@ void main() {
           ))
             box.top,
         };
-        expect(lines, hasLength(scale == 2.0 ? 2 : 1));
+        expect(lines, hasLength(scale == testTextScales.last ? 2 : 1));
       });
     }
 
@@ -3914,7 +6031,7 @@ void main() {
         1: {'tray_color': '00AE42FF'},
         2: {'tray_color': '0086D680'},
       };
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('white, green, translucent and black slots hold on a '
             '360 dp phone at text scale $scale', (tester) async {
           useLogicalWindow(tester, const Size(360, 3000));
@@ -4188,7 +6305,7 @@ void main() {
         expect(inkOf('3'), Colors.black, reason: 'pink spool');
       });
 
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('a long name stays on one line on a 360 dp phone at text '
             'scale $scale', (tester) async {
           FixedInventory long() => FixedInventory(
@@ -4373,6 +6490,7 @@ void main() {
       bool apiKeySession = false,
       FilaSwitch? filaSwitch,
       Map<int, ExtruderSlot>? extruderSlots,
+      List<Override> extra = const [],
     }) async {
       final item = realItem(tagged: tagged);
       final status = PrinterStatus(
@@ -4398,6 +6516,7 @@ void main() {
             inventoryProvider.overrideWith(
               inventory ?? (stocked ? _stockedInventory : _emptyInventory),
             ),
+            ...extra,
           ],
           backend: backend,
           apiKeySession: apiKeySession,
@@ -4432,6 +6551,117 @@ void main() {
       expect(find.text(pl.amsRfidReread), findsNothing);
       expect(find.text(pl.amsLoad), findsOneWidget);
       expect(find.text(pl.amsUnload), findsOneWidget);
+    });
+
+    testWidgets('a second tap before the next frame does not reach the closing '
+        'sheet', (tester) async {
+      final commands = await openSlotSheet(tester, state: 'IDLE');
+
+      await tester.tap(byLogId('assign_spool.ams_unload'));
+      await tester.tap(byLogId('assign_spool.ams_unload'), warnIfMissed: false);
+      await _settleCard(tester);
+
+      expect(commands.calls, ['amsUnload:1:0']);
+      expect(find.byType(PrinterCard), findsOneWidget);
+    });
+
+    testWidgets('the app gone before the printer answers is not an error', (
+      tester,
+    ) async {
+      final held = Completer<void>();
+      await openSlotSheet(
+        tester,
+        state: 'IDLE',
+        withCommands: RecordingCommands()..gate = held,
+      );
+      await tester.tap(byLogId('assign_spool.ams_unload'));
+      await _settleCard(tester);
+
+      await tester.pumpWidget(const SizedBox());
+      held.complete();
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+    });
+
+    group('a slot sheet dismissed while the spool is looked up', () {
+      Future<void> dismiss(WidgetTester tester) async {
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(byLogId('sheet.assign_spool'), findsOneWidget);
+      }
+
+      testWidgets('a scan assigns nothing', (tester) async {
+        final inventory = _AssigningInventory(InventoryState())
+          ..reload = Completer<void>();
+        await openSlotSheet(tester, state: 'IDLE', inventory: () => inventory);
+        await tester.ensureVisible(byLogId('assign_spool.scan'));
+        await tester.pump();
+        await tester.tap(byLogId('assign_spool.scan'));
+        // Answered before the scanner builds: it would need a camera.
+        tester
+            .state<NavigatorState>(find.byType(Navigator).first)
+            .pop(_assignedSpool.id);
+        await _settleCard(tester);
+        await dismiss(tester);
+        inventory.reload!.complete();
+        await _settleCard(tester);
+
+        expect(inventory.assigned, isEmpty);
+        expect(find.byType(PrinterCard), findsOneWidget);
+      });
+
+      testWidgets('a scan with the sheet still open assigns the spool', (
+        tester,
+      ) async {
+        final inventory = _AssigningInventory(InventoryState());
+        await openSlotSheet(tester, state: 'IDLE', inventory: () => inventory);
+        await tester.ensureVisible(byLogId('assign_spool.scan'));
+        await tester.pump();
+        await tester.tap(byLogId('assign_spool.scan'));
+        tester
+            .state<NavigatorState>(find.byType(Navigator).first)
+            .pop(_assignedSpool.id);
+        await _settleCard(tester);
+
+        expect(inventory.assigned, [_assignedSpool.id]);
+        expect(byLogId('sheet.assign_spool'), findsNothing);
+        expect(find.byType(PrinterCard), findsOneWidget);
+      });
+
+      testWidgets('no question about moving the spool is asked', (
+        tester,
+      ) async {
+        useLogicalWindow(tester, const Size(800, 1600));
+        final names = Completer<ExternalSlotSettings>();
+        final inventory = _AssigningInventory(
+          InventoryState(
+            spools: const [_assignedSpool],
+            assignments: const [
+              SpoolAssignment(spoolId: 42, printerId: 9, amsId: 255, trayId: 0),
+            ],
+          ),
+        );
+        await openSlotSheet(
+          tester,
+          state: 'IDLE',
+          inventory: () => inventory,
+          extra: [externalSlotsProvider(9).overrideWith((ref) => names.future)],
+        );
+        final option = byLogId('assign_spool.option@PLA');
+        await tester.ensureVisible(option);
+        await tester.pump();
+        await tester.tap(option);
+        await tester.pump();
+        await dismiss(tester);
+        names.complete(const ExternalSlotSettings());
+        await _settleCard(tester);
+
+        expect(find.text(pl.inventoryReassignTitle), findsNothing);
+        expect(inventory.assigned, isEmpty);
+        expect(find.byType(PrinterCard), findsOneWidget);
+      });
     });
 
     testWidgets('slot sheet loads the slot by its global tray number', (
@@ -5481,7 +7711,7 @@ void main() {
 
       await tester.pumpWidget(_cardWithPlugs(item, stub));
 
-      expect(find.text(pl.statusOffline), findsOneWidget);
+      expect(offlineGlyph, findsOneWidget);
       // Plug off → crossed-out plug icon, button active (controllable).
       final btn = tester.widget<IconButton>(
         find.widgetWithIcon(IconButton, Icons.power_off),
@@ -5571,14 +7801,14 @@ void main() {
       addTearDown(item.dispose);
 
       await tester.pumpWidget(_cardSwap(item, inTouchSince: steadyContact()));
-      expect(find.text(pl.statusOffline), findsNothing);
+      expect(offlineGlyph, findsNothing);
 
       item.value = off;
       await tester.pump(); // didUpdateWidget → timer starts, no collapse yet
-      expect(find.text(pl.statusOffline), findsNothing);
+      expect(offlineGlyph, findsNothing);
 
       await tester.pump(const Duration(seconds: 16)); // past the grace period
-      expect(find.text(pl.statusOffline), findsOneWidget);
+      expect(offlineGlyph, findsOneWidget);
     });
 
     testWidgets(
@@ -5598,7 +7828,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(seconds: 16));
 
-        expect(find.text(pl.statusOffline), findsNothing); // never collapsed
+        expect(offlineGlyph, findsNothing); // never collapsed
       },
     );
 
@@ -5640,7 +7870,7 @@ void main() {
       item.value = merged;
       await tester.pump();
 
-      expect(find.text(pl.statusOffline), findsOneWidget);
+      expect(offlineGlyph, findsOneWidget);
       expect(find.text(pl.detailsShow), findsNothing);
     });
 
@@ -5656,7 +7886,7 @@ void main() {
         ),
       );
 
-      expect(find.text(pl.statusOffline), findsOneWidget);
+      expect(offlineGlyph, findsOneWidget);
       expect(find.text(pl.detailsShow), findsNothing);
     });
 
@@ -5677,7 +7907,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 30));
 
-      expect(find.text(pl.statusOffline), findsNothing);
+      expect(offlineGlyph, findsNothing);
       expect(find.text(pl.detailsShow), findsOneWidget);
     });
 
@@ -5744,6 +7974,34 @@ void main() {
         coverSource(tester).url,
         '$fakeServerBaseUrl/api/v1/printers/1/cover?token=tok',
       );
+    });
+
+    testWidgets('the next print does not ask for the last one\'s cover', (
+      tester,
+    ) async {
+      Future<String> address(String print) async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          _cardWithProviders(
+            PrinterWithStatus(
+              printer: const Printer(id: 1, name: 'X1C Warsztat'),
+              status: PrinterStatus(
+                id: 1,
+                connected: true,
+                state: 'RUNNING',
+                currentPrint: print,
+                coverUrl: '/api/v1/printers/1/cover',
+              ),
+            ),
+          ),
+        );
+        // Not settled: a running print never holds still.
+        await tester.pump();
+        await tester.pump();
+        return coverSource(tester).url;
+      }
+
+      expect(await address('Vase'), isNot(await address('Benchy')));
     });
 
     testWidgets('an API key signs the cover with a header, not a token', (
@@ -5979,7 +8237,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the right head\'s sheet shows its own nozzle, at text scale '
           '$scale', (tester) async {
         await openTile(
@@ -6301,7 +8559,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the air-duct switch stays inside the temperature sheet at '
           'text $scale', (tester) async {
         await pumpAt(tester, scale);
@@ -6329,7 +8587,9 @@ void main() {
         }
       });
 
-      if (scale == 1.0) {
+      // Not a text-size test (it pumps its own card at the default size), so one
+      // of the runs is enough.
+      if (scale == testTextScales.first) {
         testWidgets('a chamber target held by the cooling duct takes no '
             'keyboard focus', (tester) async {
           tester.view.physicalSize = const Size(411, 2400);
@@ -6547,7 +8807,7 @@ void main() {
       expect(find.textContaining('Asystent'), findsNothing);
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the folded fault panel is its header target, edge to edge, '
           'at text scale $scale', (tester) async {
         tester.view.physicalSize = const Size(411, 3000);
@@ -6596,7 +8856,7 @@ void main() {
       });
     }
 
-    for (final scale in [1.0, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the fault panel is made of 48 dp targets at text scale '
           '$scale', (tester) async {
         tester.view.physicalSize = const Size(411, 3000);
@@ -6973,14 +9233,14 @@ void main() {
       ],
     );
 
-    testWidgets('the collapsed OFFLINE card still offers the acknowledgement', (
+    testWidgets('the offline card still offers the acknowledgement', (
       tester,
     ) async {
       final commands = RecordingCommands();
       await tester.pumpWidget(cards(commands));
       await tester.pumpAndSettle();
 
-      expect(find.text(pl.statusOffline), findsOneWidget);
+      expect(offlineGlyph, findsOneWidget);
       expect(find.text(pl.plateClearBadge), findsOneWidget);
 
       await tester.tap(find.byTooltip(pl.plateClearAction));
@@ -7014,7 +9274,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(commands.calls, ['clearPlate:4']);
-        expect(find.textContaining('Zaktualizuj bambuddy'), findsOneWidget);
+        expect(find.text(pl.plateClearNeedsOnline), findsOneWidget);
         // The reachable printer keeps it: that half worked on every server.
         expect(find.text(pl.plateClearBadge), findsOneWidget);
         expect(find.byTooltip(pl.plateClearAction), findsOneWidget);
@@ -7071,7 +9331,7 @@ void main() {
       // The latch still flipped: the card comes back without the button.
       onScreen.value = true;
       await tester.pumpAndSettle();
-      expect(find.text(pl.statusOffline), findsOneWidget);
+      expect(offlineGlyph, findsOneWidget);
       expect(find.byTooltip(pl.plateClearAction), findsNothing);
     });
 
@@ -7092,7 +9352,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text(pl.statusOffline), findsOneWidget);
+        expect(offlineGlyph, findsOneWidget);
         expect(find.text(pl.plateClearBadge), findsNothing);
       },
     );
@@ -7405,6 +9665,29 @@ void main() {
       expect(repo.created.single.filament, 'PLA');
       expect(repo.created.single.temp, 45);
       expect(find.text(pl.ctrlDryScheduled), findsOneWidget);
+    });
+
+    testWidgets('dismissed just before the schedule is saved, only the sheet '
+        'goes', (tester) async {
+      final repo = _StubScheduledDrying()..createGate = Completer<void>();
+
+      await pumpCard(tester, repo);
+      await tester.tap(find.text(pl.ctrlDry));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(pl.ctrlDryStartAfter));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(pl.ctrlDrySchedule));
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(byLogId('sheet.drying'), findsOneWidget);
+      repo.createGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(repo.created, hasLength(1));
+      expect(byLogId('sheet.drying'), findsNothing);
+      expect(find.byType(PrinterCard), findsOneWidget);
     });
 
     testWidgets('a refused schedule takes the mode away with the picker', (
@@ -7924,33 +10207,90 @@ void main() {
       expect(find.text('DYSZA'), findsNothing);
     });
 
-    testWidgets('toggling an offline card moves nothing on its first line', (
+    testWidgets('an offline card is the same row, collapsed or not', (
       tester,
     ) async {
       const offline = PrinterWithStatus(
         printer: Printer(id: 4, name: 'X1C Hala'),
         status: PrinterStatus(id: 4, connected: false),
       );
-      await pumpToggleable(tester, offline);
-      final collapsed = firstLine(
-        tester,
-        name: 'X1C Hala',
-        chip: 'OFFLINE',
-        button: 'Rozwiń kartę',
-      );
-
-      await tester.tap(find.byTooltip(pl.printerCardExpand));
-      await tester.pump();
-
-      expectSameLine(
-        collapsed,
-        firstLine(
-          tester,
-          name: 'X1C Hala',
-          chip: 'OFFLINE',
-          button: 'Zwiń kartę',
+      final plug = smartPlugsProvider.overrideWith(
+        () => _StubSmartPlugsNotifier(
+          SmartPlugsState(
+            plugs: const [
+              SmartPlug(id: 10, name: 'Szafa', printerId: 4, enabled: true),
+            ],
+            statuses: {10: SmartPlugStatus(state: 'OFF', reachable: true)},
+          ),
         ),
       );
+      final looks = <List<Rect>>[];
+      for (final collapsed in [true, false]) {
+        await tester.pumpWidget(
+          _scope(
+            Scaffold(
+              body: SingleChildScrollView(
+                child: PrinterCard(
+                  item: offline,
+                  collapsed: collapsed,
+                  onCollapsedChanged: (_) {},
+                ),
+              ),
+            ),
+            extra: [plug],
+          ),
+        );
+        await tester.pump();
+        expect(find.byTooltip(pl.printerCardExpand), findsNothing);
+        expect(find.byTooltip(pl.printerCardCollapse), findsNothing);
+        looks.add([
+          for (final part in [
+            find.byType(PrinterCard),
+            find.byIcon(Icons.wifi_off),
+            find.text('X1C Hala'),
+            byLogId('printer.smart_plug'),
+            byLogId('printer.menu'),
+          ])
+            tester.getRect(part),
+        ]);
+      }
+      expect(looks.first, looks.last);
+    });
+
+    testWidgets('a card collapsed before it went offline is collapsed again '
+        'once the printer is back', (tester) async {
+      final item = ValueNotifier(
+        const PrinterWithStatus(
+          printer: Printer(id: 4, name: 'X1C Hala'),
+          status: PrinterStatus(id: 4, connected: false),
+        ),
+      );
+      addTearDown(item.dispose);
+      await tester.pumpWidget(
+        _scope(
+          Scaffold(
+            body: ValueListenableBuilder(
+              valueListenable: item,
+              builder: (_, it, _) => PrinterCard(
+                item: it,
+                collapsed: true,
+                onCollapsedChanged: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.byIcon(Icons.wifi_off), findsOneWidget);
+
+      item.value = const PrinterWithStatus(
+        printer: Printer(id: 4, name: 'X1C Hala'),
+        status: PrinterStatus(id: 4, connected: true, state: 'IDLE'),
+      );
+      await tester.pump();
+
+      expect(find.byIcon(Icons.wifi_off), findsNothing);
+      expect(find.byTooltip(pl.printerCardExpand), findsOneWidget);
+      expect(find.text(pl.detailsShow), findsNothing);
     });
 
     group('the temperature tiles on a narrow phone', () {
@@ -7980,9 +10320,8 @@ void main() {
 
       // Width, text scale, columns the grid must pick, tile height measured.
       for (final (width, scale, columns, height) in [
-        (320.0, 1.0, 2, 88.0),
-        (320.0, 1.3, 2, 100.0),
-        (360.0, 2.0, 1, 129.0),
+        (320.0, testTextScales.first, 2, 102.0),
+        (360.0, testTextScales.last, 1, 129.0),
       ]) {
         testWidgets(
           '${width.round()} dp at text scale $scale: $columns column(s), the '
@@ -8139,8 +10478,8 @@ void main() {
         // Without the permission the same width gives two.
         expect(columns(296, 1.0, row: false), 2);
         // A larger text size drops the row, a still larger one the grid.
-        expect(columns(296, 1.3), 2);
-        expect(columns(296, 2.0), 1);
+        expect(columns(296, testTextScales.first), 2);
+        expect(columns(296, testTextScales.last), 1);
         // A longer first line (a pictogram and a rack position) than a third of
         // the card has room for.
         expect(columns(296, 1.0, lead: 60), 2);
@@ -8155,13 +10494,13 @@ void main() {
           digits: digits,
           leads: [15],
           setpoint: setpoint,
-          scaler: TextScaler.linear(0.85),
+          scaler: TextScaler.linear(smallestTextScale),
           textDirection: TextDirection.ltr,
         );
         final number = TextPainter(
           text: const TextSpan(text: '000°', style: setpoint),
           textDirection: TextDirection.ltr,
-          textScaler: TextScaler.linear(0.85),
+          textScaler: TextScaler.linear(smallestTextScale),
         )..layout();
         // The first line of a two-column tile: the lead, the gaps, the 12 dp
         // arrow the Icon draws whatever the scale, and the number.
@@ -8201,6 +10540,7 @@ void main() {
         PrinterWithStatus item, {
         double width = 412,
         double scale = 1.0,
+        Locale? locale,
       }) async {
         tester.view.physicalSize = Size(width, 2400);
         tester.view.devicePixelRatio = 1;
@@ -8212,8 +10552,12 @@ void main() {
                 data: MediaQuery.of(
                   context,
                 ).copyWith(textScaler: TextScaler.linear(scale)),
-                child: Scaffold(
-                  body: SingleChildScrollView(child: PrinterCard(item: item)),
+                child: Localizations.override(
+                  context: context,
+                  locale: locale,
+                  child: Scaffold(
+                    body: SingleChildScrollView(child: PrinterCard(item: item)),
+                  ),
                 ),
               ),
             ),
@@ -8250,7 +10594,7 @@ void main() {
       });
 
       testWidgets('a larger text size drops the row to a grid', (tester) async {
-        await pumpCard(tester, card(idle), scale: 2.0);
+        await pumpCard(tester, card(idle), scale: testTextScales.last);
 
         final rects = tileRects(tester, ids);
         expect({for (final r in rects) r.top.round()}.length, greaterThan(1));
@@ -8424,13 +10768,36 @@ void main() {
             'nozzle_2_target': 0.0,
           }, model: 'X2D'),
           width: 240,
-          scale: 2.0,
+          scale: testTextScales.last,
         );
 
         // Any overflow fails pumpCard; the marks are still whole.
         expect(find.text(pl.extruderLeftShort), findsOneWidget);
         expect(find.text(pl.extruderRightShort), findsOneWidget);
       });
+
+      testWidgets(
+        'the details toggle holds in Czech, whose units take spaces',
+        (tester) async {
+          await pumpCard(
+            tester,
+            card({
+              ...idle,
+              'nozzle_2': 24.0,
+              'nozzle_2_target': 0.0,
+            }, model: 'X2D'),
+            width: 240,
+            scale: testTextScales.last,
+            locale: const Locale('cs'),
+          );
+
+          // Any overflow fails pumpCard; the toggle is still whole.
+          expect(
+            find.text(lookupAppLocalizations(const Locale('cs')).detailsShow),
+            findsOneWidget,
+          );
+        },
+      );
 
       test('the pictograms and their marks', () {
         expect(
@@ -8492,6 +10859,7 @@ void main() {
         PrinterWithStatus item, {
         required bool collapsed,
         List<Override> extra = const [],
+        bool apiKeySession = false,
       }) async {
         tester.view.physicalSize = const Size(360, 2000);
         tester.view.devicePixelRatio = 1;
@@ -8502,7 +10870,7 @@ void main() {
               builder: (context) => MediaQuery(
                 data: MediaQuery.of(
                   context,
-                ).copyWith(textScaler: const TextScaler.linear(2)),
+                ).copyWith(textScaler: TextScaler.linear(testTextScales.last)),
                 child: Scaffold(
                   body: SingleChildScrollView(
                     child: PrinterCard(
@@ -8515,6 +10883,7 @@ void main() {
               ),
             ),
             extra: extra,
+            apiKeySession: apiKeySession,
           ),
         );
         await tester.pump();
@@ -8540,7 +10909,7 @@ void main() {
         expect(find.text(pl.ctrlLight), findsOneWidget);
       });
 
-      testWidgets('an offline card keeps plug, status and toggle on one line', (
+      testWidgets('an offline card keeps plug and menu on one line', (
         tester,
       ) async {
         const item = PrinterWithStatus(
@@ -8558,16 +10927,52 @@ void main() {
           ],
         );
 
-        expect(find.text(pl.statusOffline), findsOneWidget);
-        expect(find.byTooltip(pl.printerCardCollapse), findsOneWidget);
+        expect(offlineGlyph, findsOneWidget);
+        final menu = tester.getCenter(byLogId('printer.menu')).dy;
+        expect(tester.getCenter(byLogId('printer.smart_plug')).dy, menu);
+        expect(find.byTooltip(pl.printerCardCollapse), findsNothing);
       });
 
-      // The header reserves the leading square's width by name, and this is the
-      // case that spends every pixel of what is left: plug, status and toggle
-      // take their whole budget, so the name lands exactly on its floor. A
-      // square built to a number the budget does not know about comes out of
-      // this 48 — it was 46 while the tile said 36 and the budget said 34.
-      testWidgets('the name keeps its floor when the buttons take it all', (
+      testWidgets('the name gets the room of a plug that is not there', (
+        tester,
+      ) async {
+        const item = PrinterWithStatus(
+          printer: Printer(id: 1, name: 'X1C Warsztat z bardzo długą nazwą'),
+          status: PrinterStatus(id: 1, connected: false),
+        );
+        await pumpNarrow(tester, item, collapsed: false);
+        final name = tester.getRect(find.text(item.printer.name));
+        final menu = tester.getRect(byLogId('printer.menu'));
+        expect(menu.left - name.right, lessThanOrEqualTo(12));
+      });
+
+      testWidgets('with no menu the plug stands where the menu would', (
+        tester,
+      ) async {
+        const item = PrinterWithStatus(
+          printer: Printer(id: 1, name: 'X1C'),
+          status: PrinterStatus(id: 1, connected: false),
+        );
+        final plug = [
+          smartPlugsProvider.overrideWith(
+            () => _StubSmartPlugsNotifier(_plugState()),
+          ),
+        ];
+        await pumpNarrow(tester, item, collapsed: false, extra: plug);
+        final edge = tester.getRect(byLogId('printer.menu')).right;
+        await tester.pumpWidget(const SizedBox.shrink());
+        await pumpNarrow(
+          tester,
+          item,
+          collapsed: false,
+          extra: plug,
+          apiKeySession: true,
+        );
+        expect(byLogId('printer.menu'), findsNothing);
+        expect(tester.getRect(byLogId('printer.smart_plug')).right, edge);
+      });
+
+      testWidgets('the name keeps its floor beside the plug and the menu', (
         tester,
       ) async {
         const item = PrinterWithStatus(
@@ -8634,11 +11039,17 @@ void main() {
       await tester.pumpWidget(card(item));
 
       expect(find.text('IDLE'), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(
+        find.descendant(
+          of: byLogId('sheet.drying'),
+          matching: find.byType(LinearProgressIndicator),
+        ),
+        findsNothing,
+      );
       expect(find.byIcon(Icons.print_outlined), findsOneWidget);
     });
 
-    testWidgets('an offline printer collapses to its name and OFFLINE', (
+    testWidgets('an offline printer keeps its name and the word offline', (
       tester,
     ) async {
       const item = PrinterWithStatus(
@@ -8650,11 +11061,21 @@ void main() {
           progress: 40,
         ),
       );
+      final handle = tester.ensureSemantics();
       await tester.pumpWidget(card(item));
 
-      expect(find.text(pl.statusOffline), findsOneWidget);
+      expect(offlineGlyph, findsOneWidget);
+      // The glyph is a picture: a reader gets the word.
+      expect(find.bySemanticsLabel(pl.notifOfflineTitle), findsOneWidget);
+      handle.dispose();
       expect(find.text('RUNNING'), findsNothing);
-      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(
+        find.descendant(
+          of: byLogId('sheet.drying'),
+          matching: find.byType(LinearProgressIndicator),
+        ),
+        findsNothing,
+      );
     });
 
     testWidgets('an active fault takes the place of the printer glyph', (
@@ -8684,9 +11105,7 @@ void main() {
         inertStatusesOverride,
       ];
 
-      testWidgets('is flagged in place of the glyph, offline too', (
-        tester,
-      ) async {
+      testWidgets('of an offline printer is offered at once', (tester) async {
         const item = PrinterWithStatus(
           printer: Printer(id: 4, name: 'X2D-3DP'),
           status: PrinterStatus(
@@ -8698,11 +11117,9 @@ void main() {
         await tester.pumpWidget(card(item, extra: gate()));
         await tester.pumpAndSettle();
 
-        expect(find.text(pl.statusOffline), findsOneWidget);
-        expect(find.byTooltip(pl.plateClearBadge), findsOneWidget);
-        expect(find.byIcon(Icons.layers_clear_outlined), findsOneWidget);
-        // The acknowledgement itself stays behind the expand button.
-        expect(find.byTooltip(pl.plateClearAction), findsNothing);
+        expect(offlineGlyph, findsOneWidget);
+        // No expand button to keep it behind.
+        expect(find.byTooltip(pl.plateClearAction), findsOneWidget);
       });
 
       testWidgets('gives way to a fault when both apply', (tester) async {
@@ -9114,7 +11531,7 @@ void main() {
       }
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the widest row lays out at ${scale}x text', (tester) async {
         // The longest label of the five, on a 360 dp phone.
         tester.view.physicalSize = const Size(360, 1600);

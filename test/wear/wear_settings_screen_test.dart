@@ -63,10 +63,11 @@ void main() {
     WidgetTester tester, {
     WatchConfig? offered,
     String? serverVersion,
+    Widget home = const WearSettingsScreen(),
   }) async {
     final container = await pumpWear(
       tester,
-      const WearSettingsScreen(),
+      home,
       overrides: [
         serverProfileProvider.overrideWith(() => profile),
         watchConfigSyncProvider.overrideWithValue(sync),
@@ -182,6 +183,35 @@ void main() {
     // `ref` on a disposed widget throws rather than no-oping, so an unguarded
     // continuation lands here as a test failure.
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('swiped away before the switch is written, it leaves the screen '
+      'under it open', (tester) async {
+    final gate = Completer<void>();
+    sync = FakeWatchConfigSync(applyGate: gate);
+    await pumpSettings(
+      tester,
+      offered: _configFor('garage', label: 'Garage'),
+      home: const Text('printers'),
+    );
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(builder: (_) => const WearSettingsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tapOnWatch(tester, find.text(pl.wearFromPhoneUse));
+    await tester.pump();
+
+    navigator.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(sync.applied, hasLength(1));
+    expect(find.text('printers'), findsOneWidget);
   });
 
   testWidgets('says nothing about an offer for the server already running', (

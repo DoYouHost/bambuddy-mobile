@@ -15,6 +15,7 @@ import 'package:bambuddy_mobile/features/queue/queue_history.dart';
 import 'package:bambuddy_mobile/features/queue/queue_mapping_sheet.dart';
 import 'package:bambuddy_mobile/features/queue/queue_providers.dart';
 import 'package:bambuddy_mobile/features/queue/queue_screen.dart';
+import 'package:bambuddy_mobile/l10n/app_localizations.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -60,14 +61,6 @@ QueueItem _demoItem({
   'print_time_seconds': 5520,
   'filament_used_grams': 42.3,
 });
-
-/// A printer whose finished job still sits on the plate.
-class _DirtyPlateStatuses extends PrinterStatusesNotifier {
-  @override
-  Map<int, PrinterStatus> build() => const {
-    1: PrinterStatus(id: 1, connected: true, awaitingPlateClear: true),
-  };
-}
 
 class _FailingQueue extends QueueNotifier {
   @override
@@ -276,7 +269,11 @@ Future<void> main() async {
     'queue, plate-clear confirmation of the start flow',
     overrides: [
       requirePlateClearProvider.overrideWithValue(const AsyncData(true)),
-      printerStatusesProvider.overrideWith(_DirtyPlateStatuses.new),
+      printerStatusesProvider.overrideWith(
+        () => FixedStatuses.of(const [
+          PrinterStatus(id: 1, connected: true, awaitingPlateClear: true),
+        ]),
+      ),
     ],
     home: () => const QueueScreen(),
     arrange: (tester) async {
@@ -387,6 +384,41 @@ Future<void> main() async {
   );
 
   a11ySurface(
+    'queue, sort menu',
+    home: () => const QueueScreen(),
+    arrange: (tester) async {
+      await tester.tap(byLogId('queue.sort'));
+      await tester.pumpAndSettle();
+    },
+    shows: find.text(pl.queueSortPrintTime),
+  );
+
+  // The demo's "Cable clip (all versions)" is offered in two models, so its time
+  // is the button that opens each model's.
+  a11ySurface(
+    'queue, time per printer model',
+    home: () => const QueueScreen(),
+    arrange: (tester) async {
+      // The list builds what fits, and at large text job 109 is below it.
+      await tester.scrollUntilVisible(
+        byLogId('queue.times'),
+        300,
+        scrollable: find
+            .descendant(
+              of: find.byType(ReorderableListView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.ensureVisible(byLogId('queue.times'));
+      await tester.pumpAndSettle();
+      await tester.tap(byLogId('queue.times'));
+      await tester.pumpAndSettle();
+    },
+    shows: find.text(pl.queueTimesTitle),
+  );
+
+  a11ySurface(
     'queue history, sort menu',
     home: () => const QueueScreen(),
     arrange: (tester) async {
@@ -468,14 +500,19 @@ Future<void> main() async {
 
   a11ySurface(
     'bulk edit, a change picked',
+    alsoIn: const ['fr'],
     home: () => const QueueBulkEditScreen(itemIds: [101, 102]),
     arrange: (tester) async {
-      await tester.tap(
-        find.descendant(
-          of: byLogId('queue_bulk.timelapse'),
-          matching: find.text(pl.commonOn),
-        ),
+      final row = byLogId('queue_bulk.timelapse');
+      // Read off the screen: this surface also runs in French.
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(Scaffold).first),
       );
+      final on = find.descendant(of: row, matching: find.text(l10n.commonOn));
+      // At large text the toggles above stack, which pushes this one down.
+      await tester.ensureVisible(on);
+      await tester.pumpAndSettle();
+      await tester.tap(on);
       await tester.pumpAndSettle();
     },
     shows: find.text(pl.queueBulkApply),

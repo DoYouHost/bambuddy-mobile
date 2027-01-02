@@ -13,6 +13,10 @@ String aiDetectionLabel(AppLocalizations l10n, AiDetectionClass cls) =>
       AiDetectionClass.warning => l10n.aiDetectionWarning,
       AiDetectionClass.failure => l10n.aiDetectionFailure,
       AiDetectionClass.error => l10n.aiDetectionNotChecking,
+      // Reaches here only where `detectionPauseProvider` finds no pause: its
+      // camera is live again and the server's next check is due, or the roster
+      // or the status is behind.
+      AiDetectionClass.paused ||
       AiDetectionClass.unknown => l10n.aiDetectionStarting,
     };
 
@@ -31,7 +35,7 @@ String aiDetectionSentence(AppLocalizations l10n, AiDetection detection) {
       return reason == null || reason.isEmpty
           ? l10n.aiDetectionTipErrorNoReason
           : l10n.aiDetectionTipError(reason);
-    case AiDetectionClass.unknown:
+    case AiDetectionClass.paused || AiDetectionClass.unknown:
       return l10n.aiDetectionTipStarting;
     case AiDetectionClass.safe ||
         AiDetectionClass.warning ||
@@ -69,7 +73,7 @@ PrintMetaItem? aiDetectionMetaItem(
       AiDetectionClass.warning => t.warningInk,
       AiDetectionClass.safe => t.accentGreenInk,
       AiDetectionClass.error => t.accentOrangeInk,
-      AiDetectionClass.unknown => null,
+      AiDetectionClass.paused || AiDetectionClass.unknown => null,
     },
     semanticLabel: sentence,
     tooltip: sentence,

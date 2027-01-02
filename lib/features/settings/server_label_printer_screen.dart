@@ -10,7 +10,7 @@ import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/api_failure_snack.dart';
 import '../common/dash_async.dart';
-import 'queue_settings_providers.dart';
+import 'server_settings_lock.dart';
 
 /// The network label printer the bambuddy server prints on (server #3612), the
 /// web's Settings → Label printer. A server setting, shared by every user — the
@@ -181,17 +181,17 @@ class _FormState extends ConsumerState<_Form> {
       _note = null;
     });
     try {
-      settings.adopt(await repository.updateSaying(changes));
+      settings.adopt(await repository.updateSaying(changes), from: repository);
       // Whether printing is offered anywhere comes from the flags.
       container.invalidate(serverLabelFlagsProvider);
-      if (mounted) messenger.snack(l10n.serverLabelPrinterSaved);
+      messenger.snack(l10n.serverLabelPrinterSaved);
     } on AppApiException catch (e) {
       // A 422 names what is wrong with the address.
       final detail = e.statusCode == 400 || e.statusCode == 422
           ? serverSaid(e)
           : null;
       showApiFailure(
-        mounted ? messenger : null,
+        messenger,
         e,
         l10n,
         action: 'server_label_printer.save',
@@ -210,8 +210,8 @@ class _FormState extends ConsumerState<_Form> {
     final t = DashTokens.of(context);
     final l10n = AppLocalizations.of(context);
     // Unresolved is not writable, as on the queue settings.
-    final lock = ref.watch(queueSettingsLockProvider).value;
-    final writable = lock == QueueSettingsLock.none;
+    final lock = ref.watch(serverSettingsLockProvider).value;
+    final writable = lock == ServerSettingsLock.none;
     final on = writable && _draft.isOn;
     final busy = _testing || _saving;
     final changed = _draft.changesFrom(widget.saved).isNotEmpty;
@@ -243,18 +243,14 @@ class _FormState extends ConsumerState<_Form> {
       ],
     );
 
+    final newStock = ref.watch(labelStock141Provider).orFalse;
+
     return ListView(
       // Pulls even when the form fits the screen.
       physics: const AlwaysScrollableScrollPhysics(),
       padding: screenListPadding(context),
       children: [
-        if (switch (lock) {
-              QueueSettingsLock.apiKey => l10n.queueSettingsReadOnlyApiKey,
-              QueueSettingsLock.permission =>
-                l10n.queueSettingsReadOnlyPermission,
-              QueueSettingsLock.none || null => null,
-            }
-            case final reason?) ...[
+        if (lock.reason(l10n) case final reason?) ...[
           InlineNote(reason, icon: Icons.lock_outline),
           const SizedBox(height: DashSpace.md),
         ],
@@ -288,7 +284,11 @@ class _FormState extends ConsumerState<_Form> {
           'server_label_printer.model',
           l10n.serverLabelPrinterModel,
           _draft.model,
-          {for (final m in serverLabelPrinterModels) m: m},
+          {
+            for (final m in serverLabelPrinterModels)
+              if (m != labelModelSince141 || m == _draft.model || newStock)
+                m: m,
+          },
           enabled: on,
           onPick: (v) => _change(_draft.copyWith(model: v)),
         ),
@@ -297,7 +297,13 @@ class _FormState extends ConsumerState<_Form> {
           'server_label_printer.tape',
           l10n.serverLabelPrinterTape,
           _draft.tape,
-          {for (final tape in labelTapes) tape.id: tape.label},
+          {
+            for (final tape in labelTapes)
+              if (tape.id != labelTapeSince141 ||
+                  tape.id == _draft.tape ||
+                  newStock)
+                tape.id: tape.label,
+          },
           enabled: on,
           onPick: (v) => _change(_draft.copyWith(tape: v)),
         ),

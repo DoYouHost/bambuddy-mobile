@@ -66,6 +66,7 @@ void main() {
       tester,
       const FileManagerScreen(),
       overrides: [
+        credentialsStoreProvider.overrideWithValue(InMemoryCredentialsStore()),
         apiClientProvider.overrideWith((ref) {
           final profile = ref.watch(serverProfileProvider)!;
           return ApiClient(

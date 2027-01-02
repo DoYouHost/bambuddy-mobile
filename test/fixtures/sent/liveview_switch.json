@@ -1,0 +1,10 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/printers/6/camera/liveview",
+    "body": null,
+    "query": {
+      "camera": "birdseye"
+    }
+  }
+]

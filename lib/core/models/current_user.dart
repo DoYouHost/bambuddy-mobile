@@ -103,9 +103,9 @@ class CurrentUser {
   /// string exactly, with no wildcard form, so neither do we.
   ///
   /// Careful with a session authenticated by an API key — what [permissions]
-  /// holds there depends on the server generation. A server up to 1.2.5.x
+  /// holds there depends on the server generation. A server up to 1.2.5.2
   /// describes a key as an admin holding every permission, so this says yes to
-  /// everything; 1.2.6+ reports what the key can genuinely exercise
+  /// everything; 1.2.5.3+ reports what the key can genuinely exercise
   /// (`backend/app/api/routes/auth.py::_api_key_to_user_response`). Neither is
   /// a substitute for the gate: the routes refuse a key every administrative
   /// permission outright, whatever it was told. Anything gating on
@@ -154,7 +154,7 @@ abstract final class Permissions {
   /// **An API-key session holds read and run, never write** (server 1.2.5.3+):
   /// `PIPELINES_WRITE` is outside the key scope allowlist in `core/auth.py`,
   /// and that gate is allowlist-only, so it is a 403 on every version. Up to
-  /// 1.2.5.x `/auth/me` claimed otherwise. Gate on
+  /// 1.2.5.2 `/auth/me` claimed otherwise. Gate on
   /// `canRunPipelinesProvider` / `canWritePipelinesProvider`, not on
   /// [CurrentUser.can] alone.
   static const pipelinesRead = 'pipelines:read';

@@ -2,14 +2,16 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/diagnostics/notif_probe.dart';
 import 'package:bambuddy_mobile/core/format/datetime_format.dart';
 import 'package:bambuddy_mobile/core/models/next_pause.dart';
+import 'package:bambuddy_mobile/core/models/printer_provider.dart';
+import 'package:bambuddy_mobile/core/models/plate_check.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/notifications/hms_catalog.dart';
 import 'package:bambuddy_mobile/core/notifications/notification_prefs.dart';
 import 'package:bambuddy_mobile/core/notifications/notification_service.dart';
-import 'package:bambuddy_mobile/core/notifications/background_api.dart';
 import 'package:bambuddy_mobile/features/notifications/low_stock.dart';
 import 'package:bambuddy_mobile/features/notifications/print_monitor.dart';
 import 'package:flutter/widgets.dart';
@@ -34,6 +36,7 @@ PrinterStatus _status({
   String? name,
   bool? connected,
   int? layerNum,
+  int? totalLayers,
   int? stgCur,
   bool? awaitingPlateClear,
   List<HmsError>? hms,
@@ -50,6 +53,7 @@ PrinterStatus _status({
   currentPrint: job,
   connected: connected,
   layerNum: layerNum,
+  totalLayers: totalLayers,
   stgCur: stgCur,
   awaitingPlateClear: awaitingPlateClear,
   hmsErrors: hms,
@@ -128,7 +132,7 @@ void main() {
   PrintMonitor monitor(RecordingNotifications fake, {bool use24Hour = true}) =>
       PrintMonitor(
         fake,
-        serverUrl: _server,
+        serverId: serverTag(_server),
         l10n: () => en,
         formats: () =>
             DateTimeFormats.forTest(locale: 'en_US', use24Hour: use24Hour),
@@ -186,7 +190,7 @@ void main() {
     addTearDown(() => DateTimeFormats.rememberSystemClock(null));
 
     final fake = RecordingNotifications();
-    PrintMonitor(fake, serverUrl: _server, l10n: () => en).update({
+    PrintMonitor(fake, serverId: serverTag(_server), l10n: () => en).update({
       1: _status(
         state: 'RUNNING',
         progress: 42,
@@ -351,10 +355,11 @@ void main() {
     });
   });
 
-  // `remaining_time` is zero in three different situations and the server never
-  // sends null for a printing machine (`PrinterState` defaults it to 0), so the
-  // number alone cannot say which one this is. Progress is the second half of
-  // the answer, and each group below pins one reading of the pair.
+  // `remaining_time` is zero in several situations (heating, a provider that
+  // never fills it, a Bambu's last minute) and the server never sends null for
+  // a printing machine (`PrinterState` defaults it to 0). The app reads every
+  // zero as "no estimate", whatever the progress or the layer counts, as the web
+  // does; each test below pins one of those situations.
   group('a zero in remaining_time', () {
     testAt('heating does not take the lead from a print about to finish', (_) {
       final fake = RecordingNotifications();
@@ -394,7 +399,7 @@ void main() {
       expect(fake.lastBody, isNot(contains('soon')));
     });
 
-    testAt('the last minute of a print keeps the lead', (_) {
+    testAt('a zero estimate does not take the lead from a real one', (_) {
       final fake = RecordingNotifications();
       final m = monitor(fake);
       m.update({
@@ -408,25 +413,36 @@ void main() {
         2: _status(
           id: 2,
           state: 'RUNNING',
-          progress: 99,
+          progress: 5,
           remaining: 0,
-          name: 'P1S',
+          layerNum: 5,
+          totalLayers: 157,
+          name: 'Centauri',
         ),
       });
 
-      // The same zero as the heating case above, and the opposite answer: this
-      // one really is the next to finish.
-      expect(fake.lastBody, contains('P1S (99%'));
-      expect(fake.lastProgress, 99);
+      // Zero is "no estimate" whatever the percentage, as on the web; ranked as
+      // "next to finish" it announced a 5 % print as imminent.
+      expect(fake.lastBody, contains('X1 Carbon (40%'));
+      expect(fake.lastProgress, 40);
     });
 
-    testAt('the last minute of a print reads "soon", not a clock time', (_) {
+    testAt('a running print with a zero estimate shows no ETA (issue 89)', (_) {
       final fake = RecordingNotifications();
       monitor(fake).update({
-        1: _status(state: 'RUNNING', progress: 99, remaining: 0, job: 'cube'),
+        1: _status(
+          state: 'RUNNING',
+          progress: 5,
+          remaining: 0,
+          layerNum: 5,
+          totalLayers: 157,
+          job: 'cube',
+        ),
       });
 
-      expect(fake.lastBody, contains('ETA soon'));
+      expect(fake.lastBody, isNot(contains('ETA')));
+      expect(fake.lastBody, isNot(contains('soon')));
+      expect(fake.lastBody, contains('5%'));
     });
 
     testAt('one printer, still heating: the bar animates, the ETA stays', (_) {
@@ -642,9 +658,11 @@ void main() {
     RecordingNotifications fake, {
     TimerFactory? timer,
     String? Function(HmsError)? hmsDescribe,
+    PrinterProvider? Function(int)? providerOf,
   }) => PrintMonitor(
     fake,
-    serverUrl: _server,
+    serverId: serverTag(_server),
+    providerOf: providerOf,
     prefs: _allOn,
     l10n: () => en,
     timerFactory: timer,
@@ -713,7 +731,7 @@ void main() {
       NotificationPrefs? prefs,
     }) => PrintMonitor(
       fake,
-      serverUrl: _server,
+      serverId: serverTag(_server),
       prefs:
           prefs ??
           NotificationPrefs(
@@ -1192,6 +1210,154 @@ void main() {
     },
   );
 
+  // What an OctoPrint, and a Klipper whose G-code names no layers, send for the
+  // whole job.
+  PrinterStatus layerless(double progress, {int stage = -1, int total = 0}) =>
+      _status(
+        state: 'RUNNING',
+        job: 'x',
+        progress: progress,
+        layerNum: 0,
+        totalLayers: total,
+        stgCur: stage,
+      );
+
+  PrintMonitor monitorOf(RecordingNotifications fake, PrinterProvider p) =>
+      monitorAll(fake, providerOf: (_) => p);
+
+  testAt('milestones: a printer that is no Bambu is judged by its percent', (
+    _,
+  ) {
+    final fake = RecordingNotifications();
+    final m = monitorOf(fake, PrinterProvider.octoprint);
+    m.update({1: layerless(2)});
+    m.update({1: layerless(30)});
+    expect(alertById(fake, bandId(5))?['title'], en.notifMilestoneTitle(25));
+    // A Klipper that knows the total but never the current layer.
+    m.update({1: layerless(55, total: 120)});
+    expect(alertById(fake, bandId(5))?['title'], en.notifMilestoneTitle(50));
+  });
+
+  testAt('milestones: priming such a job mid-way latches what is past', (_) {
+    final fake = RecordingNotifications();
+    final m = monitorOf(fake, PrinterProvider.klipper);
+    m.update({1: layerless(60)});
+    m.update({1: layerless(61)});
+    expect(fake.alerts, isEmpty);
+    m.update({1: layerless(76)});
+    expect(alertById(fake, bandId(5))?['title'], en.notifMilestoneTitle(75));
+  });
+
+  testAt('milestones: a named stage still holds it', (_) {
+    final fake = RecordingNotifications();
+    final m = monitorOf(fake, PrinterProvider.klipper);
+    m.update({1: layerless(2)});
+    m.update({1: layerless(30, stage: 2)});
+    expect(fake.alerts, isEmpty);
+  });
+
+  testAt('milestones: a Bambu at layer 0 with no total yet stays held', (_) {
+    final fake = RecordingNotifications();
+    final m = monitorOf(fake, PrinterProvider.bambu);
+    m.update({1: layerless(2)});
+    m.update({1: layerless(85)});
+    expect(fake.alerts, isEmpty);
+  });
+
+  testAt('milestones: a PrusaLink threshold waits for a second frame', (_) {
+    final fake = RecordingNotifications();
+    final m = monitorOf(fake, PrinterProvider.prusalink);
+    m.update({1: layerless(2)});
+    // One stray 75 %, then the real figure: nothing.
+    m.update({1: layerless(76)});
+    m.update({1: layerless(3)});
+    expect(fake.alerts, isEmpty);
+    m.update({1: layerless(26)});
+    expect(fake.alerts, isEmpty);
+    m.update({1: layerless(27)});
+    expect(alertById(fake, bandId(5))?['title'], en.notifMilestoneTitle(25));
+  });
+
+  testAt('milestones: another printer\'s frame is no second sample', (_) {
+    final fake = RecordingNotifications();
+    final m = monitorOf(fake, PrinterProvider.prusalink);
+    final stray = layerless(76);
+    PrinterStatus other(double temp) =>
+        _status(id: 2, state: 'IDLE', temps: {'bed': temp});
+    m.update({1: layerless(2), 2: other(20)});
+    m.update({1: stray, 2: other(20)});
+    m.update({1: stray, 2: other(21)});
+    m.update({1: stray, 2: other(22)});
+    expect(fake.alerts, isEmpty);
+  });
+
+  testAt('milestones: a roster that comes late announces nothing past', (_) {
+    final fake = RecordingNotifications();
+    PrinterProvider? listed;
+    final m = monitorAll(fake, providerOf: (_) => listed);
+    m.update({1: layerless(60)});
+    listed = PrinterProvider.klipper;
+    m.update({1: layerless(61)});
+    expect(fake.alerts.where((a) => a['id'] == bandId(5)), isEmpty);
+    m.update({1: layerless(76)});
+    expect(alertById(fake, bandId(5))?['title'], en.notifMilestoneTitle(75));
+  });
+
+  // The roster lands between the first frame and the second.
+  (RecordingNotifications, PrintMonitor, void Function()) lateRoster(
+    PrinterProvider provider,
+  ) {
+    final fake = RecordingNotifications();
+    PrinterProvider? listed;
+    final m = monitorAll(fake, providerOf: (_) => listed);
+    return (fake, m, () => listed = provider);
+  }
+
+  Iterable<Object?> milestoneTitles(RecordingNotifications fake) =>
+      fake.alerts.where((a) => a['id'] == bandId(5)).map((a) => a['title']);
+
+  testAt('milestones: a crossing in the roster\'s own frame still fires', (_) {
+    final (fake, m, list) = lateRoster(PrinterProvider.klipper);
+    m.update({1: layerless(24)});
+    list();
+    m.update({1: layerless(25)});
+    expect(milestoneTitles(fake), [en.notifMilestoneTitle(25)]);
+  });
+
+  testAt('milestones: a stray frame as the roster lands silences nothing', (_) {
+    final (fake, m, list) = lateRoster(PrinterProvider.prusalink);
+    m.update({1: layerless(3)});
+    list();
+    m.update({1: layerless(76)});
+    m.update({1: layerless(26)});
+    m.update({1: layerless(27)});
+    expect(milestoneTitles(fake), [en.notifMilestoneTitle(25)]);
+  });
+
+  testAt('milestones: a percentage carried into a named stage is not past', (
+    _,
+  ) {
+    final (fake, m, list) = lateRoster(PrinterProvider.klipper);
+    m.update({1: layerless(85, stage: 2)});
+    list();
+    m.update({1: layerless(85, stage: 2)});
+    m.update({1: layerless(1)});
+    m.update({1: layerless(26)});
+    expect(milestoneTitles(fake), [en.notifMilestoneTitle(25)]);
+  });
+
+  testAt('milestones: the last job\'s 100 % is not past for a new one', (_) {
+    final (fake, m, list) = lateRoster(PrinterProvider.klipper);
+    m.update({1: _status(state: 'IDLE')});
+    final stale = layerless(100);
+    m.update({1: stale});
+    list();
+    m.update({1: stale});
+    m.update({1: layerless(1)});
+    m.update({1: layerless(26)});
+    expect(milestoneTitles(fake), [en.notifMilestoneTitle(25)]);
+  });
+
   testAt('milestones: priming mid-print still latches the thresholds', (_) {
     final fake = RecordingNotifications();
     final m = monitorAll(fake);
@@ -1226,12 +1392,36 @@ void main() {
     },
   );
 
+  testAt('plate check failed: says why, in the place of "not empty"', (_) {
+    final fake = RecordingNotifications();
+    final m = monitorAll(fake);
+    m.onPlateCheckFailed(1, ' X1C ', PlateCheckFailure.noCameraFrame);
+    final alert = alertById(fake, bandId(6))!;
+    expect(alert['title'], en.plateCheckNotRun);
+    expect(alert['body'], en.plateCheckFailedBody('X1C', en.plateCheckNoFrame));
+
+    m.onPlateCheckFailed(2, null, PlateCheckFailure.error);
+    expect(
+      alertById(fake, bandId(6, 2))!['body'],
+      contains(en.statsPrinterFallback('2')),
+    );
+
+    final quiet = RecordingNotifications();
+    PrintMonitor(
+      quiet,
+      serverId: serverTag(_server),
+      prefs: const NotificationPrefs(enabled: {}),
+      l10n: () => en,
+    ).onPlateCheckFailed(1, 'X1C', PlateCheckFailure.error);
+    expect(alertById(quiet, bandId(6)), isNull);
+  });
+
   testAt('plate not empty: respects the event being disabled in prefs', (_) {
     final fake = RecordingNotifications();
     final m = monitor(fake); // default prefs: plateNotEmpty on, but…
     final off = PrintMonitor(
       fake,
-      serverUrl: _server,
+      serverId: serverTag(_server),
       prefs: const NotificationPrefs(enabled: {}),
       l10n: () => en,
     );
@@ -1492,7 +1682,7 @@ void main() {
       String? Function(HmsError)? describe,
     }) => PrintMonitor(
       fake,
-      serverUrl: _server,
+      serverId: serverTag(_server),
       prefs: prefs,
       l10n: () => en,
       timerFactory: timers.call,
@@ -1844,7 +2034,7 @@ void main() {
       expect(timers.holds, hasLength(1));
       timers.elapseHolds();
       final alert = errorAlerts(fake).single;
-      expect(alert['payload'], 'printer:2');
+      expect(alert['payload'], startsWith('printer:2:'));
     });
 
     testAt('a switched-off type or master switch starts no hold', (_) {
@@ -2338,7 +2528,7 @@ void main() {
     final alerts = errorAlerts(fake);
     expect(alerts, hasLength(2));
     expect(alerts.map((a) => a['actions']), everyElement(isNull));
-    expect(alerts.first['payload'], 'printer:1');
+    expect(alerts.first['payload'], startsWith('printer:1:'));
   });
 
   testAt('an alert never grows more buttons than Android draws', (_) {
@@ -2602,7 +2792,7 @@ void main() {
       final fake = RecordingNotifications();
       final m = PrintMonitor(
         fake,
-        serverUrl: _server,
+        serverId: serverTag(_server),
         prefs: const NotificationPrefs(enabled: {}),
         l10n: () => en,
       )..awaitLowStockInventory();
@@ -3118,7 +3308,7 @@ void main() {
       void Function(int)? onPrintEnded,
     }) => PrintMonitor(
       LoggingNotifications(fake),
-      serverUrl: _server,
+      serverId: serverTag(_server),
       prefs: prefs,
       l10n: () => en,
       timerFactory: timer,

@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
-import '../auth/credentials_store.dart';
 import '../settings/settings_repository.dart';
 import 'session_facts.dart';
 import 'report_config.dart';
@@ -13,7 +12,7 @@ import 'ws_probe.dart';
 /// entry point the package deliberately does not carry.
 
 /// The WebSocket probe, told when a session opens and closes: it reports changes and
-/// aggregates repeats, so both moments matter (docs/logging-guide.md, "startActionRecording and the
+/// aggregates repeats, so both moments matter (docs/20-logging-guide.md, "startActionRecording and the
 /// watch socket probe").
 class WsSessionListener implements DiagnosticSessionListener {
   const WsSessionListener();
@@ -70,7 +69,7 @@ class PlayCheckProbe implements DiagnosticSessionListener {
 /// there is nothing to record into. [LogStream.action] is the stream of the one such
 /// path that is not already recording. Here, not in the package, because every
 /// argument is bambuddy's own. **Never throws**: the caller is carrying out the user's
-/// tap (docs/logging-guide.md, "startActionRecording and the watch socket probe").
+/// tap (docs/20-logging-guide.md, "startActionRecording and the watch socket probe").
 Future<BackgroundRecording?> startActionRecording({
   Future<SettingsRepository> Function() openSettings =
       SettingsRepository.opened,
@@ -86,8 +85,8 @@ Future<BackgroundRecording?> startActionRecording({
       stream: LogStream.action,
       resolveDirectory: resolveDirectory,
       loadSecrets: () => sessionSecrets(
-        profile: settings.loadProfile(),
-        credentials: SecureCredentialsStore(),
+        servers: settings.loadServers(),
+        credentials: settings.credentials,
       ),
       attachErrors: false,
     );

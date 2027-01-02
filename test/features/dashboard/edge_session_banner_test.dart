@@ -1,13 +1,15 @@
+import 'package:app_gateway/app_gateway.dart';
+import 'package:app_server/app_server.dart';
 import 'dart:convert';
 
 import 'package:bambuddy_mobile/core/api/edge_access.dart';
-import 'package:bambuddy_mobile/core/api/edge_cookie.dart';
 import 'package:bambuddy_mobile/core/api/tls_overrides.dart';
+import 'package:bambuddy_mobile/core/network/server_address.dart';
 import 'package:bambuddy_mobile/core/notifications/edge_session_alert.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/settings/settings_repository.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/edge_session_banner.dart';
-import 'package:bambuddy_mobile/features/setup/edge_sign_in_screen.dart';
+import 'package:bambuddy_mobile/features/setup/gateway_sign_in_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -16,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers.dart';
+import '../../helpers/two_addresses.dart';
 
 // The banner for a Cloudflare Access session that ended (#72), and what clears
 // it. The sign-in page is a stand-in, the cookie store a fake.
@@ -31,12 +34,15 @@ String _jwt(int exp) {
 final _valid = _jwt(DateTime.utc(2100).millisecondsSinceEpoch ~/ 1000);
 final _newer = _jwt(DateTime.utc(2101).millisecondsSinceEpoch ~/ 1000);
 
-class _Jar implements EdgeCookieJar {
-  List<String> values = const [];
+class _Jar implements GatewayCookieJar {
+  String? cookies;
   var cleared = 0;
 
   @override
-  Future<List<String>> cookies(Uri url, String name) async => values;
+  Future<String?> header(Uri url) async => cookies;
+
+  @override
+  Future<void> flush() async {}
 
   @override
   Future<void> clear() async => cleared++;
@@ -67,9 +73,10 @@ void main() {
 
   Future<void> pump(
     WidgetTester tester, {
-    EdgeAccess? saved,
+    GatewayCredential? saved,
     String? ended,
     double scale = 1.0,
+    String? server = 'https://$_host',
   }) async {
     if (saved != null) {
       await EdgeAccessStore().write(saved);
@@ -89,9 +96,19 @@ void main() {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         initialEdgeAccessProvider.overrideWithValue(saved),
+        serverProfileOverride(
+          server == null
+              ? null
+              : ServerProfile(baseUrl: server, authMode: AuthMode.none),
+        ),
+        gatewayIdentifyProvider.overrideWithValue(
+          (_, _) async => GatewayVerdict.server,
+        ),
         edgeCookieJarProvider.overrideWithValue(jar),
-        edgeSignInPageProvider.overrideWithValue((
+        signInPageProvider.overrideWithValue((
           url, {
+          required onNavigate,
+          required onOpened,
           required onLoaded,
           required onFailed,
         }) {
@@ -127,37 +144,120 @@ void main() {
     expect(banner, findsNothing);
   });
 
-  testWidgets('the token one opens the sheet, and replacing it clears it', (
+  testWidgets('the token one opens the form, and replacing it clears it', (
     tester,
   ) async {
     await pump(tester, saved: token, ended: _host);
     await tester.tap(byLogId('dashboard.edge_token_replace'));
     await tester.pumpAndSettle();
 
-    expect(byLogId('dashboard.edge_access_client_id'), findsOneWidget);
-    await tester.enterText(
-      byLogId('dashboard.edge_access_client_id'),
-      'new.access',
-    );
-    await tester.enterText(
-      byLogId('dashboard.edge_access_client_secret'),
-      'new-secret',
-    );
+    expect(byLogId('dashboard.gateway_first'), findsOneWidget);
+    await tester.enterText(byLogId('dashboard.gateway_first'), 'new.access');
+    await tester.enterText(byLogId('dashboard.gateway_second'), 'new-secret');
     await tester.pump();
-    await tester.tap(byLogId('dashboard.edge_access_save'));
+    await tester.tap(byLogId('dashboard.gateway_save'));
     await tester.pumpAndSettle();
 
     expect(
       (container.read(edgeAccessProvider)! as ServiceToken).clientId,
       'new.access',
     );
-    expect(SettingsRepository(prefs).loadEdgeSessionEnded(), isNull);
+    expect(SettingsRepository(prefs).loadEdgeSessionsEnded(), isEmpty);
     expect(byLogId('dashboard.edge_token_replace'), findsNothing);
+  });
+
+  testWidgets('another gateway opens the form too', (tester) async {
+    await pump(
+      tester,
+      saved: buildGatewayCredential(
+        preset: GatewayPreset.authentik,
+        host: _host,
+        first: 'ann',
+        second: 'pw',
+      ),
+      ended: _host,
+    );
+    await tester.tap(byLogId('dashboard.edge_token_replace'));
+    await tester.pumpAndSettle();
+    expect(byLogId('dashboard.gateway_save'), findsOneWidget);
   });
 
   testWidgets('is not there for a session of another host', (tester) async {
     await pump(tester, saved: session, ended: 'other.example.com');
     expect(banner, findsNothing);
+  });
+
+  testWidgets('is not there once the app is at another server', (tester) async {
+    for (final server in ['https://other.example.com', null]) {
+      await pump(tester, saved: session, ended: _host, server: server);
+      expect(banner, findsNothing, reason: '$server');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('is about the address in use, and mends that one', (
+    tester,
+  ) async {
+    const profile = ServerProfile(
+      id: 'srv',
+      baseUrl: 'https://remote.example.com',
+      localUrl: 'https://$_host',
+      authMode: AuthMode.none,
+    );
+    final selector = AddressSelector(
+      addresses: addressesOf(profile, ['Home']),
+      network: FakeNetwork(),
+      probe: (_) async => true,
+    );
+    addTearDown(selector.dispose);
+    await SettingsRepository(prefs).saveEdgeSessionEnded(_host);
+    final remote = ServiceToken(
+      host: 'remote.example.com',
+      clientId: 'remote',
+      clientSecret: 's',
+    );
+    await pumpPhone(
+      tester,
+      Consumer(
+        builder: (context, ref, _) {
+          container = ProviderScope.containerOf(context);
+          return const Scaffold(body: Column(children: [EdgeSessionBanner()]));
+        },
+      ),
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        serverProfileOverride(profile),
+        addressSelectorProvider.overrideWithValue(selector),
+        initialEdgeAccessProvider.overrideWithValue(remote),
+        initialLocalTlsProvider.overrideWithValue((
+          ca: null,
+          cert: null,
+          edge: token,
+        )),
+        gatewayIdentifyProvider.overrideWithValue(
+          (_, _) async => GatewayVerdict.server,
+        ),
+      ],
+    );
+    final replace = byLogId('dashboard.edge_token_replace');
+    expect(replace, findsNothing, reason: 'the other address is in use');
+
+    await selector.start();
+    await tester.pumpAndSettle();
+    await tester.tap(replace);
+    await tester.pumpAndSettle();
+    await tester.enterText(byLogId('dashboard.gateway_first'), 'new.access');
+    await tester.enterText(byLogId('dashboard.gateway_second'), 'new-secret');
+    await tester.pump();
+    await tester.tap(byLogId('dashboard.gateway_save'));
+    await tester.pumpAndSettle();
+
+    final local = container.read(addressTlsProvider(profile.localSlot)).edge;
+    expect((local! as ServiceToken).clientId, 'new.access');
+    expect(container.read(edgeAccessProvider), remote);
+    expect(replace, findsNothing);
+    // Its timers would outlive the test.
+    selector.dispose();
   });
 
   testWidgets('appears when the app itself finds out', (tester) async {
@@ -191,14 +291,14 @@ void main() {
     await tester.pump();
 
     expect(byLogId('dashboard.edge_token_replace'), findsNothing);
-    expect(SettingsRepository(prefs).loadEdgeSessionEnded(), isNull);
+    expect(SettingsRepository(prefs).loadEdgeSessionsEnded(), isEmpty);
   });
 
   testWidgets('another host recovering leaves the banner up', (tester) async {
     await pump(tester, saved: token, ended: _host);
     expect(byLogId('dashboard.edge_token_replace'), findsOneWidget);
     // This host's mark is gone from disk, but the app has not been told.
-    await SettingsRepository(prefs).saveEdgeSessionEnded(null);
+    await SettingsRepository(prefs).clearEdgeSessionEnded(_host);
 
     await tester.runAsync(() async {
       await EdgeSessionAlert(
@@ -230,18 +330,18 @@ void main() {
     await tester.tap(banner);
     await tester.pumpAndSettle();
 
-    expect(jar.cleared, 1, reason: 'a new sign-in, not the refused session');
-    expect(find.byType(EdgeSignInScreen), findsOneWidget);
+    expect(find.byType(GatewaySignInScreen), findsOneWidget);
 
-    jar.values = [_newer];
+    jar.cookies = 'CF_Authorization=$_newer';
     pageLoaded();
     await tester.pumpAndSettle();
 
     final saved = container.read(edgeAccessProvider)! as BrowserSession;
     expect(saved.cookie, _newer);
+    expect(jar.cleared, 0, reason: 'the provider still knows the person');
     expect(
-      SettingsRepository(prefs).loadEdgeSessionEnded(),
-      isNull,
+      SettingsRepository(prefs).loadEdgeSessionsEnded(),
+      isEmpty,
       reason: 'the mark is answered',
     );
     expect(banner, findsNothing);
@@ -255,7 +355,7 @@ void main() {
     await container.read(tlsIdentityProvider.notifier).setEdge(session);
     await tester.pump();
 
-    expect(SettingsRepository(prefs).loadEdgeSessionEnded(), isNull);
+    expect(SettingsRepository(prefs).loadEdgeSessionsEnded(), isEmpty);
     expect(banner, findsNothing);
   });
 
@@ -264,7 +364,28 @@ void main() {
     await container.read(tlsIdentityProvider.notifier).setEdge(null);
     await tester.pump();
 
-    expect(SettingsRepository(prefs).loadEdgeSessionEnded(), isNull);
+    expect(SettingsRepository(prefs).loadEdgeSessionsEnded(), isEmpty);
+    expect(banner, findsNothing);
+  });
+
+  testWidgets('the sign-in of another gateway is renewed the same way', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      saved: BrowserSession.fromHeader(host: _host, header: 'proxy=old'),
+      ended: _host,
+    );
+    await tester.tap(banner);
+    await tester.pumpAndSettle();
+    jar.cookies = 'proxy=new';
+    pageLoaded();
+    await tester.pumpAndSettle();
+
+    expect(
+      (container.read(edgeAccessProvider)! as BrowserSession).cookies,
+      'proxy=new',
+    );
     expect(banner, findsNothing);
   });
 
@@ -283,22 +404,19 @@ void main() {
   testWidgets('two taps in one frame open one sign-in', (tester) async {
     await pump(tester, saved: session, ended: _host);
     final press = tester
-        .widget<ButtonStyleButton>(
-          find.descendant(
-            of: banner,
-            matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
-          ),
+        .widget<InkWell>(
+          find.descendant(of: banner, matching: find.byType(InkWell)),
         )
-        .onPressed!;
+        .onTap!;
     press();
     press();
     await tester.pumpAndSettle();
 
     expect(pagesBuilt, 1);
-    expect(find.byType(EdgeSignInScreen), findsOneWidget);
+    expect(find.byType(GatewaySignInScreen), findsOneWidget);
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     for (final kind in ['session', 'token']) {
       testWidgets('fits at text scale $scale, for a $kind', (tester) async {
         tester.view.physicalSize = const Size(360 * 3, 640 * 3);

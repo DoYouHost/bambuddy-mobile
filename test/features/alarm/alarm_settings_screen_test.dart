@@ -256,7 +256,7 @@ void main() {
     });
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('lays out without overflow at text scale $scale', (
       tester,
     ) async {

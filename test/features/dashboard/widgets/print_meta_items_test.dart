@@ -68,6 +68,14 @@ void main() {
       expect(layerMetaItem(_status(layer: 0, total: 264))!.text, '0/264');
     });
 
+    test(
+      'a total of 0 is nothing to count: a Klipper that reads no layers',
+      () {
+        expect(layerMetaItem(_status(layer: 0, total: 0)), isNull);
+        expect(layerMetaItem(_status(layer: 5, total: 0)), isNull);
+      },
+    );
+
     test('a missing figure gives nothing', () {
       expect(layerMetaItem(_status(layer: 3)), isNull);
       expect(layerMetaItem(_status(total: 264)), isNull);

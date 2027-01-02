@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/diagnostics/report_config.dart';
 
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
@@ -100,7 +101,7 @@ void main() {
     posted = RecordingNotifications();
     return PrintMonitor(
       posted,
-      serverUrl: 'http://bambuddy.lan',
+      serverId: serverTag('http://bambuddy.lan'),
       prefs: NotificationPrefs(enabled: notifications, alarm: alarm),
       l10n: () => en,
       timerFactory: timers.call,

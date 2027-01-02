@@ -5,6 +5,7 @@
     <string name="widget_scan">Scan filament</string>
     <string name="widget_multi_name">Bambuddy · Printers</string>
     <string name="widget_multi_description">All printers at a glance</string>
+    <string name="widget_open_app">Open Bambuddy to see your printers here.</string>
 
     <!-- Idle/offline quips: recognizable pop-culture lines (films, memes, games)
          mapped onto 3D-printing reality. SEPARATE set from Polish (humour does not

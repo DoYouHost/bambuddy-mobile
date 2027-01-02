@@ -1,4 +1,9 @@
-import 'package:bambuddy_mobile/core/api/edge_access_probe.dart';
+import 'dart:async';
+import 'dart:io';
+
+import 'package:app_gateway/app_gateway.dart';
+import 'package:app_server/app_server.dart' show OnWifi;
+import 'package:bambuddy_mobile/core/api/tls_overrides.dart';
 import 'package:bambuddy_mobile/core/auth/auth_service.dart';
 import 'package:bambuddy_mobile/core/notifications/background_api.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
@@ -8,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers.dart';
+import '../../helpers/two_addresses.dart';
 
 /// Counts the re-logins it is asked for instead of performing any.
 class _CountingAuth extends AuthService {
@@ -17,7 +23,10 @@ class _CountingAuth extends AuthService {
   int reLogins = 0;
 
   @override
-  Future<String?> silentReLogin(String baseUrl) async {
+  Future<String?> silentReLogin(
+    String baseUrl, {
+    required String serverId,
+  }) async {
     reLogins++;
     return null;
   }
@@ -56,8 +65,53 @@ void main() {
     },
   );
 
+  test('a client made for one job waits for the address, goes home with the '
+      'sign-in and lets the network go', () async {
+    final mocked = HttpOverrides.current;
+    HttpOverrides.global = null;
+    addTearDown(() => HttpOverrides.global = mocked);
+    addTearDown(() => useTls(null, null));
+    final remote = await HeardServer.start();
+    final home = await HeardServer.start();
+    final network = FakeNetwork()..gate = Completer();
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await SettingsRepository(prefs).saveProfile(
+      ServerProfile(
+        id: 'srv',
+        baseUrl: remote.url,
+        localUrl: home.url,
+        authMode: AuthMode.apiKey,
+      ),
+    );
+    final store = InMemoryCredentialsStore()..apiKey = 'bb_key';
+    final api = (await buildBackgroundApiClient(
+      prefs,
+      credentials: store,
+      auth: _CountingAuth(store),
+      networks: FakeHomeNetworks({
+        'srv': ['Home'],
+      }),
+      network: network,
+    ))!;
+
+    final done = api.dio.post<void>('/echo');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(remote.asked + home.asked, isEmpty);
+    network.gate!.complete();
+    await done;
+    api.selector!.dispose();
+
+    expect(remote.asked, isEmpty);
+    expect(home.asked.last, 'POST /echo');
+    expect(home.secrets, ['bb_key']);
+    final reads = network.reads;
+    network.move(const OnWifi('Cafe'));
+    expect(network.reads, reads);
+  });
+
   group('the session signal', () {
-    tearDown(() => EdgeSessionSignal.listener = null);
+    tearDown(() => GatewaySessionSignal.listener = null);
 
     Future<SharedPreferences> prepared() async {
       SharedPreferences.setMockInitialValues({});
@@ -75,23 +129,22 @@ void main() {
       final prefs = await prepared();
       await buildBackgroundApiClient(prefs);
 
-      EdgeSessionSignal.ended('printers.example.com');
+      GatewaySessionSignal.ended(Uri.parse(fakeServerBaseUrl).host);
       await Future<void>.delayed(Duration.zero);
       await Future<void>.delayed(Duration.zero);
 
-      expect(
-        (await SettingsRepository.opened()).loadEdgeSessionEnded(),
-        'printers.example.com',
-      );
+      expect((await SettingsRepository.opened()).loadEdgeSessionsEnded(), {
+        Uri.parse(fakeServerBaseUrl).host,
+      });
     });
 
     test('one that has its own is not taken over', () async {
       final prefs = await prepared();
       final heard = <String>[];
-      EdgeSessionSignal.listener = (host, token) => heard.add(host);
+      GatewaySessionSignal.listener = (host, token) => heard.add(host);
 
       await buildBackgroundApiClient(prefs);
-      EdgeSessionSignal.ended('printers.example.com');
+      GatewaySessionSignal.ended('printers.example.com');
 
       expect(heard, ['printers.example.com']);
     });
@@ -116,14 +169,14 @@ void main() {
 
     test('a payload is its kind, its fields and the server, in that order', () {
       expect(
-        taggedPayload('thing', [4, 'ab', ''], serverUrl: url),
+        taggedPayload('thing', [4, 'ab', ''], serverId: serverTag(url)),
         'thing:4:ab::$tag',
       );
     });
 
     test('and reads back into the same fields and tag', () {
       final parsed = parseTaggedPayload(
-        taggedPayload('thing', [4, 'ab', ''], serverUrl: url),
+        taggedPayload('thing', [4, 'ab', ''], serverId: serverTag(url)),
         'thing',
         fieldCount: 3,
       );
@@ -132,7 +185,7 @@ void main() {
     });
 
     test('nothing else reads: another kind, a count that differs, no tag', () {
-      final payload = taggedPayload('thing', [4], serverUrl: url);
+      final payload = taggedPayload('thing', [4], serverId: serverTag(url));
       expect(parseTaggedPayload(payload, 'other', fieldCount: 1), isNull);
       expect(parseTaggedPayload(payload, 'thing', fieldCount: 2), isNull);
       expect(parseTaggedPayload(payload, 'thing', fieldCount: 0), isNull);
@@ -152,17 +205,27 @@ void main() {
         hmsPayload(
           printerId: 3,
           fullCode: '0500400E',
-          serverUrl: url,
+          serverId: serverTag(url),
           jobId: '77',
         ),
         'hms:3:0500400E:77:$tag',
       );
       expect(
-        hmsPayload(printerId: 3, fullCode: '0500400E', serverUrl: url),
+        hmsPayload(
+          printerId: 3,
+          fullCode: '0500400E',
+          serverId: serverTag(url),
+        ),
         'hms:3:0500400E::$tag',
       );
-      expect(maintenancePayload([1, 2, 9], serverUrl: url), 'maint:1,2,9:$tag');
-      expect(maintenancePayload(const [], serverUrl: url), 'maint::$tag');
+      expect(
+        maintenancePayload([1, 2, 9], serverId: serverTag(url)),
+        'maint:1,2,9:$tag',
+      );
+      expect(
+        maintenancePayload(const [], serverId: serverTag(url)),
+        'maint::$tag',
+      );
     });
   });
 }

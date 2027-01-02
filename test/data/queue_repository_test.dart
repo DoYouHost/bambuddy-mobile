@@ -611,6 +611,89 @@ void main() {
     });
   });
 
+  group('more models a job may run on (#2590)', () {
+    test('a refused start puts the job back without a model whose printers '
+        'are off', () async {
+      final dio = testDio();
+      final server = ScriptedAdapter((o) {
+        final body = o.data;
+        if (o.path.endsWith('/start')) {
+          return jsonReply({'detail': 'short of filament'}, 409);
+        }
+        if (body is Map && body.containsKey('extra_target_models')) {
+          return jsonReply({'detail': 'No active printers'}, 400);
+        }
+        return jsonReply({'id': 7});
+      });
+      dio.httpClientAdapter = server;
+      final job = QueueItem.fromJson({
+        'id': 7,
+        'position': 1,
+        'status': 'pending',
+        'target_model': 'X1C',
+        'extra_target_models': ['P1S'],
+      });
+
+      await expectLater(
+        QueueRepository(dio).startOnPrinter(job, 1),
+        throwsA(isA<AppApiException>()),
+      );
+
+      final last = server.requests.last.data as Map<String, dynamic>;
+      expect(last['target_model'], 'X1C');
+      expect(last['printer_id'], isNull);
+      expect(last, isNot(contains('extra_target_models')));
+    });
+
+    const extras = QueueCreateOptions(
+      targetModel: 'X1C',
+      extraTargetModels: ['P1S'],
+    );
+
+    test('are sent on create only when there are some', () {
+      expect(extras.toJson(triState: true)['extra_target_models'], ['P1S']);
+      for (final none in [null, const <String>[]]) {
+        expect(
+          QueueCreateOptions(
+            targetModel: 'X1C',
+            extraTargetModels: none,
+          ).toJson(triState: true),
+          isNot(contains('extra_target_models')),
+        );
+      }
+    });
+
+    test('are not sent without a target model', () {
+      expect(
+        const QueueCreateOptions(
+          extraTargetModels: ['P1S'],
+        ).toJson(triState: true),
+        isNot(contains('extra_target_models')),
+      );
+    });
+
+    test('survive the order the copies are filed under', () {
+      final options = extras.withOrder(
+        plateId: null,
+        batchId: 1,
+        confirmOutcome: null,
+      );
+      expect(options.extraTargetModels, ['P1S']);
+    });
+
+    test('a row without the key is an older server', () async {
+      adapter.onGet(
+        '/api/v1/queue/',
+        (server) => server.reply(200, [readFixture('queue_item.json')]),
+      );
+
+      final item = (await repo.fetch()).single;
+
+      expect(item.extraTargetModels, isEmpty);
+      expect(repo.extraModelsCapability.observedAnswer, isFalse);
+    });
+  });
+
   group('clears its own plate (#3576)', () {
     Map<String, dynamic> row({
       bool? clears,
@@ -827,7 +910,8 @@ void main() {
     QueueRepository repoFor(String version) {
       adapter.onGet(
         '/api/v1/updates/version',
-        (server) => server.reply(200, {'version': version, 'repo': 'x/y'}),
+        (server) =>
+            server.reply(200, {'version': version, 'repo': 'maziggy/bambuddy'}),
       );
       return QueueRepository(dio, ServerVersionService(dio));
     }

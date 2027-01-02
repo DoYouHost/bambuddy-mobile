@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -10,6 +11,7 @@ import '../../../core/ams/preset_colours.dart';
 import '../../../core/ams/printer_model_match.dart';
 import '../../../core/ams/slot_configuration.dart';
 import '../../../core/api/action_outcome.dart';
+import '../../../core/app_context.dart';
 import '../../../core/diagnostics/filament_material.dart';
 import '../../../core/format/filament_colour.dart';
 import '../../../core/models/ams_filament_preset.dart';
@@ -225,84 +227,112 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
         // a bounded height to divide, and a sheet that sizes itself to its
         // content would jump between a two-row list and a thousand-row one.
         heightFactor: 1,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                DashSpace.gutter,
-                0,
-                DashSpace.gutter,
-                DashSpace.sm,
+        child: LayoutBuilder(
+          builder: (context, sheet) => Column(
+            children: [
+              // Scrolls only when it would push the actions off the sheet
+              // (large text, keyboard up); the rest of the height is theirs and
+              // the list's.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: math.max(
+                    0,
+                    sheet.maxHeight -
+                        MediaQuery.textScalerOf(
+                          context,
+                        ).scale(2.5 * kMinInteractiveDimension),
+                  ),
+                ),
+                child: SingleChildScrollView(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      DashSpace.gutter,
+                      0,
+                      DashSpace.gutter,
+                      DashSpace.sm,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          l10n.amsSlotConfigTitle,
+                          style: theme.textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: DashSpace.xs),
+                        Text(
+                          [?target.printerName, target.label].join(' · '),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: DashSpace.lg),
+                        _colourField(l10n, t),
+                        // Gone only with no catalogue at all: shown while it
+                        // loads, and for a preset it has no colours for (the
+                        // sheet then lists all of it), so its answer never
+                        // moves the form.
+                        if (preset != null &&
+                            (catalogue?.isNotEmpty ?? true)) ...[
+                          const SizedBox(height: DashSpace.md),
+                          dashPickerField(
+                            context,
+                            id: 'ams_slot_config.colour_catalog',
+                            label: l10n.amsSlotConfigColourCatalogue,
+                            placeholder: l10n.inventoryColorPickTitle,
+                            value: presetPick?.colorName,
+                            prefixIcon: Icons.palette_outlined,
+                            onTap: () => _pickFromCatalogue(preset),
+                            padding: EdgeInsets.zero,
+                          ),
+                        ],
+                        const SizedBox(height: DashSpace.md),
+                        _kProfileField(
+                          l10n,
+                          t,
+                          choices,
+                          failed: table?.failed,
+                          // The web names a profile's side only where the table
+                          // spans both extruders.
+                          dual:
+                              {
+                                ...?table?.profiles.map((p) => p.extruderId),
+                              }.length >
+                              1,
+                        ),
+                        const SizedBox(height: DashSpace.lg),
+                        Text(
+                          l10n.amsSlotFilament,
+                          style: theme.textTheme.labelLarge,
+                        ),
+                        const SizedBox(height: DashSpace.sm),
+                        DashSearchField(
+                          id: 'ams_slot_config.search',
+                          controller: _search,
+                          hintText: l10n.amsSlotConfigSearch,
+                          onChanged: (_) => setState(() {}),
+                        ),
+                        if (view != null) ...[
+                          const SizedBox(height: DashSpace.sm),
+                          ..._filterRow(l10n, t, view),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    l10n.amsSlotConfigTitle,
-                    style: theme.textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: DashSpace.xs),
-                  Text(
-                    [?target.printerName, target.label].join(' · '),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: DashSpace.lg),
-                  _colourField(l10n, t),
-                  // Gone only with no catalogue at all: shown while it loads,
-                  // and for a preset it has no colours for (the sheet then
-                  // lists all of it), so its answer never moves the form.
-                  if (preset != null && (catalogue?.isNotEmpty ?? true)) ...[
-                    const SizedBox(height: DashSpace.md),
-                    dashPickerField(
-                      context,
-                      id: 'ams_slot_config.colour_catalog',
-                      label: l10n.amsSlotConfigColourCatalogue,
-                      placeholder: l10n.inventoryColorPickTitle,
-                      value: presetPick?.colorName,
-                      prefixIcon: Icons.palette_outlined,
-                      onTap: () => _pickFromCatalogue(preset),
-                      padding: EdgeInsets.zero,
-                    ),
-                  ],
-                  const SizedBox(height: DashSpace.md),
-                  _kProfileField(
-                    l10n,
+              Expanded(
+                child: switch (sources) {
+                  AsyncLoading() => const DashLoading(),
+                  AsyncError() => _scrollableMessage(
                     t,
-                    choices,
-                    failed: table?.failed,
-                    // The web names a profile's side only where the table
-                    // spans both extruders.
-                    dual:
-                        {...?table?.profiles.map((p) => p.extruderId)}.length >
-                        1,
+                    l10n.amsSlotConfigEmpty,
                   ),
-                  const SizedBox(height: DashSpace.lg),
-                  Text(l10n.amsSlotFilament, style: theme.textTheme.labelLarge),
-                  const SizedBox(height: DashSpace.sm),
-                  DashSearchField(
-                    id: 'ams_slot_config.search',
-                    controller: _search,
-                    hintText: l10n.amsSlotConfigSearch,
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  if (view != null) ...[
-                    const SizedBox(height: DashSpace.sm),
-                    ..._filterRow(l10n, t, view),
-                  ],
-                ],
+                  _ => _presetList(l10n, t, view!),
+                },
               ),
-            ),
-            Expanded(
-              child: switch (sources) {
-                AsyncLoading() => const DashLoading(),
-                AsyncError() => _scrollableMessage(t, l10n.amsSlotConfigEmpty),
-                _ => _presetList(l10n, t, view!),
-              },
-            ),
-            _actions(l10n, t),
-          ],
+              _actions(l10n, t),
+            ],
+          ),
         ),
       ),
     );
@@ -1008,9 +1038,8 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
 
   /// Runs a command, closes the sheet and reports the outcome.
   ///
-  /// Closing first, like the load/unload actions: the printer takes seconds to
-  /// act and its answer arrives over the socket, so there is nothing here left
-  /// to watch. The saved mapping is invalidated either way — a failed write may
+  /// It closes on the server's answer, not the printer's: that one takes
+  /// seconds and arrives over the socket. The saved mapping is invalidated either way — a failed write may
   /// still have cleared it.
   ///
   /// [succeeded] is a callback, not a string, because what "it worked" should
@@ -1020,13 +1049,12 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
     Future<ActionOutcome> Function() send,
     String Function() succeeded,
   ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
+    final (:providers, :messenger) = detachFrom(context);
+    final target = widget.target;
     final outcome = await send();
-    ref.invalidate(slotPresetProvider(widget.target.key));
-    ref.invalidate(slotPresetsProvider(widget.target.printerId));
-    if (!mounted) return;
-    navigator.pop();
+    providers.invalidate(slotPresetProvider(target.key));
+    providers.invalidate(slotPresetsProvider(target.printerId));
+    if (mounted) closeOwnRoute(context);
     messenger.snack(outcome.messageFor(l10n) ?? succeeded());
   }
 

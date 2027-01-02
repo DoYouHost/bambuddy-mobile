@@ -64,11 +64,16 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           queueRepositoryProvider.overrideWithValue(QueueRepository(dio)),
           fakeServerProfileOverride(),
           currentUserOverride(user),
           queueDuplicateProvider.overrideWithValue(AsyncData(served)),
-          printerStatusesProvider.overrideWith(_Statuses.new),
+          printerStatusesProvider.overrideWith(
+            () => FixedStatuses.of(const [
+              PrinterStatus(id: 1, connected: true, state: 'IDLE'),
+            ]),
+          ),
         ],
         child: plApp(
           ValueListenableBuilder(
@@ -91,7 +96,7 @@ void main() {
     }
   }
 
-  const scales = [1.0, 1.5, 2.0];
+  const scales = testTextScales;
 
   group('the row menu', () {
     for (final scale in scales) {
@@ -256,11 +261,16 @@ void main() {
         ProviderScope(
           retry: neverRetry,
           overrides: [
+            inertQueueOrder,
             queueRepositoryProvider.overrideWithValue(QueueRepository(dio)),
             fakeServerProfileOverride(),
             currentUserOverride(),
             queueDuplicateProvider.overrideWithValue(const AsyncData(true)),
-            printerStatusesProvider.overrideWith(_Statuses.new),
+            printerStatusesProvider.overrideWith(
+              () => FixedStatuses.of(const [
+                PrinterStatus(id: 1, connected: true, state: 'IDLE'),
+              ]),
+            ),
           ],
           child: plApp(const QueueScreen()),
         ),
@@ -354,11 +364,4 @@ void main() {
       expect(byLogId('queue.bulk_duplicate'), findsNothing);
     });
   });
-}
-
-class _Statuses extends PrinterStatusesNotifier {
-  @override
-  Map<int, PrinterStatus> build() => {
-    1: PrinterStatus(id: 1, connected: true, state: 'IDLE'),
-  };
 }

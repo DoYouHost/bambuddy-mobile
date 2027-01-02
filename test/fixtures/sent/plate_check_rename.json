@@ -1,0 +1,18 @@
+[
+  {
+    "method": "PUT",
+    "path": "/api/v1/printers/1/camera/plate-detection/references/2",
+    "body": null,
+    "query": {
+      "label": "Gładka & \"nowa\""
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/printers/1/camera/plate-detection/references/2",
+    "body": null,
+    "query": {
+      "label": ""
+    }
+  }
+]

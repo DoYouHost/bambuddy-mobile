@@ -28,6 +28,11 @@ class LaunchRelay<T extends Object> {
   }
 }
 
+/// Brings a saved server to the front before what was tapped on its notification is
+/// opened; false when it is not saved any more. Set while the app runs, as only it
+/// has screens.
+Future<bool> Function(String serverId)? openServer;
+
 /// "How did this print come out?" waiting for the app shell to ask it (#1898),
 /// as an archive id. Posted from two places — the server's
 /// `print_confirm_request` frame while the app is on screen, and a tap on the

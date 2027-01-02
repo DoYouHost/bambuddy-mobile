@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/kept_for_server.dart';
 import '../../core/models/library_folder.dart';
 import '../../core/models/manyfold.dart';
 import '../../providers.dart';
@@ -34,12 +35,14 @@ final manyfoldModelProvider = FutureProvider.autoDispose
       (ref, id) => ref.watch(manyfoldRepositoryProvider).model(id),
     );
 
-/// Kept for the session: the server fetches each one from Manyfold, and the
+/// Kept for the server: the server fetches each one from Manyfold, and the
 /// grid asks again on every page turn otherwise (the web's `staleTime:
 /// Infinity`).
-final manyfoldPreviewProvider = FutureProvider.family<Uint8List?, String>(
-  (ref, id) => ref.watch(manyfoldRepositoryProvider).preview(id),
-);
+final manyfoldPreviewProvider = FutureProvider.autoDispose
+    .family<Uint8List?, String>((ref, id) {
+      ref.keepForServer();
+      return ref.watch(manyfoldRepositoryProvider).preview(id);
+    });
 
 /// The folders an import may target, with their depth for the picker. The web
 /// leaves out a read-only external top-level folder with its subtree, and lists

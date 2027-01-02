@@ -441,7 +441,7 @@ void main() {
     });
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets(
       'at text $scale nothing overflows, the card keeps its thumbnail',
       (tester) async {

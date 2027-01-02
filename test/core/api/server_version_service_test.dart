@@ -1,3 +1,4 @@
+import 'package:bambuddy_mobile/core/api/capabilities/server_flavor.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/core/api/server_version_service.dart';
 import 'package:clock/clock.dart';
@@ -44,7 +45,8 @@ void main() {
 
   void replyVersion(String version) => adapter.onGet(
     '/api/v1/updates/version',
-    (server) => server.reply(200, {'version': version, 'repo': 'x/y'}),
+    (server) =>
+        server.reply(200, {'version': version, 'repo': 'maziggy/bambuddy'}),
   );
 
   test('reads the version and recognizes tri-state', () async {
@@ -73,7 +75,7 @@ void main() {
       () => Response(
         requestOptions: RequestOptions(),
         statusCode: 200,
-        data: {'version': '1.2.5', 'repo': 'x/y'},
+        data: {'version': '1.2.5', 'repo': 'maziggy/bambuddy'},
       ),
     );
 
@@ -93,7 +95,7 @@ void main() {
       () => Response(
         requestOptions: RequestOptions(),
         statusCode: 200,
-        data: {'version': '1.2.5', 'repo': 'x/y'},
+        data: {'version': '1.2.5', 'repo': 'maziggy/bambuddy'},
       ),
     );
 
@@ -164,7 +166,8 @@ void main() {
       // does not throw on the way to it.
       adapter.onGet(
         '/api/v1/updates/version',
-        (server) => server.reply(200, {'version': 2, 'repo': 'x/y'}),
+        (server) =>
+            server.reply(200, {'version': 2, 'repo': 'maziggy/bambuddy'}),
       );
 
       expect(await service.reportedVersion(), isNull);
@@ -173,7 +176,7 @@ void main() {
     test('body without a version field', () async {
       adapter.onGet(
         '/api/v1/updates/version',
-        (server) => server.reply(200, {'repo': 'x/y'}),
+        (server) => server.reply(200, {'repo': 'maziggy/bambuddy'}),
       );
 
       expect(await service.current(), isNull);
@@ -247,7 +250,7 @@ void main() {
             : Response(
                 requestOptions: RequestOptions(),
                 statusCode: 200,
-                data: {'version': answer},
+                data: {'version': answer, 'repo': 'maziggy/bambuddy'},
               ),
       );
 
@@ -263,4 +266,136 @@ void main() {
       expect(requests(), 3);
     },
   );
+
+  group('flavor', () {
+    const printbuddy = {
+      'version': '0.2.5.7b1',
+      'display_version': '0.2.5.7b1 (6df5941)',
+      'repo': 'vmhomelab/Printbuddy',
+    };
+
+    test(
+      'a Printbuddy has no ServerVersion however well its number parses',
+      () async {
+        // `0.2.5.7b1` parses, and read as a Bambuddy number is a release that
+        // predates most of the table.
+        adapter.onGet(
+          '/api/v1/updates/version',
+          (s) => s.reply(200, printbuddy),
+        );
+
+        expect(await service.current(), isNull);
+        expect(service.cached, isNull);
+        expect((await service.identity())?.flavor, ServerFlavor.printbuddy);
+      },
+    );
+
+    test(
+      'and is named for the screen and the report, display string first',
+      () async {
+        adapter.onGet(
+          '/api/v1/updates/version',
+          (s) => s.reply(200, printbuddy),
+        );
+
+        expect(
+          await service.reportedVersion(),
+          'Printbuddy 0.2.5.7b1 (6df5941)',
+        );
+        expect(service.cachedRaw, 'Printbuddy 0.2.5.7b1 (6df5941)');
+      },
+    );
+
+    test('a bambuddy keeps the bare string it always showed', () async {
+      replyVersion('1.2.5.7');
+
+      expect(await service.reportedVersion(), '1.2.5.7');
+    });
+
+    test(
+      'an untrusted flavor is settled: it is not asked again for a version',
+      () async {
+        final requests = countingReplies(
+          () => Response(
+            requestOptions: RequestOptions(),
+            statusCode: 200,
+            data: printbuddy,
+          ),
+        );
+
+        await service.current();
+        await service.current();
+        await service.reportedVersion();
+
+        expect(requests(), 1);
+      },
+    );
+
+    test('a bambuddy whose number does not parse is still retried', () async {
+      final requests = countingReplies(
+        () => Response(
+          requestOptions: RequestOptions(),
+          statusCode: 200,
+          data: {'version': 'nightly', 'repo': 'maziggy/bambuddy'},
+        ),
+      );
+
+      await service.current();
+      service.forgetFailure();
+      await service.current();
+
+      expect(requests(), 2);
+    });
+
+    test('the flavor is announced once per change, not per read', () async {
+      var answer = <String, Object?>{...printbuddy};
+      final heard = <ServerFlavor>[];
+      final listening = ServerVersionService(dio, onFlavor: heard.add);
+      countingReplies(
+        () => Response(
+          requestOptions: RequestOptions(),
+          statusCode: 200,
+          data: answer,
+        ),
+      );
+
+      await listening.identity();
+      await listening.refreshIdentity();
+      expect(heard, [ServerFlavor.printbuddy]);
+
+      answer = {'version': '1.2.5.7', 'repo': 'maziggy/bambuddy'};
+      await listening.refreshIdentity();
+      expect(heard, [ServerFlavor.printbuddy, ServerFlavor.bambuddy]);
+    });
+
+    test('a failed or foreign answer announces nothing', () async {
+      for (final (status, body) in [
+        (502, <String, Object?>{'detail': 'bad gateway'}),
+        (200, <String, Object?>{'error': 'Frontend not built'}),
+        (200, <String, Object?>{'version': '1.0.0'}),
+      ]) {
+        final heard = <ServerFlavor>[];
+        final failing = Dio()
+          ..interceptors.add(
+            InterceptorsWrapper(
+              onRequest: (options, handler) => handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: status,
+                  data: body,
+                ),
+              ),
+            ),
+          );
+
+        final identity = await ServerVersionService(
+          failing,
+          onFlavor: heard.add,
+        ).identity();
+
+        expect(identity, isNull, reason: '$status $body');
+        expect(heard, isEmpty, reason: '$status $body');
+      }
+    });
+  });
 }

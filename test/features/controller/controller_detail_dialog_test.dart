@@ -17,7 +17,7 @@ Rect _onScreen(WidgetTester tester, Finder finder) {
 Widget _dialog() => plApp(
   Scaffold(
     body: ControllerDetailDialog(
-      scale: 1.07,
+      scale: slightlyEnlargedDrawing,
       closeId: 'test.close',
       thumbnail: const SizedBox(width: 148, height: 148),
       title: 'a_rather_long_file_name_for_a_dialog.gcode.3mf',
@@ -54,7 +54,7 @@ Widget _dialog() => plApp(
 );
 
 void main() {
-  for (final textScale in const [1.0, 1.15, 1.29, 1.5, 2.0]) {
+  for (final textScale in testTextScales) {
     testWidgets('the detail dialog keeps its touch targets 48 dp at '
         '${(textScale * 100).round()} % text', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -82,7 +82,7 @@ void main() {
   // share, one under the other across the whole width: either way they span the
   // dialog's content, never a few buttons standing at the left edge.
   for (final window in const [Size(891, 411), Size(520, 400)]) {
-    for (final textScale in const [1.5, 2.0]) {
+    for (final textScale in testTextScales) {
       testWidgets('the actions fill the dialog at ${(textScale * 100).round()} % '
           'text in a ${window.width.round()} dp window', (tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -112,7 +112,7 @@ void main() {
   }
 
   testWidgets('a fact pill scales its icon once', (tester) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    tester.platformDispatcher.textScaleFactorTestValue = testTextScales.last;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     useLogicalWindow(tester, landscapeRedmi);
     await tester.pumpWidget(_dialog());
@@ -127,7 +127,7 @@ void main() {
   testWidgets('a long dialog scrolls and keeps its actions on the screen', (
     tester,
   ) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    tester.platformDispatcher.textScaleFactorTestValue = testTextScales.last;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     useLogicalWindow(tester, const Size(640, 300));
     await tester.pumpWidget(_dialog());

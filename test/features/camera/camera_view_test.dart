@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/features/camera/camera_view.dart';
@@ -6,9 +7,13 @@ import 'package:bambuddy_mobile/features/camera/demo_camera_feed.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:bambuddy_mobile/features/camera/mjpeg_view.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:app_server/app_server.dart';
+import 'package:bambuddy_mobile/core/network/server_address.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers.dart';
+import '../../helpers/two_addresses.dart';
+import '../../helpers/scripted_camera.dart';
 
 void main() {
   group('CameraView', () {
@@ -21,6 +26,7 @@ void main() {
         const CameraView(printerId: 1, printerName: 'Lab P1S'),
         overrides: [
           fakeServerProfileOverride(),
+          inertStatusesOverride,
           cameraTokenProvider.overrideWith((ref) => Completer<String>().future),
         ],
       );
@@ -37,6 +43,7 @@ void main() {
         const CameraView(printerId: 1, printerName: 'Lab P1S'),
         overrides: [
           fakeServerProfileOverride(),
+          inertStatusesOverride,
           cameraTokenProvider.overrideWith((ref) => Completer<String>().future),
         ],
       );
@@ -110,6 +117,7 @@ void main() {
         const CameraView(printerId: 1, printerName: 'Lab P1S'),
         overrides: [
           fakeServerProfileOverride(),
+          inertStatusesOverride,
           cameraTokenProvider.overrideWith((ref) => completer.future),
         ],
       );
@@ -127,6 +135,7 @@ void main() {
         const CameraView(printerId: 1, printerName: 'Lab P1S'),
         overrides: [
           fakeServerProfileOverride(),
+          inertStatusesOverride,
           cameraTokenProvider.overrideWith(
             (ref) => throw Exception('auth failure'),
           ),
@@ -147,6 +156,7 @@ void main() {
           const CameraView(printerId: 7, printerName: 'Farm A1'),
           overrides: [
             fakeServerProfileOverride(),
+            inertStatusesOverride,
             cameraTokenProvider.overrideWith(
               (ref) async => 'secret-stream-token',
             ),
@@ -162,6 +172,110 @@ void main() {
       },
     );
 
+    testWidgets('an expired token says connecting, not failed, until the next '
+        'one comes', (tester) async {
+      final server = ScriptedCamera()..stream = 401;
+      final previous = HttpOverrides.current;
+      HttpOverrides.global = server;
+      addTearDown(() => HttpOverrides.global = previous);
+      final next = Completer<String>();
+      var mints = 0;
+      await pumpPhone(
+        tester,
+        const CameraView(printerId: 7, printerName: 'Farm A1'),
+        overrides: [
+          fakeServerProfileOverride(),
+          inertStatusesOverride,
+          cameraTokenProvider.overrideWith(
+            (ref) => ++mints == 1 ? Future.value('tok') : next.future,
+          ),
+        ],
+      );
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(mints, 2);
+      expect(find.text(pl.cameraConnecting), findsOneWidget);
+      expect(find.text(pl.cameraError), findsNothing);
+
+      server.stream = 500;
+      next.complete('tok2');
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.text(pl.cameraError), findsOneWidget);
+    });
+
+    testWidgets('moves to the address in use, with the same token', (
+      tester,
+    ) async {
+      const profile = ServerProfile(
+        baseUrl: 'https://remote.lan',
+        localUrl: 'http://home.lan',
+        authMode: AuthMode.none,
+      );
+      final network = FakeNetwork(const NotOnWifi());
+      final selector = AddressSelector(
+        addresses: addressesOf(profile, ['Home']),
+        network: network,
+        probe: (_) async => true,
+      );
+      addTearDown(selector.dispose);
+      selector.start().ignore();
+      var mints = 0;
+      await pumpPhone(
+        tester,
+        const CameraView(printerId: 7, printerName: 'Farm A1'),
+        overrides: [
+          serverProfileOverride(profile),
+          addressSelectorProvider.overrideWithValue(selector),
+          inertStatusesOverride,
+          cameraTokenProvider.overrideWith((ref) {
+            mints++;
+            return 'tok';
+          }),
+        ],
+      );
+      await tester.pump();
+      String url() => tester.widget<MjpegView>(find.byType(MjpegView)).url;
+      expect(url(), startsWith('https://remote.lan/'));
+
+      network.move(homeWifi);
+      await tester.pump();
+      await tester.pump();
+      expect(url(), startsWith('http://home.lan/'));
+      expect(url(), endsWith('token=tok'));
+      expect(mints, 1);
+      // Its timers would outlive the test.
+      selector.dispose();
+    });
+
+    testWidgets('a new server never gets the token of the last', (
+      tester,
+    ) async {
+      final profile = SwitchableProfile.at('http://a.lan');
+      await pumpPhone(
+        tester,
+        const CameraView(printerId: 7, printerName: 'Farm A1'),
+        overrides: [
+          serverProfileProvider.overrideWith(() => profile),
+          inertStatusesOverride,
+          cameraTokenProvider.overrideWith(
+            (ref) => ref.watch(serverProfileProvider)!.baseUrl == 'http://a.lan'
+                ? Future.value('tok')
+                : Completer<String>().future,
+          ),
+        ],
+      );
+      await tester.pump();
+      expect(find.byType(MjpegView), findsOneWidget);
+
+      profile.moveTo('http://b.lan');
+      await tester.pump();
+      expect(find.byType(MjpegView), findsNothing);
+      expect(find.text(pl.cameraConnecting), findsOneWidget);
+    });
+
     testWidgets('decodes the stream at the width it is shown at', (
       tester,
     ) async {
@@ -175,6 +289,7 @@ void main() {
         const CameraView(printerId: 7, printerName: 'Farm A1'),
         overrides: [
           fakeServerProfileOverride(),
+          inertStatusesOverride,
           cameraTokenProvider.overrideWith((ref) async => 'tok'),
         ],
       );

@@ -43,7 +43,8 @@ void main() {
 
     test('the watch\'s switch is accepted and stored', () async {
       final printers = await dio.get<List<dynamic>>('/api/v1/printers/');
-      final printerId = (printers.data!.first as Map)['id'] as int;
+      final printerId =
+          (printers.data!.firstWhere(isSeededRow) as Map)['id'] as int;
       // A REST plug whose "device" is the server's own open route, so the
       // command succeeds with no hardware behind it. `localhost` by name: 1.2.5
       // refuses the literal 127.0.0.1.

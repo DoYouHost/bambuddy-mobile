@@ -1,4 +1,5 @@
 import 'package:bambuddy_mobile/core/ams/filament_mapping.dart';
+import 'package:bambuddy_mobile/core/models/external_slot.dart';
 import 'package:bambuddy_mobile/core/models/filament_requirement.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -161,6 +162,27 @@ void main() {
       final dual = printer([254, 255]);
       expect(mappingSlotLabel(input(254), dual), 'Ext-L');
       expect(mappingSlotLabel(input(255), dual), 'Ext-R');
+    });
+
+    test('the name the user gave an input comes first, a single holder '
+        'included', () {
+      const names = ExternalSlotSettings({
+        254: ExternalSlotSetting(name: 'Feeder'),
+        255: ExternalSlotSetting(link: 'http://dryer.local/'),
+      });
+      final dual = printer([254, 255]);
+      expect(mappingSlotLabel(input(254), dual, names: names), 'Feeder');
+      // A link without a name leaves the label alone.
+      expect(mappingSlotLabel(input(255), dual, names: names), 'Ext-R');
+      expect(
+        mappingSlotLabel(input(254), printer([254]), names: names),
+        'Feeder',
+      );
+      final h3c = printer([for (var id = 247; id <= 255; id++) id]);
+      expect(mappingSlotLabel(input(254), h3c, names: names), 'Feeder');
+      expect(mappingSlotLabel(input(250), h3c, names: names), 'Ext-6');
+      // An AMS slot is never renamed by an input's name.
+      expect(mappingSlotLabel(slot(1, 2), null, names: names), 'B3');
     });
 
     test("a rack printer's inputs are named by hotend", () {

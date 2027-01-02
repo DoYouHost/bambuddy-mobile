@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:archive/archive.dart';
 import 'package:bambuddy_mobile/core/models/library_file.dart';
 import 'package:bambuddy_mobile/core/models/library_folder.dart';
 import 'package:bambuddy_mobile/core/models/library_stats.dart';
@@ -188,6 +191,50 @@ void main() {
         expect(await library.variantGroup(999999), isNull);
       },
     );
+
+    // What the print form relies on: a file's own time is every plate's, so the
+    // plate's time has to come from the plates route.
+    test('a file of two plates lists the sum, its plates their own', () async {
+      final name =
+          'contract-two-plates-${DateTime.now().millisecondsSinceEpoch}.gcode.3mf';
+      const times = {1: 7500, 2: 4200};
+      final info = [
+        for (final MapEntry(:key, :value) in times.entries)
+          '<plate><metadata key="index" value="$key"/>'
+              '<metadata key="prediction" value="$value"/></plate>',
+      ].join();
+      final zip = Archive()
+        ..addFile(
+          ArchiveFile.string(
+            'Metadata/slice_info.config',
+            '<?xml version="1.0" encoding="UTF-8"?>\n<config>$info</config>\n',
+          ),
+        );
+      for (final plate in times.keys) {
+        zip.addFile(
+          ArchiveFile.string('Metadata/plate_$plate.gcode', '; $plate\n'),
+        );
+      }
+      final dir = await Directory.systemTemp.createTemp('two-plates');
+      final file = File('${dir.path}/$name')
+        ..writeAsBytesSync(ZipEncoder().encodeBytes(zip));
+      try {
+        await library.uploadFile(filePath: file.path, filename: name);
+      } finally {
+        await dir.delete(recursive: true);
+      }
+      final listed = (await library.listFiles()).firstWhere(
+        (f) => f.filename == name,
+      );
+      addTearDown(() => library.deleteFile(listed.id));
+
+      expect(listed.fileType, 'gcode.3mf');
+      expect(listed.printTimeSeconds, 11700);
+      final plates = await library.plates(listed.id);
+      expect({
+        for (final p in plates.plates) p.index: p.printTimeSeconds,
+      }, times);
+    });
 
     test('GET /library/trash decodes into TrashFile list', () async {
       final trash = await library.listTrash();

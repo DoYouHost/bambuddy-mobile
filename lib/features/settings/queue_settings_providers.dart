@@ -1,67 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/kept_for_server.dart';
 import '../../core/api/action_outcome.dart';
-import '../../core/models/current_user.dart';
 import '../../core/models/queue_settings.dart';
-import '../../core/settings/server_profile.dart';
 import '../../providers.dart';
-
-/// Why the queue settings are on screen but cannot be changed. The rows stay
-/// visible either way — reading the configuration is a smaller function, not a
-/// blocked one — so each answer is a sentence the user can act on.
-enum QueueSettingsLock {
-  none,
-
-  /// `SETTINGS_UPDATE` is outside the API-key scope allowlist and on the
-  /// explicit denylist (`core/auth.py`): a 403 on every server version.
-  apiKey,
-
-  /// A named account without `settings:update`, or one refused by the route.
-  permission,
-}
-
-/// Whether this session may write `PUT /settings/`, and why not when it may
-/// not. Cannot reuse [identifiedPermissionProvider]: that answers `false` for
-/// an unknown identity, and with authentication off server-side the route is
-/// **open** — the one session with full rights would be the one locked out.
-final queueSettingsLockProvider = Provider<AsyncValue<QueueSettingsLock>>((
-  ref,
-) {
-  switch (ref.watch(serverProfileProvider)?.authMode) {
-    case AuthMode.apiKey:
-      return const AsyncData(QueueSettingsLock.apiKey);
-    case AuthMode.none:
-      return const AsyncData(QueueSettingsLock.none);
-    case AuthMode.jwt:
-    case null:
-      // Unresolved while `/auth/me` is out: the presumed "yes" would light the
-      // form for a moment on a session that turns out to be refused. One that
-      // failed is not waited on — presumed like every permission here, and the
-      // first write's 403 closes the form.
-      final user = ref.watch(currentUserProvider);
-      if (!user.hasValue && !user.hasError) return const AsyncLoading();
-      final granted = ref.watch(permissionProvider(Permissions.settingsUpdate));
-      // The route outranks `/auth/me`, which has been wrong about this before.
-      return ref
-          .watch(_settingsWritableGate)
-          .whenData(
-            (writable) => writable && granted
-                ? QueueSettingsLock.none
-                : QueueSettingsLock.permission,
-          );
-  }
-});
-
-/// What a `PUT /settings/` has answered; unknown reads as writable.
-final _settingsWritableGate = capabilityGate(
-  (ref) => ref.watch(serverSettingsRepositoryProvider).writableCapability,
-);
 
 /// The queue / preheat / keep-warm block, and the writes to it. One key per
 /// write: the body is partial, and saving the whole block would rewrite rows
 /// the user never touched.
 final queueSettingsProvider =
-    AsyncNotifierProvider<QueueSettingsController, QueueSettings>(
+    AsyncNotifierProvider.autoDispose<QueueSettingsController, QueueSettings>(
       QueueSettingsController.new,
     );
 
@@ -76,6 +24,7 @@ class QueueSettingsController extends AsyncNotifier<QueueSettings> {
 
   @override
   Future<QueueSettings> build() async {
+    ref.keepForServer();
     final settings = QueueSettings.fromSettings(
       await ref.watch(serverSettingsProvider.future),
     );
@@ -103,18 +52,20 @@ class QueueSettingsController extends AsyncNotifier<QueueSettings> {
     // Read now: the answer is adopted after a request, when this controller may
     // be gone, and the server's word still belongs in the shared settings.
     final serverSettings = ref.read(serverSettingsProvider.notifier);
+    final repo = ref.read(serverSettingsRepositoryProvider);
+    bool sameServer() =>
+        ref.mounted &&
+        repo.sameServerAs(ref.read(serverSettingsRepositoryProvider));
     final outcome = await runAction(() async {
-      final fresh = await ref
-          .read(serverSettingsRepositoryProvider)
-          .update(QueueSettings.patch(setting, value));
+      final fresh = await repo.update(QueueSettings.patch(setting, value));
       // The route answers with the whole of AppSettings, so this is the
       // server's own word on every row, including one a concurrent write
       // just changed. Handed straight to the provider the rest of the app
       // reads: asking again would be a second request that can only agree —
       // or fail, and drop every feature gate to nothing after a save that
       // worked.
-      _confirmed = QueueSettings.fromSettings(fresh);
-      serverSettings.adopt(fresh);
+      if (sameServer()) _confirmed = QueueSettings.fromSettings(fresh);
+      serverSettings.adopt(fresh, from: repo);
     }, logId: 'queue_settings.${setting.key}');
     if (!outcome.isOk) {
       // Only this row goes back. Reverting the whole block would undo a
@@ -124,7 +75,7 @@ class QueueSettingsController extends AsyncNotifier<QueueSettings> {
       // the start of the write: a second write to the same row may have been
       // confirmed meanwhile, and its value is the one the server holds.
       final previous = _confirmed?.values[setting];
-      final current = ref.mounted ? state.value : null;
+      final current = sameServer() ? state.value : null;
       if (previous != null && current != null) {
         state = AsyncValue.data(current.withValue(setting, previous));
       }

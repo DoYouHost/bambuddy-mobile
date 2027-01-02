@@ -155,9 +155,9 @@ class _AlarmSettingsScreenState extends ConsumerState<AlarmSettingsScreen> {
                 // that is what makes its stops uneven.
                 SettingsSlider(
                   tag: 'alarm_settings.length',
-                  label: l10n.alarmRingFor(alarm.ringMinutes),
+                  label: (i) => l10n.alarmRingFor(steps[i]),
                   subtitle: l10n.alarmRingForDesc,
-                  bubble: l10n.alarmMinutes(alarm.ringMinutes),
+                  bubble: (i) => l10n.alarmMinutes(steps[i]),
                   value: steps.indexOf(alarm.ringMinutes),
                   min: 0,
                   max: steps.length - 1,

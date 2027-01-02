@@ -1298,7 +1298,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get archiveFilamentUnsupported =>
-      'Ten serwer nie zapisuje jeszcze ręcznie podanej masy filamentu. Zaktualizuj bambuddy.';
+      'Ten serwer nie zapisuje jeszcze ręcznie podanej masy filamentu. Zaktualizuj serwer.';
 
   @override
   String get archiveHasTimelapse => 'Ma timelapse';
@@ -1991,21 +1991,13 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String widgetMultiMore(int count) {
-    return '+$count więcej';
-  }
-
-  @override
-  String get widgetMultiGaugeLabel => 'drukuje';
-
-  @override
   String widgetMultiIdleCount(int count) {
-    return '$count bezczynna';
+    return 'Bezczynne: $count';
   }
 
   @override
   String widgetMultiOfflineCount(int count) {
-    return '$count offline';
+    return 'Offline: $count';
   }
 
   @override
@@ -2056,12 +2048,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get serverRequiresAuth => 'Serwer wymaga uwierzytelnienia';
-
-  @override
-  String get authModeApiKey => 'Klucz API (zalecane)';
-
-  @override
-  String get authModeLogin => 'Login i hasło';
 
   @override
   String get apiKeyExplain =>
@@ -2275,7 +2261,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get errNotBambuddy =>
-      'Pod tym adresem nie ma serwera Bambuddy — sprawdź port i usuń ewentualną ścieżkę za nim.';
+      'Pod tym adresem nie ma serwera zgodnego z Bambuddy — sprawdź port i usuń ewentualną ścieżkę za nim.';
 
   @override
   String get errInvalidCredentials => 'Nieprawidłowy login lub hasło';
@@ -2315,9 +2301,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String notifOngoingBody(int percent, String eta) {
     return '$percent% · ETA $eta';
   }
-
-  @override
-  String get notifEtaSoon => 'zaraz';
 
   @override
   String get demoSettingsSection => 'Demo';
@@ -3591,7 +3574,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get inventoryBulkEditUnsupported =>
-      'Ten serwer jest za stary na edycję masową. Zaktualizuj bambuddy albo edytuj szpule pojedynczo.';
+      'Ten serwer jest za stary na edycję masową. Zaktualizuj serwer albo edytuj szpule pojedynczo.';
 
   @override
   String get inventoryBulkEditConfirmSuppliers =>
@@ -3685,8 +3668,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get inventoryLabelsShare => 'Udostępnij PDF zamiast drukować';
 
   @override
-  String get inventoryLabelsPickTemplate =>
-      'Wybierz rozmiar etykiety do druku:';
+  String get inventoryLabelsPickTemplate => 'Na czym drukujesz?';
 
   @override
   String inventoryLabelsTooMany(int max) {
@@ -6578,7 +6560,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get plateClearNeedsOnline =>
-      'Ten serwer zwalnia płytę tylko przy podłączonej drukarce. Zaktualizuj bambuddy, aby robić to na wyłączonej.';
+      'Ten serwer zwalnia płytę tylko przy podłączonej drukarce. Zaktualizuj serwer, aby robić to na wyłączonej.';
 
   @override
   String get pfmTitle => 'Menedżer plików';
@@ -8559,7 +8541,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get outcomeUnsupported =>
-      'Serwer nie zapisał oceny. Zaktualizuj bambuddy, aby zapisywać oceny wydruków.';
+      'Serwer nie zapisał oceny. Zaktualizuj serwer, aby zapisywać oceny wydruków.';
 
   @override
   String get queueOptConfirmOutcome => 'Zapytaj o wynik';
@@ -10837,113 +10819,51 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get errEdgeAccessRequired => 'Serwer jest za Cloudflare Access';
+  String get errEdgeAccessRequired => 'Serwer jest za bramką logowania';
 
   @override
   String get errEdgeAccessRejected =>
-      'Cloudflare Access nie przyjął zapisanych danych dostępu';
-
-  @override
-  String get edgeAccessTitle => 'Cloudflare Access';
+      'Bramka logowania odrzuciła zapisane logowanie lub stałe dane';
 
   @override
   String get edgeAccessSetUp => 'Skonfiguruj';
-
-  @override
-  String get edgeAccessServiceToken => 'Token usługi';
-
-  @override
-  String get edgeAccessServiceTokenHint =>
-      'Działa w tle, więc powiadomienia i zegarek nadal działają.';
-
-  @override
-  String get edgeAccessClientId => 'Identyfikator klienta';
-
-  @override
-  String get edgeAccessClientSecret => 'Sekret klienta';
-
-  @override
-  String edgeAccessFor(String host) {
-    return 'Dla $host';
-  }
-
-  @override
-  String edgeAccessConfigured(String host) {
-    return 'Token usługi dla $host';
-  }
-
-  @override
-  String get edgeAccessSave => 'Zapisz';
-
-  @override
-  String get edgeAccessRemove => 'Usuń';
-
-  @override
-  String get edgeAccessRemoveTitle => 'Usunąć Cloudflare Access?';
 
   @override
   String get edgeAccessRemoveMessage =>
       'Aplikacja nie połączy się z tym serwerem, dopóki nie skonfigurujesz go ponownie.';
 
   @override
-  String get edgeAccessRecommended => 'Zalecane';
-
-  @override
-  String get edgeAccessBrowser => 'Logowanie w przeglądarce';
-
-  @override
-  String get edgeAccessBrowserHint => 'Wygasa. Logujesz się ponownie ręcznie.';
-
-  @override
   String get edgeAccessSignIn => 'Zaloguj';
-
-  @override
-  String get edgeAccessWarnTitle => 'Logowanie w przeglądarce wygasa';
-
-  @override
-  String get edgeAccessWarnMessage =>
-      'Gdy sesja Cloudflare się skończy, powiadomienia, stałe powiadomienie, widżety i zegarek przestaną działać do ponownego zalogowania. Token usługi nie wymaga logowania. Niektórzy dostawcy, w tym Google, odmawiają logowania w osadzonej przeglądarce; wtedy użyj tokenu usługi.';
-
-  @override
-  String get edgeAccessWarnConfirm => 'Kontynuuj mimo to';
-
-  @override
-  String get edgeAccessWarnUseToken => 'Użyj tokenu usługi';
 
   @override
   String get edgeAccessSignInFailed => 'Strona się nie załadowała.';
 
   @override
-  String edgeAccessConfiguredBrowser(String host) {
-    return 'Logowanie w przeglądarce dla $host';
-  }
-
-  @override
-  String get notifEdgeSessionTitle => 'Sesja Cloudflare wygasła';
+  String get notifEdgeSessionTitle => 'Logowanie w bramce wygasło';
 
   @override
   String get notifEdgeSessionBody =>
       'Powiadomienia są wyłączone. Zaloguj się ponownie, aby je włączyć.';
 
   @override
-  String get notifEvtEdgeSession => 'Cloudflare Access';
+  String get notifEvtEdgeSession => 'Bramka logowania';
 
   @override
   String get notifEvtEdgeSessionDesc =>
-      'Gdy Cloudflare przestanie przyjmować logowanie lub token usługi aplikacji i powiadomienia ustaną';
+      'Gdy bramka logowania przestanie przyjmować logowanie lub stałe dane aplikacji i powiadomienia ustaną';
 
   @override
-  String get edgeSessionBanner => 'Sesja Cloudflare wygasła';
+  String get edgeSessionBanner => 'Logowanie w bramce wygasło';
 
   @override
-  String get notifEdgeTokenTitle => 'Cloudflare odrzucił token usługi';
+  String get notifEdgeTokenTitle => 'Bramka odrzuciła stałe dane';
 
   @override
   String get notifEdgeTokenBody =>
-      'Powiadomienia są wyłączone. Wymień token usługi, aby je włączyć.';
+      'Powiadomienia są wyłączone. Wymień stałe dane, aby je włączyć.';
 
   @override
-  String get edgeTokenBanner => 'Cloudflare odrzucił token usługi';
+  String get edgeTokenBanner => 'Bramka odrzuciła stałe dane';
 
   @override
   String get amsUnloadAll => 'Wyładuj wszystko';
@@ -12264,10 +12184,6 @@ class AppLocalizationsPl extends AppLocalizations {
       'Drukowane w czerni i bieli na drukarce etykiet.';
 
   @override
-  String get labelServerPrintMono =>
-      'Na drukarce etykiet zawsze w czerni i bieli.';
-
-  @override
   String labelServerPrintWrongTape(String media) {
     return 'Drukarka etykiet ma taśmę $media.';
   }
@@ -12399,70 +12315,21 @@ class AppLocalizationsPl extends AppLocalizations {
   String get newsPostGone => 'Ten wpis nie jest już dostępny.';
 
   @override
-  String get usageSectionTitle => 'Statystyki użycia';
-
-  @override
-  String get usageSwitchTitle => 'Anonimowe statystyki użycia';
-
-  @override
   String get usageSwitchDesc =>
       'Raz dziennie: których ekranów i przycisków używasz. Bez nazw drukarek, plików i haseł. Wyłączone: nic nie jest wysyłane.';
-
-  @override
-  String get usageDetailsTitle => 'Co jest wysyłane';
-
-  @override
-  String get usageDetailsSubtitle => 'Lista i przykład';
-
-  @override
-  String get usagePromptTitle => 'Pomóc rozwijać aplikację?';
 
   @override
   String get usagePromptBody =>
       'Raz dziennie wyślemy anonimowy zapis, z których ekranów i przycisków korzystasz. Bez nazw drukarek, plików i haseł.';
 
   @override
-  String get usagePromptDetails => 'Co dokładnie jest wysyłane';
-
-  @override
-  String get usagePromptAllow => 'Zgadzam się';
-
-  @override
-  String get usagePromptDecline => 'Nie, dziękuję';
-
-  @override
-  String get usageSentHeader => 'Wysyłamy';
-
-  @override
-  String get usageSentScreens => 'Otwarte ekrany';
-
-  @override
   String get usageSentScreensEx => 'np. Kolejka';
-
-  @override
-  String get usageSentTaps => 'Naciśnięte przyciski';
 
   @override
   String get usageSentTapsEx => 'np. Dodaj do kolejki';
 
   @override
-  String get usageSentWrites => 'Zapisy przyjęte przez serwer';
-
-  @override
   String get usageSentWritesEx => 'np. Start wydruku';
-
-  @override
-  String get usageSentSystem => 'Wersja aplikacji i Androida, język';
-
-  @override
-  String get usageSentNote =>
-      'Najwyżej raz dziennie, bez liczby i godziny użycia.';
-
-  @override
-  String get usageExampleHeader => 'Przykład: jeden dzień';
-
-  @override
-  String get usageNotSentHeader => 'Nie wysyłamy';
 
   @override
   String get usageNotSentNames => 'Nazw drukarek, plików i filamentów';
@@ -12471,12 +12338,1282 @@ class AppLocalizationsPl extends AppLocalizations {
   String get usageNotSentSecrets => 'Adresu serwera, haseł i kluczy';
 
   @override
-  String get usageNotSentDevice => 'Modelu telefonu';
-
-  @override
   String get usageSentServer => 'Wersja serwera bambuddy, same liczby';
 
   @override
-  String get usageServerNote =>
-      'Liczymy to w Aptabase, otwartym oprogramowaniu, na serwerze dewelopera.';
+  String get addPrinterType => 'Typ drukarki';
+
+  @override
+  String get addPrinterHost => 'Nazwa hosta lub adres IP';
+
+  @override
+  String get addPrinterPrinterUuid => 'UUID drukarki';
+
+  @override
+  String get addPrinterOctoprintUrl => 'Adres URL OctoPrint';
+
+  @override
+  String get addPrinterApiUrl => 'Adres API (opcjonalnie)';
+
+  @override
+  String get addPrinterApiUrlHelp =>
+      'Tylko dla innego portu albo zwrotnego proxy.';
+
+  @override
+  String get addPrinterTokenOptional => 'Token API (opcjonalnie)';
+
+  @override
+  String get addPrinterApiKey => 'Klucz API';
+
+  @override
+  String get addPrinterPassword => 'Hasło lub klucz API';
+
+  @override
+  String get addPrinterAccessToken => 'Token dostępu';
+
+  @override
+  String get addPrinterUsername => 'Nazwa użytkownika';
+
+  @override
+  String get addPrinterUsernameHelp => 'Zostaw puste, aby użyć maker.';
+
+  @override
+  String get addPrinterRevealSecret => 'Pokaż klucz lub token';
+
+  @override
+  String get addPrinterHideSecret => 'Ukryj klucz lub token';
+
+  @override
+  String get addPrinterConnectionNoteHttp =>
+      'Serwer sprawdza połączenie przed zapisem, więc błędny adres lub klucz zostanie zgłoszony i nic nie powstanie.';
+
+  @override
+  String get addPrinterErrConnectionHttp =>
+      'Nie udało się połączyć z drukarką. Sprawdź adres oraz klucz lub token.';
+
+  @override
+  String get addPrinterErrOctoprintKey =>
+      'OctoPrint nie przyjął klucza API. Skopiuj klucz użytkownika lub aplikacji z jego ustawień.';
+
+  @override
+  String addPrinterErrOctoprintPermissions(String permissions) {
+    return 'Kluczowi OctoPrint brakuje uprawnień: $permissions.';
+  }
+
+  @override
+  String get editPrinterPowerWatts => 'Pobór mocy podczas druku (W)';
+
+  @override
+  String get editPrinterPowerWattsHelp =>
+      'Średni pobór, do szacowania energii. Puste oznacza brak.';
+
+  @override
+  String get editPrinterPowerWattsInvalid => 'Wpisz liczbę od 0 do 10000';
+
+  @override
+  String get controllerMoveUnsupported =>
+      'Firmware tej drukarki nie przyjmuje poleceń ruchu.';
+
+  @override
+  String get controllerNoTargetControl =>
+      'Firmware tej drukarki nie przyjmuje tu temperatury docelowej.';
+
+  @override
+  String get cameraNotSetUp => 'Ta drukarka nie ma skonfigurowanej kamery';
+
+  @override
+  String get pfmUpload => 'Wyślij plik';
+
+  @override
+  String get pfmUploading => 'Wysyłanie…';
+
+  @override
+  String get pfmUploadUnsupported =>
+      'Do drukarki można wysłać tylko pliki G-code, BGCode i 3MF';
+
+  @override
+  String pfmUploaded(String name) {
+    return 'Wysłano $name';
+  }
+
+  @override
+  String get pfmUploadExistsTitle => 'Już jest na drukarce';
+
+  @override
+  String pfmUploadExistsBody(String name) {
+    return '$name już jest w tym folderze.';
+  }
+
+  @override
+  String get pfmKeepBoth => 'Zachowaj oba';
+
+  @override
+  String get pfmReplace => 'Zastąp';
+
+  @override
+  String get pfmKeepBothDesc => 'Zapisze nowy plik jako kopię z numerem.';
+
+  @override
+  String get pfmReplaceDesc => 'Nadpisze plik na drukarce.';
+
+  @override
+  String get pfmPrint => 'Drukuj';
+
+  @override
+  String get pfmPrintConfirmTitle => 'Rozpocząć drukowanie?';
+
+  @override
+  String pfmPrintConfirmBody(String file, String printer) {
+    return 'Wydrukować $file na $printer? Drukarka zacznie od razu po potwierdzeniu.';
+  }
+
+  @override
+  String pfmPrintStarted(String file) {
+    return 'Drukowanie: $file';
+  }
+
+  @override
+  String get demoServerBody => 'Którego serwera używasz?';
+
+  @override
+  String get demoBambuddyDesc => 'Drukarki Bambu Lab';
+
+  @override
+  String get demoPrintbuddyDesc => 'Także Klipper i OctoPrint';
+
+  @override
+  String editPrinterAbrasiveWearCost(String currency) {
+    return 'Koszt zużycia ściernego za godzinę druku ($currency)';
+  }
+
+  @override
+  String get editPrinterAbrasiveWearCostHelp =>
+      'Dla filamentów z włóknem węglowym lub szklanym: liczone od ich udziału w wydruku. Puste pole: stawka zwykła.';
+
+  @override
+  String queueTimeUpTo(String duration) {
+    return 'do $duration';
+  }
+
+  @override
+  String get queueSortPosition => 'Pozycja';
+
+  @override
+  String get queueSortSchedule => 'Harmonogram';
+
+  @override
+  String get queueSortPrintTime => 'Czas druku';
+
+  @override
+  String get queueSortShortestFirst =>
+      'Włączone jest „najkrótsze zadanie pierwsze”, więc kolejność ustala serwer.';
+
+  @override
+  String get queueTimesTitle => 'Czas druku według modelu drukarki';
+
+  @override
+  String get ctrlDryDryerSlots => 'Sloty suszarki';
+
+  @override
+  String get ctrlDrySlotNotLoaded => 'niezaładowana';
+
+  @override
+  String get ctrlDrySlotBypass => 'bypass';
+
+  @override
+  String ctrlDryAgoDays(int count) {
+    return '$count d temu';
+  }
+
+  @override
+  String ctrlDryAgoHours(int count) {
+    return '$count h temu';
+  }
+
+  @override
+  String get ctrlDryPlanLoading => 'Wczytuję zalecane ustawienia…';
+
+  @override
+  String get ctrlDryPlanFailed =>
+      'Nie udało się wczytać zalecanych ustawień, pokazuję ustawienia materiału';
+
+  @override
+  String get ctrlDryPlanNoSettings =>
+      'Żadna szpula w suszarce nie ma ustawień suszenia, pokazuję ustawienia materiału';
+
+  @override
+  String ctrlDryOverLimit(int count, int temp, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$temp°C jest powyżej limitu slotów $slots',
+      many: '$temp°C jest powyżej limitu slotów $slots',
+      few: '$temp°C jest powyżej limitu slotów $slots',
+      one: '$temp°C jest powyżej limitu slotu $slots',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryWantsTemp(String spool, int temp) {
+    return '$spool wymaga $temp°C i wyschnie tylko częściowo';
+  }
+
+  @override
+  String ctrlDryWantsTempSlots(String slots, int temp) {
+    return 'Sloty $slots wymagają $temp°C i wyschną tylko częściowo';
+  }
+
+  @override
+  String ctrlDryTimeBy(int count, int hours, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$hours h ustalają sloty $slots',
+      many: '$hours h ustalają sloty $slots',
+      few: '$hours h ustalają sloty $slots',
+      one: '$hours h ustala slot $slots',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryPullOut(int temp, String spools, int safeTemp) {
+    return '$temp°C wymaga wyciągnięcia końcówki filamentu ($spools) z wlotu AMS; dopóki jest załadowany, suszarka trzyma $safeTemp°C.';
+  }
+
+  @override
+  String ctrlDryPullOutFirst(int temp) {
+    return 'Użyj $temp°C, wyciągnę filament';
+  }
+
+  @override
+  String ctrlDryKeepLoaded(int temp) {
+    return 'Użyj $temp°C, zostaw filament załadowany';
+  }
+
+  @override
+  String ctrlDryNotFullyDryable(String spool) {
+    return 'Ten AMS nie wysuszy $spool do końca.';
+  }
+
+  @override
+  String ctrlDryNoSettingsFor(String spool) {
+    return 'Brak ustawień suszenia dla $spool, nie wlicza się do temperatury.';
+  }
+
+  @override
+  String ctrlDrySpoolSlot(String spool, int slot) {
+    return '$spool (slot $slot)';
+  }
+
+  @override
+  String ctrlDrySlotN(int slot) {
+    return 'Slot $slot';
+  }
+
+  @override
+  String get ctrlDryStatNow => 'Teraz';
+
+  @override
+  String ctrlDryLeft(String time) {
+    return 'zostało $time';
+  }
+
+  @override
+  String ctrlDryOfTotal(String time) {
+    return 'z $time';
+  }
+
+  @override
+  String get ctrlDryRestart => 'Uruchom ponownie';
+
+  @override
+  String get ctrlDryRestartNotIdle =>
+      'AMS nie skończył zatrzymywać poprzedniego cyklu, więc nowy nie ruszył. Spróbuj za chwilę.';
+
+  @override
+  String ctrlDrySpools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count szpuli',
+      many: '$count szpul',
+      few: '$count szpule',
+      one: '$count szpula',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ctrlDryStopTitle => 'Zatrzymać suszenie?';
+
+  @override
+  String ctrlDryStopBody(String ams) {
+    return '$ams przestaje się grzać, a cykl się kończy.';
+  }
+
+  @override
+  String get ctrlDrySlotAssign => 'Otwiera slot, by przypisać szpulę';
+
+  @override
+  String get ctrlDryDryerSlotsUnknown =>
+      'AMS nie zgłosił jeszcze, które sloty grzeje jego suszarka';
+
+  @override
+  String get ctrlDryRotate => 'Obracaj szpule podczas suszenia';
+
+  @override
+  String get ctrlDryRotateUnavailable =>
+      'Slot w tym AMS jest załadowany do głowicy, więc szpule nie mogą się obracać. Najpierw wycofaj filament.';
+
+  @override
+  String get externalSlotsTitle => 'Zewnętrzne sloty';
+
+  @override
+  String get externalSlotsEdit => 'Nazwy i linki zewnętrznych slotów';
+
+  @override
+  String get externalSlotsIntro =>
+      'Nadaj każdemu zewnętrznemu wejściu nazwę i, jeśli chcesz, link do strony urządzenia, które je zasila (podajnik, suszarka). Link otwiera się z arkusza slotu.';
+
+  @override
+  String get externalSlotNameLink => 'Nazwa i link';
+
+  @override
+  String get externalSlotName => 'Nazwa';
+
+  @override
+  String get externalSlotLink => 'Link (opcjonalnie)';
+
+  @override
+  String get externalSlotLinkInvalid =>
+      'Podaj adres zaczynający się od http:// lub https://.';
+
+  @override
+  String get externalSlotSave => 'Zapisz';
+
+  @override
+  String get externalSlotSaveFailed =>
+      'Nie udało się zapisać. Sprawdź linki i spróbuj ponownie.';
+
+  @override
+  String get externalSlotSaveError =>
+      'Nie udało się zapisać. Spróbuj ponownie.';
+
+  @override
+  String get externalSlotLoadFailed =>
+      'Nie udało się wczytać nazw. Spróbuj ponownie.';
+
+  @override
+  String externalSlotOpen(String name) {
+    return 'Otwórz $name';
+  }
+
+  @override
+  String get externalSlotHasLink => 'Ma link';
+
+  @override
+  String sliceMixedHeading(int count) {
+    return 'Filament mieszany · $count';
+  }
+
+  @override
+  String get sliceMixedHint =>
+      'Drukowany naprzemiennymi cienkimi warstwami filamentów powyżej. Nie jest załadowany do slotu.';
+
+  @override
+  String sliceMixedSlot(String n) {
+    return 'Slot $n';
+  }
+
+  @override
+  String get sliceMixedTuned => 'Zmienione';
+
+  @override
+  String get sliceMixedUnused => 'Poza tą płytą';
+
+  @override
+  String sliceMixedTuneTitle(String n) {
+    return 'Dostrój slot $n';
+  }
+
+  @override
+  String sliceMixedShareOf(String name) {
+    return 'Udział: $name';
+  }
+
+  @override
+  String sliceMixedRemainder(String name, int percent) {
+    return '$name: $percent% (reszta)';
+  }
+
+  @override
+  String sliceMixedGradientStart(String name) {
+    return 'Początek · $name';
+  }
+
+  @override
+  String sliceMixedGradientEnd(String name) {
+    return 'Koniec · $name';
+  }
+
+  @override
+  String get sliceMixedMinShare => 'Każdy filament zachowuje co najmniej 1%.';
+
+  @override
+  String get sliceMixedBefore => 'Przed';
+
+  @override
+  String get sliceMixedAfter => 'Nowy';
+
+  @override
+  String get sliceMixedReset => 'Przywróć';
+
+  @override
+  String get sliceMixedSave => 'Zapisz';
+
+  @override
+  String get sliceMixedTune => 'Dostrój';
+
+  @override
+  String get sliceMixedSublayerOff =>
+      'Gradienty drukują się jako naprzemienne warstwy 50/50, gdy podwarstwy mieszanych kolorów są wyłączone.';
+
+  @override
+  String get sliceMixedTurnOn => 'Włącz';
+
+  @override
+  String get sliceMixedVariableLayer =>
+      'Podwarstwa mieszanych kolorów jest włączona. Użycie jej ze zmienną wysokością warstwy może pogorszyć jakość wydruku.';
+
+  @override
+  String get sliceMixedOrca =>
+      'OrcaSlicer nie potrafi ciąć filamentów mieszanych. Przełącz slicer na Bambu Studio w ustawieniach serwera, aby pociąć ten projekt.';
+
+  @override
+  String sliceMixedShare(String name, int percent) {
+    return '$name $percent%';
+  }
+
+  @override
+  String sliceMixedGradientRecipe(String from, String to, int start, int end) {
+    return '$from → $to: $start% → $end%';
+  }
+
+  @override
+  String sliceFilamentSettingsOpen(String slot) {
+    return 'Ustawienia filamentu: $slot';
+  }
+
+  @override
+  String sliceFilamentSettingsTitle(String slot) {
+    return '$slot: ustawienia';
+  }
+
+  @override
+  String get sliceFilamentSettingsHint =>
+      'Tylko dla tego cięcia. Puste pola zachowują wartość z presetu.';
+
+  @override
+  String sliceFilamentSettingsUseFile(int count) {
+    return 'Użyj ustawień filamentu z pliku ($count)';
+  }
+
+  @override
+  String get sliceFilamentSettingsUseFileHint =>
+      'Co autor pliku zmienił dla tego filamentu, dobrane do drukarki, dla której plik powstał. Wpisana wartość ma pierwszeństwo.';
+
+  @override
+  String sliceFilamentSettingsFileValue(String value) {
+    return 'Plik: $value';
+  }
+
+  @override
+  String sliceFilamentSettingsUseFileValue(
+    String setting,
+    String value,
+    String slot,
+  ) {
+    return 'Użyj z pliku: $setting ($value) dla $slot';
+  }
+
+  @override
+  String get sliceFilamentSettingsFromPreset => 'Z presetu';
+
+  @override
+  String get sliceFilamentSettingsNotNumber => 'Wpisz liczbę';
+
+  @override
+  String get sliceFilamentSettingsNotWhole => 'Wpisz liczbę całkowitą';
+
+  @override
+  String sliceFilamentSettingsRange(String min, String max) {
+    return 'Od $min do $max';
+  }
+
+  @override
+  String sliceFilamentSettingsRangeAbove(String min, String max) {
+    return 'Powyżej $min, do $max';
+  }
+
+  @override
+  String get sliceFilamentSettingsReset => 'Wyczyść';
+
+  @override
+  String sliceFilamentSettingsResetField(String setting) {
+    return 'Wyczyść: $setting';
+  }
+
+  @override
+  String get sliceFilamentSettingsSave => 'Zapisz';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperature => 'Temperatura dyszy';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperatureFirstLayer =>
+      'Temperatura dyszy, pierwsza warstwa';
+
+  @override
+  String get sliceFilamentSettingFlowRatio => 'Współczynnik przepływu';
+
+  @override
+  String get sliceFilamentSettingRetractionLength => 'Długość retrakcji';
+
+  @override
+  String get sliceFilamentSettingMaxVolumetricSpeed =>
+      'Maksymalna prędkość objętościowa';
+
+  @override
+  String get certProblemTitle => 'Problem z certyfikatem';
+
+  @override
+  String get certCauseWrongAddress => 'Certyfikat jest dla innego adresu';
+
+  @override
+  String get certCauseExpired => 'Certyfikat wygasł';
+
+  @override
+  String get certCauseNotYetValid => 'Certyfikat jeszcze nie obowiązuje';
+
+  @override
+  String get certCauseIncompleteChain =>
+      'Serwer nie wysyła pełnego łańcucha certyfikatów';
+
+  @override
+  String get certCauseUnknownIssuer => 'Ten telefon nie ufa wystawcy';
+
+  @override
+  String certHintWrongAddress(String name, String host) {
+    return 'Serwer wysłał certyfikat wystawiony dla $name. Połączono z $host. Użyj tamtej nazwy.';
+  }
+
+  @override
+  String get certHintWrongAddressNoName =>
+      'Certyfikat wystawiono na inną nazwę niż ta, z którą się łączysz. Użyj nazwy z certyfikatu.';
+
+  @override
+  String get certHintIncompleteChain =>
+      'Serwer wysyła tylko własny certyfikat. Powinien dołączyć cały łańcuch: użyj fullchain.pem zamiast cert.pem.';
+
+  @override
+  String get certHintUnknownIssuer =>
+      'Jeśli to Twój własny urząd certyfikacji, zaimportuj jego certyfikat. Publiczny urząd też może zawieść, gdy serwer pomija certyfikat pośredni.';
+
+  @override
+  String certHintExpired(String date) {
+    return 'Wygasł $date. Sprawdź serwer i zegar w telefonie.';
+  }
+
+  @override
+  String certHintNotYetValid(String date) {
+    return 'Zacznie obowiązywać $date. Sprawdź zegar w telefonie.';
+  }
+
+  @override
+  String get certHintOther =>
+      'Telefon nie zdołał zweryfikować certyfikatu. Porównaj go z oczekiwanym.';
+
+  @override
+  String get certSheetSent => 'Co wysłał serwer';
+
+  @override
+  String get certIssuedTo => 'Wystawiony dla';
+
+  @override
+  String get certIssuedBy => 'Wystawca';
+
+  @override
+  String get certValid => 'Ważny';
+
+  @override
+  String get certFingerprint => 'Odcisk (SHA-256)';
+
+  @override
+  String get certCopyFingerprint => 'Kopiuj odcisk';
+
+  @override
+  String get certFingerprintCopied => 'Skopiowano odcisk';
+
+  @override
+  String get certViewNote =>
+      'Obejrzenie certyfikatu nie oznacza zaufania do niego.';
+
+  @override
+  String get certUnavailable => 'Nie udało się odczytać certyfikatu z serwera.';
+
+  @override
+  String get certHintClock => 'Sprawdź serwer i zegar w telefonie.';
+
+  @override
+  String get queueSettingsWakeTitle => 'Włączaj drukarkę czekającą na stół';
+
+  @override
+  String get queueSettingsWakeDesc =>
+      'Dotyczy zadania w kolejce jednej drukarki. Wyłączone: wyłączona drukarka zostaje wyłączona, dopóki stół nie zostanie potwierdzony. Włączone: zostanie włączona mimo to, np. żeby sprawdzić stół w kamerze.';
+
+  @override
+  String get archiveSettingsTitle => 'Archiwum';
+
+  @override
+  String get serverSettingsArchiveSubtitle => 'Timelapse na drukarce';
+
+  @override
+  String get archiveDeleteTimelapseTitle => 'Usuwaj timelapse z drukarki';
+
+  @override
+  String get archiveDeleteTimelapseDesc =>
+      'Timelapse znika z pamięci drukarki, gdy trafi do archiwum i zgodzi się jego rozmiar. Wyłączone zostawia filmy na drukarce.';
+
+  @override
+  String get sliceOnePerPlate => 'Jeden plik na płytę';
+
+  @override
+  String get sliceOnePerPlateHint => 'Każda płyta w osobnym pliku z numerem.';
+
+  @override
+  String get sliceAllPlatesSeparateHint =>
+      'Filamenty obejmują każdy slot projektu.';
+
+  @override
+  String sliceAllPlatesSeparate(int count) {
+    return 'Potnij płyty do osobnych plików ($count)';
+  }
+
+  @override
+  String sliceDoneFiles(int count) {
+    return 'Zapisane pliki: $count';
+  }
+
+  @override
+  String get queueEditAlsoPrintOn => 'Drukuj też na';
+
+  @override
+  String sliceObjectCount(int count) {
+    return 'Zmiany: $count';
+  }
+
+  @override
+  String get sliceObjectNoSource =>
+      'W tym archiwum nie zapisano źródła przed cięciem warstwowym. Sterowanie geometrią jest niedostępne.';
+
+  @override
+  String sliceObjectFallback(int index) {
+    return 'Obiekt $index';
+  }
+
+  @override
+  String get sliceObjectsEmpty =>
+      'W tym pliku nie znaleziono obiektów, które można obracać.';
+
+  @override
+  String sliceObjectRotationAxis(String axis) {
+    return 'Obrót wokół osi $axis w stopniach';
+  }
+
+  @override
+  String sliceObjectRotateMinus(String axis, int degrees) {
+    return 'Obrót wokół osi $axis: −$degrees stopni';
+  }
+
+  @override
+  String sliceObjectRotatePlus(String axis, int degrees) {
+    return 'Obrót wokół osi $axis: +$degrees stopni';
+  }
+
+  @override
+  String sliceObjectPositionAxis(String axis) {
+    return 'Pozycja $axis (mm)';
+  }
+
+  @override
+  String get sliceObjectReset => 'Resetuj obiekt';
+
+  @override
+  String get sliceObjectResetAll => 'Resetuj wszystkie zmiany';
+
+  @override
+  String get sliceObjectRotate => 'Obrót';
+
+  @override
+  String get sliceObjectMove => 'Przesunięcie';
+
+  @override
+  String get sliceObjectDegreesHint =>
+      'Kąty są dodawane do orientacji zapisanej w pliku i stosowane w kolejności X, Y, a następnie Z.';
+
+  @override
+  String get sliceObjectOrientLocked =>
+      'Automatyczna orientacja kontroluje obroty podczas generowania podglądu i cięcia. Ręczne obroty są tymczasowo ignorowane.';
+
+  @override
+  String get sliceObjectArrangeLocked =>
+      'Automatyczne rozmieszczenie kontroluje położenie obiektów podczas generowania podglądu i cięcia. Ręczne przesunięcia są tymczasowo ignorowane.';
+
+  @override
+  String get sliceObjects => 'Obróć i przesuń obiekty';
+
+  @override
+  String get sliceObjectsDone => 'Gotowe';
+
+  @override
+  String get sliceModelError => 'Nie udało się wczytać modelu';
+
+  @override
+  String sliceModelHttpError(int status) {
+    return 'Serwer nie wydał pliku modelu ($status).';
+  }
+
+  @override
+  String get labelGroupPrinter => 'Drukarka etykiet';
+
+  @override
+  String get labelGroupSheet => 'Arkusz naklejek, zwykła drukarka';
+
+  @override
+  String get labelGroupAms => 'Uchwyt AMS';
+
+  @override
+  String get labelMoreOptions => 'Więcej opcji';
+
+  @override
+  String get labelServerPrinterSetUp => 'Skonfiguruj drukarkę serwera';
+
+  @override
+  String get inventoryLabelsDymo99012 => 'DYMO 99012 / 99013 (89 × 36 mm)';
+
+  @override
+  String get inventoryLabelsDymo11352 => 'DYMO 11352 (54 × 25 mm)';
+
+  @override
+  String get inventoryLabelsDymoHint =>
+      'Jedna na stronę; drukuj przez sterownik DYMO.';
+
+  @override
+  String get labelSheetPage4x6 => '4 × 6 cali';
+
+  @override
+  String stepLower(String step) {
+    return 'Obniż o $step';
+  }
+
+  @override
+  String stepRaise(String step) {
+    return 'Podnieś o $step';
+  }
+
+  @override
+  String stepDecrease(String step) {
+    return 'Zmniejsz o $step';
+  }
+
+  @override
+  String stepIncrease(String step) {
+    return 'Zwiększ o $step';
+  }
+
+  @override
+  String get dryTempLess => 'Temperatura: obniż o 1°C';
+
+  @override
+  String get dryTempMore => 'Temperatura: podnieś o 1°C';
+
+  @override
+  String get dryTimeLess => 'Czas: skróć o godzinę';
+
+  @override
+  String get dryTimeMore => 'Czas: wydłuż o godzinę';
+
+  @override
+  String get colorNameTeal => 'Morski';
+
+  @override
+  String get colorWheelHint =>
+      'Koło kolorów. Kolor możesz też wpisać jako kod HEX';
+
+  @override
+  String pickerIconName(String icon) {
+    String _temp0 = intl.Intl.selectLogic(icon, {
+      'droplet': 'Kropla',
+      'flame': 'Płomień',
+      'ruler': 'Linijka',
+      'sparkles': 'Iskierki',
+      'square': 'Kwadrat',
+      'cable': 'Kabel',
+      'wrench': 'Klucz',
+      'calendar': 'Kalendarz',
+      'timer': 'Minutnik',
+      'cog': 'Koło zębate',
+      'fan': 'Wentylator',
+      'zap': 'Błyskawica',
+      'wind': 'Wiatr',
+      'thermometer': 'Termometr',
+      'layers': 'Warstwy',
+      'box': 'Pudełko',
+      'target': 'Cel',
+      'refreshcw': 'Odświeżanie',
+      'settings': 'Ustawienia',
+      'filter': 'Filtr',
+      'circledot': 'Kropka w kole',
+      'globe': 'Kula ziemska',
+      'link': 'Łącze',
+      'externallink': 'Link zewnętrzny',
+      'book': 'Książka',
+      'filetext': 'Dokument',
+      'home': 'Dom',
+      'star': 'Gwiazda',
+      'heart': 'Serce',
+      'bookmark': 'Zakładka',
+      'shoppingcart': 'Koszyk',
+      'music': 'Nuta',
+      'video': 'Wideo',
+      'image': 'Obraz',
+      'camera': 'Aparat',
+      'map': 'Mapa',
+      'compass': 'Kompas',
+      'coffee': 'Kawa',
+      'gift': 'Prezent',
+      'cloud': 'Chmura',
+      'database': 'Baza danych',
+      'folder': 'Folder',
+      'mail': 'Koperta',
+      'phone': 'Telefon',
+      'user': 'Osoba',
+      'users': 'Osoby',
+      'server': 'Serwer',
+      'terminal': 'Terminal',
+      'code': 'Kod',
+      'other': 'Ikona',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get sliceCopies => 'Kopie płyty';
+
+  @override
+  String get sliceCopiesHint =>
+      'Slicer rozmieszcza je na jednym stole. Błąd, jeśli się nie zmieszczą.';
+
+  @override
+  String get sliceObjectCopiesLocked =>
+      'Slicer rozmieszcza kopie, więc ręczne przesunięcia są ignorowane.';
+
+  @override
+  String get airPurifier => 'Oczyszczacz powietrza';
+
+  @override
+  String get airPurifierFan => 'Wentylator';
+
+  @override
+  String airPurifierFanRpm(String rpm) {
+    return '$rpm obr./min';
+  }
+
+  @override
+  String get airPurifierFilterUsed => 'Zużycie filtra';
+
+  @override
+  String get airPurifierModeMax => 'Maks.';
+
+  @override
+  String get airPurifierModeStandard => 'Standardowy';
+
+  @override
+  String get airPurifierModeSilent => 'Cichy';
+
+  @override
+  String get airPurifierModeOff => 'Wyłączony';
+
+  @override
+  String get spoolbuddyTitle => 'SpoolBuddy';
+
+  @override
+  String get serverSettingsSpoolbuddySubtitle =>
+      'Waga, od której zaczyna się skanowanie';
+
+  @override
+  String get scanStartWeight => 'Skanuj od';
+
+  @override
+  String get scanStartWeightDesc => 'Lżejsze rzeczy, np. pokrywa, są pomijane.';
+
+  @override
+  String get scanStartWeightFailed => 'Nie udało się zapisać wagi';
+
+  @override
+  String get scanStartWeightLess => 'Mniejsza waga';
+
+  @override
+  String get scanStartWeightMore => 'Większa waga';
+
+  @override
+  String get spoolbuddyNone => 'Brak SpoolBuddy z tym ustawieniem';
+
+  @override
+  String get liveviewChamber => 'Komora';
+
+  @override
+  String liveviewNow(String camera) {
+    return 'Podgląd: $camera';
+  }
+
+  @override
+  String liveviewSwitching(String camera) {
+    return 'Przełączanie na: $camera…';
+  }
+
+  @override
+  String liveviewSwitched(String camera) {
+    return 'Podgląd: $camera. Bambu Studio i Handy też się przełączyły.';
+  }
+
+  @override
+  String get liveviewNotConfirmed =>
+      'Drukarka nie potwierdziła przełączenia. Może być zajęta.';
+
+  @override
+  String liveviewChangedElsewhere(String camera) {
+    return 'Podgląd przełączono gdzie indziej: $camera';
+  }
+
+  @override
+  String get editPrinterDetectionCamera => 'Kamera wykrywania awarii';
+
+  @override
+  String get editPrinterDetectionCameraHelp =>
+      'Wykrywanie działa, gdy ta kamera jest na podglądzie.';
+
+  @override
+  String get editPrinterDetectionAtStart => 'Włączaj ją na czas wydruku';
+
+  @override
+  String get editPrinterDetectionAtStartHelp =>
+      'Bambu Studio i Handy też się przełączą.';
+
+  @override
+  String get aiDetectionPaused => 'Wykrywanie wstrzymane';
+
+  @override
+  String aiDetectionPausedWhy(String wanted, String live) {
+    return 'Wykrywanie awarii patrzy przez kamerę $wanted, a na żywo jest $live.';
+  }
+
+  @override
+  String aiDetectionSwitchBack(String camera) {
+    return 'Przełącz na: $camera';
+  }
+
+  @override
+  String aiDetectionReadLive(String camera) {
+    return 'Wykrywaj przez: $camera';
+  }
+
+  @override
+  String get aiDetectionReadLiveHelp => 'Podgląd się nie zmieni.';
+
+  @override
+  String get plateCheckTitle => 'Sprawdzanie płyty';
+
+  @override
+  String get plateCheckSwitch => 'Sprawdzaj przed wydrukiem';
+
+  @override
+  String get plateCheckSwitchHint =>
+      'Gdy coś leży na płycie, serwer wstrzyma wydruk.';
+
+  @override
+  String get plateCheckEmpty => 'Płyta wygląda na pustą';
+
+  @override
+  String get plateCheckNotEmpty => 'Coś leży na płycie';
+
+  @override
+  String plateCheckDifference(String difference) {
+    return 'Różnica: $difference';
+  }
+
+  @override
+  String plateCheckConfidence(String confidence) {
+    return 'Pewność: $confidence';
+  }
+
+  @override
+  String get plateCheckNow => 'Sprawdź teraz';
+
+  @override
+  String get plateCheckRunning => 'Sprawdzanie płyty';
+
+  @override
+  String get plateCheckEditArea => 'Zmień obszar';
+
+  @override
+  String plateCheckPhotos(int count, int max) {
+    return 'Zdjęcia pustej płyty ($count z $max)';
+  }
+
+  @override
+  String get plateCheckUnnamed => 'Bez nazwy';
+
+  @override
+  String get plateCheckAddPhoto => 'Dodaj zdjęcie';
+
+  @override
+  String get plateCheckFirstTitle => 'Zrób zdjęcie pustej płyty';
+
+  @override
+  String get plateCheckFirstBody =>
+      'Zdejmij z niej wszystko. Serwer porówna z tym zdjęciem płytę przed każdym wydrukiem.';
+
+  @override
+  String plateCheckNoPhotoFrom(String camera) {
+    return 'Nie ma jeszcze zdjęcia z tej kamery: $camera';
+  }
+
+  @override
+  String get plateCheckTakePhoto => 'Zrób zdjęcie';
+
+  @override
+  String get plateCheckPhotoSaved => 'Zapisano zdjęcie';
+
+  @override
+  String get plateCheckPhotoFailed => 'Nie udało się zapisać zdjęcia';
+
+  @override
+  String get plateCheckDeleteTitle => 'Usunąć to zdjęcie?';
+
+  @override
+  String get plateCheckDeleteBody =>
+      'Serwer nie będzie już porównywał z nim płyty.';
+
+  @override
+  String get plateCheckArea => 'Obszar płyty';
+
+  @override
+  String get plateCheckAreaHint =>
+      'Przeciągnij ramkę albo jej rogi tak, żeby objęła samą płytę.';
+
+  @override
+  String plateCheckAreaLeft(int percent) {
+    return 'Od lewej: $percent%';
+  }
+
+  @override
+  String plateCheckAreaTop(int percent) {
+    return 'Od góry: $percent%';
+  }
+
+  @override
+  String plateCheckAreaWidth(int percent) {
+    return 'Szerokość: $percent%';
+  }
+
+  @override
+  String plateCheckAreaHeight(int percent) {
+    return 'Wysokość: $percent%';
+  }
+
+  @override
+  String get plateCheckNotRun => 'Nie udało się sprawdzić płyty';
+
+  @override
+  String plateCheckFailedBody(String printer, String reason) {
+    return '$printer drukuje dalej. Powód: $reason';
+  }
+
+  @override
+  String get plateCheckNoFrame => 'brak obrazu z kamery';
+
+  @override
+  String get plateCheckBadFrame => 'nie udało się odczytać obrazu z kamery';
+
+  @override
+  String get plateCheckAnalysisFailed => 'nie udało się przeanalizować obrazu';
+
+  @override
+  String get plateCheckNoAnalysis => 'na serwerze nie ma analizy obrazu';
+
+  @override
+  String get plateCheckNoPhoto => 'brak zdjęcia pustej płyty';
+
+  @override
+  String get plateCheckNoCameraPhoto =>
+      'nie ma jeszcze zdjęcia z kamery na żywo';
+
+  @override
+  String get plateCheckError => 'nieoczekiwany błąd';
+
+  @override
+  String get plateCheckListChanged =>
+      'Lista zdjęć właśnie się odświeżyła. Spróbuj ponownie.';
+
+  @override
+  String widgetUntil(String time) {
+    return 'do $time';
+  }
+
+  @override
+  String widgetStale(String hours) {
+    return 'Dane sprzed $hours h';
+  }
+
+  @override
+  String widgetLastState(String state) {
+    return 'Ostatnio: $state. Dotknij, aby odświeżyć.';
+  }
+
+  @override
+  String get widgetSettingsTitle => 'Widget';
+
+  @override
+  String get widgetSettingsAuto => 'Ta, która drukuje';
+
+  @override
+  String get widgetSettingsPrinter => 'Drukarka';
+
+  @override
+  String get widgetSettingsSave => 'Zapisz';
+
+  @override
+  String get gatewayTitle => 'Bramka logowania';
+
+  @override
+  String get gatewayBehindTitle => 'Ten serwer jest za bramką logowania';
+
+  @override
+  String get gatewayRefusedTitle => 'Bramka odrzuciła zapisane dane';
+
+  @override
+  String get gatewaySignIn => 'Zaloguj się';
+
+  @override
+  String get gatewaySignInAgain => 'Zaloguj się ponownie';
+
+  @override
+  String get gatewayUseFixed => 'Użyj stałych danych';
+
+  @override
+  String get gatewayExpiryNote =>
+      'Gdy logowanie wygaśnie, powiadomienia i widżety staną do ponownego zalogowania. Stałe dane tego nie wymagają.';
+
+  @override
+  String get gatewayKeyTitle => 'Bambuddy wymaga jeszcze klucza API';
+
+  @override
+  String gatewayKeyExplain(String explain) {
+    return 'Stałe dane otwierają tylko bramkę. $explain';
+  }
+
+  @override
+  String gatewayFixedFor(String host) {
+    return 'Stałe dane dla $host';
+  }
+
+  @override
+  String gatewaySignedInBy(String host) {
+    return 'Zalogowano przez $host';
+  }
+
+  @override
+  String get gatewayRemove => 'Usuń logowanie';
+
+  @override
+  String get gatewayRemoveTitle => 'Usunąć logowanie?';
+
+  @override
+  String get gatewayWindowFailedCertificate =>
+      'Strona się nie załadowała. To okno nie używa zaimportowanych certyfikatów, więc zaloguj się w inny sposób.';
+
+  @override
+  String get gatewayWindowSecure => 'Bezpieczne połączenie';
+
+  @override
+  String get gatewayWindowNotSecure => 'Połączenie nie jest bezpieczne';
+
+  @override
+  String oidcSignIn(String provider) {
+    return 'Zaloguj się przez $provider';
+  }
+
+  @override
+  String get setupOr => 'albo';
+
+  @override
+  String get oidcNoAccountTitle => 'Nie masz konta w bambuddy';
+
+  @override
+  String oidcNoAccountBody(String provider) {
+    return '$provider Cię zalogował, ale administrator bambuddy musi dodać Ci konto.';
+  }
+
+  @override
+  String get oidcFailed => 'Logowanie się nie powiodło. Spróbuj ponownie.';
+
+  @override
+  String get oidcNoExternalUrl =>
+      'Bambuddy nie zna swojego adresu. Administrator musi podać zewnętrzny adres URL w ustawieniach bambuddy.';
+
+  @override
+  String get serverPageTitle => 'Serwer';
+
+  @override
+  String get addressOwnCertificate => 'Własny certyfikat';
+
+  @override
+  String get addressNothingSet => 'Brak';
+
+  @override
+  String get serverKeptNote => 'Drukarki, wydruki i pliki zostają na serwerze.';
+
+  @override
+  String get homeWifiFeatures =>
+      'powiadomienia o wydrukach, widżety na ekranie głównym i zegarek';
+
+  @override
+  String get homeNetworkNotOnWifi => 'Telefon nie jest połączony z Wi-Fi.';
+
+  @override
+  String get homeNetworkUnreadable =>
+      'Nie udało się odczytać nazwy sieci. Wpisz ją ręcznie.';
+
+  @override
+  String serverNowOn(String name) {
+    return 'Wybrany serwer: $name';
+  }
+
+  @override
+  String get serverAlreadyAdded => 'Ten serwer jest już dodany';
+
+  @override
+  String get serverOpenSaved => 'Otwórz';
+
+  @override
+  String get serverAlertsDesc => 'Alerty z tego serwera';
+
+  @override
+  String get inventoryGroupSpools => 'Grupuj identyczne szpule';
+
+  @override
+  String get inventoryStockByColour => 'Stan wg koloru';
 }

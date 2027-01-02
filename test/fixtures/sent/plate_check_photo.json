@@ -1,0 +1,7 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/printers/1/camera/plate-detection/calibrate",
+    "body": null
+  }
+]

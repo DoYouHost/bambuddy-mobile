@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:bambuddy_mobile/data/server_settings_repository.dart';
 import 'package:bambuddy_mobile/providers.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -58,6 +60,9 @@ void main() {
       retry: neverRetry,
       overrides: [
         serverSettingsProvider.overrideWith(() => _SlowSettings(answer)),
+        serverSettingsRepositoryProvider.overrideWithValue(
+          ServerSettingsRepository(Dio()),
+        ),
       ],
     );
     addTearDown(container.dispose);
@@ -141,6 +146,7 @@ void main() {
         );
         addTearDown(container.dispose);
 
+        container.listen(gate, (_, _) {});
         expect(container.read(serverSettingsProvider.future), throwsStateError);
         await pumpEventQueue();
         expect(container.read(gate).hasError, isTrue);
@@ -231,13 +237,14 @@ void main() {
     final container = containerWith();
     final gate = serverGate<bool>((s) => s['flag'] == true);
     final value = serverValue<int>((s) => (s['limit'] as num?)?.toInt() ?? 50);
+    container.listen(gate, (_, _) {});
     answer.complete(const {});
     await container.read(serverSettingsProvider.future);
 
     container.read(serverSettingsProvider.notifier).adopt({
       'flag': true,
       'limit': 7,
-    });
+    }, from: container.read(serverSettingsRepositoryProvider));
     await Future<void>.delayed(Duration.zero);
 
     expect(container.read(gate).value, isTrue);

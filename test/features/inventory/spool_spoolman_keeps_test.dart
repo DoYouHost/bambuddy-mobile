@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/data/inventory_source.dart';
 import 'package:bambuddy_mobile/features/inventory/inventory_providers.dart';
 import 'package:bambuddy_mobile/features/inventory/inventory_screen.dart';
+import 'package:bambuddy_mobile/providers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,10 +29,20 @@ class _Shelf extends FixedInventory {
   }
 }
 
-const _spool = Spool(id: 7, material: 'PLA', brand: 'Bambu', costPerKg: 20.5);
+const _spool = Spool(
+  id: 7,
+  material: 'PLA',
+  brand: 'Bambu',
+  costPerKg: 20.5,
+  extraColors: 'FF0000,00FF00',
+);
 
 void main() {
-  Future<_Shelf> openForm(WidgetTester tester, InventoryBackend backend) async {
+  /// [backend] null is a server that has not said yet.
+  Future<_Shelf> openForm(
+    WidgetTester tester,
+    InventoryBackend? backend,
+  ) async {
     final shelf = _Shelf();
     await pumpPhone(
       tester,
@@ -44,8 +57,13 @@ void main() {
       overrides: [
         inventoryProvider.overrideWith(() => shelf),
         noServerProfileOverride,
-        inventoryRepositoryOf(backend),
-        inventoryBackendOverride(backend),
+        inventoryRepositoryOf(backend ?? InventoryBackend.spoolman),
+        if (backend == null)
+          inventoryBackendProvider.overrideWith(
+            (ref) => Completer<InventoryBackend>().future,
+          )
+        else
+          inventoryBackendOverride(backend),
         presetOverridesSupportedProvider.overrideWithValue(
           const AsyncData(false),
         ),
@@ -86,6 +104,29 @@ void main() {
     expect(find.text(pl.inventorySpoolmanCannotClear), findsOneWidget);
     await save(tester);
     expect(shelf.drafts, isEmpty);
+  });
+
+  for (final backend in InventoryBackend.values) {
+    final spoolman = backend == InventoryBackend.spoolman;
+    testWidgets(
+      '${backend.name}: a gradient can be edited only where it is stored',
+      (tester) async {
+        usePhoneWindow(tester, dp: 2400);
+        await openForm(tester, backend);
+        final found = spoolman ? findsNothing : findsOneWidget;
+        expect(byLogId('spool_form.extra_colors'), found);
+        expect(byLogId('spool_form.effect'), found);
+      },
+    );
+  }
+
+  testWidgets('a gradient is not offered before the backend is known', (
+    tester,
+  ) async {
+    usePhoneWindow(tester, dp: 2400);
+    await openForm(tester, null);
+    expect(byLogId('spool_form.extra_colors'), findsNothing);
+    expect(byLogId('spool_form.effect'), findsNothing);
   });
 
   testWidgets('Spoolman: changing the brand to another value is saved', (

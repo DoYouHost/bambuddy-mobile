@@ -15,13 +15,22 @@ This app is a companion to the bambuddy server — get and set it up here first:
 - **Documentation / wiki:** https://wiki.bambuddy.cool
 - **Live demo:** https://demo.bambuddy.cool
 
+## Printbuddy
+
+The app also works with [Printbuddy](https://github.com/vmhomelab/Printbuddy), a fork of bambuddy
+that adds Klipper, Mainsail, Fluidd, OctoPrint, PrusaLink, Prusa Connect and Elegoo printers next to
+Bambu Lab ones. It asks the server who it is and hides what a Printbuddy does not have, such as the
+maintenance log or the queue's to-do list. Klipper and OctoPrint were tried against real servers with
+simulated machines; PrusaLink, Prusa Connect and Elegoo follow the server's source and have not run
+on hardware. "Try the demo" on the sign-in screen asks which of the two servers the demo should play.
+
 ## Distribution
 
 - **[Google Play](https://play.google.com/store/apps/details?id=page.codeberg.morganmlgman.bambuddy_mobile)** *(testing — early access)*
 - **GitHub Releases** (for [Obtainium](https://github.com/ImranR98/Obtainium)) — [repository releases](https://github.com/DoYouHost/bambuddy-mobile/releases); phone and watch ship as separate APKs (`app-mobile` / `app-wear`) in one release
 - **Dev builds** — GitHub *prereleases* tagged `vX.Y.Z-dev.N`, built from a single commit between two releases (`just ship-dev`). Obtainium hides prereleases by default; turn on "Include prereleases" to follow the dev channel. They install over the stable build and a later stable installs over them; they never go to Play.
 - **Project page:** https://doyouhost.github.io/bambuddy-mobile/
-- **Privacy policy:** https://doyouhost.github.io/bambuddy-mobile/privacy.html ([source](docs/privacy-policy.md))
+- **Privacy policy:** https://doyouhost.github.io/bambuddy-mobile/privacy.html ([source](docs/90-privacy-policy.md))
 
 > **Moved from Codeberg (July 2026).** Obtainium installs that still track the old
 > `codeberg.org/DoYouHost/bambuddy-mobile` releases will not see updates — re-add the
@@ -90,7 +99,9 @@ The app talks **only** to the bambuddy server you configure. There is no adverti
 
 ## Authentication
 
-Three modes, detected automatically (`GET /api/v1/auth/status`): disabled / username+password (JWT) / API key (`X-API-Key`). **API keys are recommended** — they don't expire and are scoped.
+Three modes, detected automatically (`GET /api/v1/auth/status`): disabled / username+password (JWT) / API key (`X-API-Key`). **API keys are recommended** — they don't expire and are scoped. Where bambuddy has an OIDC provider set up, the app signs in through it.
+
+A server behind a login gateway (Cloudflare Access, Authentik, Authelia, Tinyauth, oauth2-proxy, Pangolin and others) works too: see the [gateway guide](https://doyouhost.github.io/bambuddy-mobile/gateways.html).
 
 ## Server compatibility
 

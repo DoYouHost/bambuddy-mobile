@@ -27,7 +27,7 @@ dependencies:
   app_report_client:
     git:
       url: https://github.com/DoYouHost/app-shared.git
-      ref: v0.16.4
+      ref: v0.17.39
       path: packages/app_report_client
   # The recording session, the log record and the probes, shared with
   # lubelogger-mobile. Same repository, same pinning rule as above, and the
@@ -35,14 +35,14 @@ dependencies:
   app_diagnostics:
     git:
       url: https://github.com/DoYouHost/app-shared.git
-      ref: v0.16.4
+      ref: v0.17.39
       path: packages/app_diagnostics
   # The report screens — the guided flow, the recording bar and the review —
   # shared with lubelogger-mobile.
   app_report_ui:
     git:
       url: https://github.com/DoYouHost/app-shared.git
-      ref: v0.16.4
+      ref: v0.17.39
       path: packages/app_report_ui
   # The design system and the widgets that name themselves in the diagnostic
   # log, shared with lubelogger-mobile. `dash_kit` re-exports `dash_ui`, so this
@@ -51,21 +51,54 @@ dependencies:
   dash_kit:
     git:
       url: https://github.com/DoYouHost/app-shared.git
-      ref: v0.16.4
+      ref: v0.17.39
       path: packages/dash_kit
   # JSON coercion, user-typed numbers, the demo adapter, the server address and
   # the request-failure classification, shared with lubelogger-mobile.
   app_util:
     git:
       url: https://github.com/DoYouHost/app-shared.git
-      ref: v0.16.4
+      ref: v0.17.39
       path: packages/app_util
+  # The credential for a login gateway in front of the server, the HTTP client
+  # that presents it and the probe that names its refusal.
+  app_gateway:
+    git:
+      url: https://github.com/DoYouHost/app-shared.git
+      ref: v0.17.39
+      path: packages/app_gateway
+  # Its screens: the sheet for a gateway's fixed credential.
+  app_gateway_ui:
+    git:
+      url: https://github.com/DoYouHost/app-shared.git
+      ref: v0.17.39
+      path: packages/app_gateway_ui
+  # Which address of the server is in use (the default one, or a local one on the
+  # home Wi-Fi), the trust and gateway credential of each, and the HTTP client
+  # that keeps them apart.
+  app_server:
+    git:
+      url: https://github.com/DoYouHost/app-shared.git
+      ref: v0.17.39
+      path: packages/app_server
+  # The name of the connected Wi-Fi and the signal that the network changed.
+  app_network:
+    git:
+      url: https://github.com/DoYouHost/app-shared.git
+      ref: v0.17.39
+      path: packages/app_network
+  # The screens of the two above.
+  app_server_ui:
+    git:
+      url: https://github.com/DoYouHost/app-shared.git
+      ref: v0.17.39
+      path: packages/app_server_ui
   # Google Play's flexible in-app update (phone only), shared with
   # lubelogger-mobile.
   app_update:
     git:
       url: https://github.com/DoYouHost/app-shared.git
-      ref: v0.16.4
+      ref: v0.17.39
       path: packages/app_update
   # The signed news feed of news.doyouhost.dev (the check of both signatures, the
   # targeting, the fetch from several hosts) and the cards and screens around it,
@@ -73,20 +106,26 @@ dependencies:
   app_news_core:
     git:
       url: https://github.com/DoYouHost/app-shared.git
-      ref: v0.16.4
+      ref: v0.17.39
       path: packages/app_news_core
   app_news_ui:
     git:
       url: https://github.com/DoYouHost/app-shared.git
-      ref: v0.16.4
+      ref: v0.17.39
       path: packages/app_news_ui
   # Opt-in, anonymous usage counts sent to a self-hosted Aptabase, shared with
-  # lubelogger-mobile. Its ref moves with the others (see dependency-upgrades.md).
+  # lubelogger-mobile. Its ref moves with the others (see 10-dependency-upgrades.md).
   app_usage:
     git:
       url: https://github.com/DoYouHost/app-shared.git
-      ref: v0.16.4
+      ref: v0.17.39
       path: packages/app_usage
+  # Its consent side: the question, the page that says what is sent.
+  app_usage_ui:
+    git:
+      url: https://github.com/DoYouHost/app-shared.git
+      ref: v0.17.39
+      path: packages/app_usage_ui
   clock: ^1.1.2
   collection: ^1.19.0
   # SHA-256 of the demo's news files, so the real digest check runs on them.
@@ -102,6 +141,9 @@ dependencies:
   # constructor alone — a new field can no longer be dropped on the copy.
   copy_with_extension: ^17.0.0
   shared_preferences: ^2.3.3
+  # Named for the one file of its own the home networks live in, which the
+  # plugin's common interface has no option for.
+  shared_preferences_android: ^2.4.26
   web_socket_channel: ^3.0.3
   flutter_local_notifications: ^22.3.1
   flutter_foreground_task: ^11.0.3
@@ -134,14 +176,14 @@ dev_dependencies:
   app_guards:
     git:
       url: https://github.com/DoYouHost/app-shared.git
-      ref: v0.16.4
+      ref: v0.17.39
       path: packages/app_guards
   # The harness pieces test/helpers.dart re-exports: the request log, the
   # exact-body mock server, the scripted adapter, the clock and timer fakes.
   app_test_kit:
     git:
       url: https://github.com/DoYouHost/app-shared.git
-      ref: v0.16.4
+      ref: v0.17.39
       path: packages/app_test_kit
   # On-device tests (`just test-device`). A mocked adapter never performs a real
   # read off a socket, which is exactly what the camera stream is.
@@ -170,6 +212,8 @@ dev_dependencies:
   # transitive dependency of path_provider; named here because the analyzer
   # will not let a test import what the pubspec does not list.
   path_provider_platform_interface: ^2.1.2
+  # The same for the preferences file of its own that the home networks have.
+  shared_preferences_platform_interface: ^2.4.1
 
   test_api: any
 flutter:
@@ -183,6 +227,9 @@ flutter:
     - assets/slicer/process-schema.json
     - assets/slicer/process-ui-tree.json
     - assets/slicer/process-toggle-rules.json
+    # Studio's colours for a mixed filament (#3919); see PROVENANCE.
+    - assets/slicer/mix-recipes.json
+    - assets/slicer/mix-model.json
     - assets/icons/
     - assets/icon/app_logo.png
     # The demo's prints and camera frames, from the maintainer's own farm
@@ -199,6 +246,8 @@ flutter:
     - assets/gcode/viewer.html
     - assets/gcode/viewer.js
     - assets/gcode/fonts.css
+    - assets/gcode/model.html
+    - assets/gcode/model.js
   fonts:
     - family: Manrope
       fonts:

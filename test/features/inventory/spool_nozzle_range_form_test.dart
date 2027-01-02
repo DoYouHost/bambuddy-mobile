@@ -361,7 +361,7 @@ void main() {
   });
 
   // Empty is the tight case: the label then sits inside the field, unshrunk.
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     for (final filled in [false, true]) {
       testWidgets('both labels are whole at text scale $scale, '
           '${filled ? 'filled' : 'empty'}', (tester) async {

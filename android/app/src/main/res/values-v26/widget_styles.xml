@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="WidgetFont.Title" parent="WidgetText">
+        <item name="android:fontFamily">@font/manrope_700</item>
+    </style>
+    <style name="WidgetFont.Body" parent="WidgetText">
+        <item name="android:fontFamily">@font/manrope_600</item>
+    </style>
+    <style name="WidgetFont.Micro" parent="WidgetText">
+        <item name="android:fontFamily">@font/manrope_400</item>
+    </style>
+    <style name="WidgetFont.Value" parent="WidgetText">
+        <item name="android:fontFamily">@font/jetbrains_mono_600</item>
+    </style>
+    <style name="WidgetFont.Headline" parent="WidgetText">
+        <item name="android:fontFamily">@font/jetbrains_mono_700</item>
+    </style>
+</resources>

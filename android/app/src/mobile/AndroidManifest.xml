@@ -1,4 +1,19 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The name of the connected Wi-Fi, which decides whether a server's local
+         address is used. Android gives it only to an app with precise location; no
+         position is read. Asked for when a home network is added and nowhere else.
+         Declared here so that the watch never has them. Background location can be
+         removed alone: docs/10-play-compliance.md, "Location permissions". -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+    <!-- Implied by the permissions above, which would hide the app from a device
+         without the hardware. -->
+    <uses-feature android:name="android.hardware.location" android:required="false"/>
+    <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
+    <uses-feature android:name="android.hardware.location.network" android:required="false"/>
+
     <application>
         <!-- "Share > Bambuddy" for a MakerWorld link; MakerWorldShareActivity has the
              why of an activity of its own. Phone only. A filter cannot ask for the

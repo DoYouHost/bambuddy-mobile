@@ -4,12 +4,12 @@
 
 import 'dart:convert';
 
+import 'package:app_gateway/app_gateway.dart';
+import 'package:app_util/app_util.dart' show CustomCa;
 import 'package:material_ui/material_ui.dart';
 import 'package:watch_connectivity/watch_connectivity.dart';
 
 import '../api/client_cert.dart';
-import '../api/custom_ca.dart';
-import '../api/edge_access.dart';
 import '../auth/credentials_store.dart';
 import '../settings/server_profile.dart';
 import '../settings/settings_repository.dart';
@@ -54,11 +54,11 @@ class WatchConfig {
   /// passes a proxy that asks for one; null clears the watch's.
   final ClientCert? clientCert;
 
-  /// The Cloudflare Access credential the phone presents to this server (#72),
+  /// The gateway credential the phone presents to this server (#72),
   /// so the watch's direct fallback passes the same sign-in. The watch has no
   /// screen to set one up or to sign in with: it only ever holds what the phone
   /// pushed, and null clears its own.
-  final EdgeAccess? edge;
+  final GatewayCredential? edge;
 
   /// Whether [current] already points at this server in this auth mode.
   ///
@@ -66,10 +66,14 @@ class WatchConfig {
   /// watch is already running — adopting that silently is what keeps a rotated
   /// JWT working. A push naming a *different* server is a server switch, and
   /// that is the user's call, not ours. The label is deliberately not compared:
-  /// renaming a server is not switching to another one.
+  /// renaming a server is not switching to another one. Nor is moving it: the
+  /// address decides only where one side has no id.
   bool isSameServerAs(ServerProfile? current) =>
       current != null &&
-      current.baseUrl == profile.baseUrl &&
+      switch ((current.assignedId, profile.assignedId)) {
+        (final String here, final String sent) => here == sent,
+        _ => current.baseUrl == profile.baseUrl,
+      } &&
       current.authMode == profile.authMode;
 }
 
@@ -80,6 +84,7 @@ class WatchConfigCodec {
 
   static const _kVersion = 'v';
   static const _kBaseUrl = 'baseUrl';
+  static const _kServerId = 'serverId';
   static const _kAuthMode = 'authMode';
   static const _kLabel = 'label';
   static const _kApiKey = 'apiKey';
@@ -100,6 +105,7 @@ class WatchConfigCodec {
   // The credential as the phone stores it: one JSON string, so a new kind of it
   // needs no new key here. Both secrets and the cookie ride in it.
   static const _kEdge = 'edge';
+  static const _kSignedOut = 'signedOut';
 
   /// Build the context map. Only non-null keys are included — the Data Layer
   /// rejects null values in the map.
@@ -111,10 +117,12 @@ class WatchConfigCodec {
     WatchTheme? theme,
     CustomCa? ca,
     ClientCert? clientCert,
-    EdgeAccess? edge,
+    GatewayCredential? edge,
+    Set<String> signedOut = const {},
   }) => <String, dynamic>{
     _kVersion: version,
     _kBaseUrl: profile.baseUrl,
+    _kServerId: profile.id,
     _kAuthMode: profile.authMode.name,
     if (profile.label != null) _kLabel: profile.label,
     if (apiKey != null && apiKey.isNotEmpty) _kApiKey: apiKey,
@@ -138,7 +146,23 @@ class WatchConfigCodec {
     // since left would sit on the watch for a host it never talks to.
     if (edge != null && _forServer(edge, profile.baseUrl))
       _kEdge: jsonEncode(edge.toJson()),
+    if (signedOut.isNotEmpty) _kSignedOut: [...signedOut],
   };
+
+  /// What a phone without a server sends. It names no address, so a watch from
+  /// before this reads it as no config. Takes the place of the last config on the
+  /// Data Layer, and with it of the secrets latched there.
+  static Map<String, dynamic> encodeSignedOut(Set<String> ids) => {
+    _kVersion: version,
+    _kSignedOut: [...ids],
+  };
+
+  /// The ids of the servers the phone has signed out of.
+  static Set<String> decodeSignedOut(Map<String, dynamic> map) =>
+      switch (map[_kSignedOut]) {
+        final List<Object?> ids => {...ids.whereType<String>()},
+        _ => const {},
+      };
 
   /// Parse an incoming context. Returns null for empty/foreign/malformed maps
   /// (a bare `{}` is delivered before the phone has ever pushed) so the watch
@@ -153,6 +177,10 @@ class WatchConfigCodec {
         baseUrl: baseUrl,
         authMode: mode,
         label: map[_kLabel] as String?,
+        id: switch (map[_kServerId]) {
+          final String id when id.isNotEmpty => id,
+          _ => null,
+        },
       ),
       apiKey: map[_kApiKey] as String?,
       jwt: map[_kJwt] as String?,
@@ -189,7 +217,7 @@ class WatchConfigCodec {
     );
   }
 
-  static bool _forServer(EdgeAccess edge, String baseUrl) {
+  static bool _forServer(GatewayCredential edge, String baseUrl) {
     final url = Uri.tryParse(baseUrl);
     return url != null && edge.appliesTo(url);
   }
@@ -198,22 +226,31 @@ class WatchConfigCodec {
   /// cookie, as when it is signed in, and not from what the wire says. Null for
   /// anything this build cannot read, so a newer phone's credential kind reads
   /// as none rather than breaking the whole config.
-  static EdgeAccess? _edge(Object? raw, String baseUrl) {
+  static GatewayCredential? _edge(Object? raw, String baseUrl) {
     if (raw is! String) return null;
     try {
       final json = jsonDecode(raw) as Map<String, dynamic>;
       final edge = json['kind'] == BrowserSession.kind
-          ? BrowserSession.fromCookie(
-              host: json['host'] as String,
-              cookie: json['cookie'] as String,
-            )
-          : EdgeAccess.fromJson(json);
+          ? _cloudflareSession(json)
+          : GatewayCredential.fromJson(json);
       // Bound to the host it was issued for, and to https: one that is not for
       // this server is none, whatever the wire says.
       return edge != null && _forServer(edge, baseUrl) ? edge : null;
     } catch (_) {
       return null;
     }
+  }
+
+  /// A session with Cloudflare's token; `cookies` is there only when more came
+  /// with it. One of another gateway has a kind of its own.
+  static BrowserSession? _cloudflareSession(Map<String, dynamic> json) {
+    final session = BrowserSession.fromHeader(
+      host: json['host'] as String,
+      header:
+          json['cookies'] as String? ??
+          '${BrowserSession.cookieName}=${json['cookie'] as String}',
+    );
+    return session?.expiresAt == null ? null : session;
   }
 
   /// Parsed again rather than trusted, as the CA is.
@@ -234,15 +271,19 @@ class WatchConfigSync {
   /// [settings] is only needed on the watch side ([apply]); the phone leaves it null.
   WatchConfigSync({
     required WatchConnectivity watch,
-    required CredentialsStore credentials,
+    required CredentialsVault credentials,
     SettingsRepository? settings,
   }) : _watch = watch,
        _credentials = credentials,
        _settings = settings;
 
   final WatchConnectivity _watch;
-  final CredentialsStore _credentials;
+  final CredentialsVault _credentials;
   final SettingsRepository? _settings;
+
+  /// Which push is the last. An earlier one still reading its secrets then has
+  /// nothing to say: each is the whole state, and would take the newer one's place.
+  int _pushes = 0;
 
   /// PHONE side: push [profile], its backing secret and the [theme] to the
   /// watch. Best-effort — silently no-ops when no watch is paired/reachable, so
@@ -252,28 +293,44 @@ class WatchConfigSync {
     WatchTheme? theme,
     CustomCa? ca,
     ClientCert? clientCert,
-    EdgeAccess? edge,
+    GatewayCredential? edge,
+    Set<String> signedOut = const {},
   }) async {
+    final push = ++_pushes;
+    final credentials = _credentials.forServer(profile.id);
     try {
       final map = WatchConfigCodec.encode(
         profile: profile,
         apiKey: profile.authMode == AuthMode.apiKey
-            ? await _credentials.readApiKey()
+            ? await credentials.readApiKey()
             : null,
         jwt: profile.authMode == AuthMode.jwt
-            ? await _credentials.readJwt()
+            ? await credentials.readJwt()
             : null,
         login: profile.authMode == AuthMode.jwt
-            ? await _credentials.readRememberedLogin()
+            ? await credentials.readRememberedLogin()
             : null,
         theme: theme,
         ca: ca,
         clientCert: clientCert,
         edge: edge,
+        signedOut: signedOut,
       );
-      await _watch.updateApplicationContext(map);
+      if (push == _pushes) await _watch.updateApplicationContext(map);
     } catch (_) {
       // No paired watch / Data Layer unavailable — nothing to do.
+    }
+  }
+
+  /// PHONE side: [push] for a phone that has no server left.
+  Future<void> pushSignedOut(Set<String> ids) async {
+    _pushes++;
+    try {
+      await _watch.updateApplicationContext(
+        WatchConfigCodec.encodeSignedOut(ids),
+      );
+    } catch (_) {
+      // As in [push].
     }
   }
 
@@ -283,15 +340,27 @@ class WatchConfigSync {
   Future<void> apply(WatchConfig config) async {
     final settings = _settings;
     if (settings == null) return;
-    if (config.apiKey != null) await _credentials.writeApiKey(config.apiKey!);
-    if (config.jwt != null) await _credentials.writeJwt(config.jwt!);
+    final same = config.isSameServerAs(settings.loadProfile());
+    // An older phone names no id: the one the watch knows the server by stays.
+    final profile = config.profile.withId(
+      config.profile.assignedId ?? settings.serverIdFor(config.profile.baseUrl),
+    );
+    final credentials = _credentials.forServer(profile.id);
+    // What the push leaves out would stay from an earlier time on that server,
+    // and a silent re-login would replay it. The server the watch is on keeps
+    // it: a keystore read that failed on the phone is sent as none.
+    if (!same) await credentials.clearAll();
+    // Before the new secrets: a process killed in between has the phone's config
+    // still waiting for it, and the same server then takes it without asking.
+    await settings.saveProfile(profile);
+    if (config.apiKey != null) await credentials.writeApiKey(config.apiKey!);
+    if (config.jwt != null) await credentials.writeJwt(config.jwt!);
     if (config.username != null && config.password != null) {
-      await _credentials.writeRememberedLogin(
+      await credentials.writeRememberedLogin(
         config.username!,
         config.password!,
       );
     }
-    await settings.saveProfile(config.profile);
   }
 
   /// WATCH side: contexts already latched before the listener attached (cold
@@ -313,6 +382,22 @@ class WatchConfigSync {
     final configs = await pendingConfigs();
     return configs.isEmpty ? null : configs.last;
   }
+
+  /// WATCH side: the servers the phone has signed out of, as latched now.
+  Future<Set<String>> latestSignedOut() async {
+    try {
+      final raw = await _watch.receivedApplicationContexts;
+      return raw.isEmpty
+          ? const {}
+          : WatchConfigCodec.decodeSignedOut(raw.last);
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// WATCH side: [latestSignedOut] of every push while the watch app is open.
+  Stream<Set<String>> signedOutStream() =>
+      _watch.contextStream.map(WatchConfigCodec.decodeSignedOut);
 
   /// WATCH side: live stream of incoming configs (phone pushes while the watch
   /// app is open).

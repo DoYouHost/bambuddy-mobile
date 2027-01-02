@@ -4,7 +4,9 @@ import 'package:dio/dio.dart';
 import 'package:bambuddy_mobile/core/ams/color_names.dart';
 import 'package:bambuddy_mobile/core/ams/filament_scope.dart';
 import 'package:bambuddy_mobile/core/ams/job_cost.dart';
+import 'package:bambuddy_mobile/core/format/duration_format.dart';
 import 'package:bambuddy_mobile/core/models/archive.dart';
+import 'package:bambuddy_mobile/features/stats/stats_common.dart';
 import 'package:bambuddy_mobile/core/models/cost_center.dart';
 import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/models/filament_requirement.dart';
@@ -12,6 +14,7 @@ import 'package:bambuddy_mobile/core/models/library_file.dart';
 import 'package:bambuddy_mobile/core/models/plate_list.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
+import 'package:bambuddy_mobile/data/batch_repository.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/controller/controller_print.dart';
 import 'package:bambuddy_mobile/features/controller/scale_to_fit.dart';
@@ -133,7 +136,7 @@ PlateList _platesAt(List<int> indexes) => PlateList.fromJson({
   'plates': [
     for (final i in indexes) {'index': i, 'name': 'P$i', 'object_count': 1},
   ],
-  'is_multi_plate': true,
+  'is_multi_plate': indexes.length > 1,
   'has_gcode': true,
 });
 
@@ -199,6 +202,7 @@ void main() {
         retry: neverRetry,
         overrides: layerOverrides([
           noServerProfileOverride,
+          batchRepositoryProvider.overrideWithValue(BatchRepository(Dio())),
           ...queueFormOverrides(
             triState: triState,
             plates: plates,
@@ -303,7 +307,7 @@ void main() {
     ),
   );
 
-  for (final textScale in const [1.0, 2.0]) {
+  for (final textScale in testTextScales) {
     testWidgets('a blocked filament is named and cannot be printed, at '
         '${(textScale * 100).round()} % text', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -390,7 +394,7 @@ void main() {
     testWidgets('draws the filament icons once scaled at a large text size', (
       tester,
     ) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      tester.platformDispatcher.textScaleFactorTestValue = testTextScales.last;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await pump(
         tester,
@@ -403,8 +407,9 @@ void main() {
       // The size follows the text up to controllerIconScaleCap; the icon theme
       // must not scale it a second time.
       final cap = DashSpace.lg * controllerIconScaleCap;
+      // The slots are stacked at this size, so the arrow points down.
       for (final icon in [
-        Icons.arrow_forward_rounded,
+        Icons.arrow_downward_rounded,
         Icons.help_outline_rounded,
       ]) {
         expect(find.byIcon(icon), findsWidgets, reason: '$icon');
@@ -419,7 +424,7 @@ void main() {
     });
 
     testWidgets('fits a small window and a large system font', (tester) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      tester.platformDispatcher.textScaleFactorTestValue = testTextScales.first;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await pump(
         tester,
@@ -547,6 +552,18 @@ void main() {
         tester,
         printer: _h2d,
         file: _file(model: 'H2D'),
+      );
+
+      await send(tester);
+
+      expect(capturedBody?.containsKey('nozzle_offset_cali'), isTrue);
+    });
+
+    testWidgets('and to a printer with a hotend rack', (tester) async {
+      await pump(
+        tester,
+        printer: const Printer(id: 1, name: 'Rack', model: 'H3C'),
+        file: _file(model: 'H3C'),
       );
 
       await send(tester);
@@ -836,7 +853,7 @@ void main() {
   // every text size: the body is drawn at a factor of at least 1, and from 130 %
   // the cards are rearranged, not scaled down. A window under the design floor
   // (800 dp wide, 312 dp of body height at normal text) still shrinks it.
-  for (final textScale in const [1.0, 1.5, 2.0]) {
+  for (final textScale in testTextScales) {
     testWidgets('the print screen keeps its touch targets 48 dp at '
         '${(textScale * 100).round()} % text', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -864,7 +881,7 @@ void main() {
   // (three choices and the submit) wrap onto a second line where a language's
   // labels are too long, and stay inside the screen.
   for (final locale in AppLocalizations.supportedLocales) {
-    for (final textScale in const [1.5, 2.0]) {
+    for (final textScale in testTextScales) {
       for (final mode in const [1, 2]) {
         testWidgets('the print bar fits its buttons in ${locale.languageCode} '
             'at ${(textScale * 100).round()} % text, mode $mode', (
@@ -922,7 +939,7 @@ void main() {
 
   // The job card scrolls instead of overflowing when a long name, the plates
   // and the copies do not fit it.
-  for (final textScale in const [1.0, 1.5, 2.0]) {
+  for (final textScale in testTextScales) {
     testWidgets('the job card holds a long name, plates and copies at '
         '${(textScale * 100).round()} % text', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -948,7 +965,7 @@ void main() {
   // it hides is cut: the page is the only scrollable, in the fullest case (a
   // note, plates, copies, a time picked) and in every language.
   for (final locale in AppLocalizations.supportedLocales) {
-    for (final textScale in const [1.5, 2.0]) {
+    for (final textScale in testTextScales) {
       testWidgets('the page is the only thing that scrolls in '
           '${locale.languageCode} at ${(textScale * 100).round()} % text', (
         tester,
@@ -1010,7 +1027,7 @@ void main() {
 
   // The three choices and the submit are one row of buttons: the same height at
   // every text size, and the lock chip holds its icon and its text.
-  for (final textScale in const [1.0, 1.3, 1.5, 2.0]) {
+  for (final textScale in testTextScales) {
     testWidgets('the bar buttons are one height at '
         '${(textScale * 100).round()} % text', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -1076,7 +1093,7 @@ void main() {
   testWidgets('the way to print stays on the screen at 200 % text', (
     tester,
   ) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    tester.platformDispatcher.textScaleFactorTestValue = testTextScales.last;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await pump(tester, size: landscapeRedmi, copies: true);
 
@@ -1091,7 +1108,7 @@ void main() {
   // gives way. Measured with the app's own fonts in every language.
   for (final locale in AppLocalizations.supportedLocales) {
     for (final size in const [Size(832, 392), Size(1280, 800)]) {
-      for (final textScale in const [1.0, 1.3]) {
+      for (final textScale in testTextScales) {
         testWidgets('the print screen keeps its text its size in '
             '${locale.languageCode} at ${size.width.round()}x${size.height.round()}, '
             'font $textScale', (tester) async {
@@ -1202,7 +1219,7 @@ void main() {
 
   for (final locale in AppLocalizations.supportedLocales) {
     for (final size in const [Size(832, 392), Size(1280, 800)]) {
-      for (final textScale in const [1.0, 1.3]) {
+      for (final textScale in testTextScales) {
         final where =
             '${locale.languageCode} at ${size.width.round()}x'
             '${size.height.round()}, font $textScale';
@@ -1981,14 +1998,14 @@ void main() {
       await tester.pumpAndSettle();
       await reveal(tester, 'chamber.more');
 
-      expect(find.byTooltip('−5°'), findsOneWidget);
-      expect(find.byTooltip('+5°'), findsOneWidget);
+      expect(find.byTooltip(pl.stepLower('5°C')), findsOneWidget);
+      expect(find.byTooltip(pl.stepRaise('5°C')), findsOneWidget);
     });
 
     testWidgets('the dialog fits a small window and a large system font', (
       tester,
     ) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      tester.platformDispatcher.textScaleFactorTestValue = testTextScales.first;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await pump(
         tester,
@@ -2285,7 +2302,8 @@ void main() {
       for (final size in const [Size(832, 392), Size(1280, 800)]) {
         testWidgets('keeps its text its size in ${locale.languageCode} at '
             '${size.width.round()}x${size.height.round()}', (tester) async {
-          tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+          tester.platformDispatcher.textScaleFactorTestValue =
+              testTextScales.first;
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
           await pump(tester, locale: locale, size: size);
           await openMapping(tester);
@@ -2300,4 +2318,60 @@ void main() {
       }
     }
   });
+
+  testWidgets('the job card gives the time and weight of the picked plate', (
+    tester,
+  ) async {
+    String line(int seconds, double grams) =>
+        '${formatSeconds(pl, seconds)} · ${fmtGrams(grams)}';
+    await pump(
+      tester,
+      plates: PlateList.fromJson({
+        'plates': [
+          {'index': 1, 'print_time_seconds': 7320, 'filament_used_grams': 30},
+          {'index': 2, 'print_time_seconds': 4200, 'filament_used_grams': 15},
+        ],
+      }),
+    );
+    expect(find.text(line(7320, 30)), findsOneWidget);
+
+    await tester.ensureVisible(byLogId('controller.print.plate.more'));
+    await tester.tap(byLogId('controller.print.plate.more'));
+    await tester.pumpAndSettle();
+    expect(find.text(line(4200, 15)), findsOneWidget);
+    expect(find.text(line(11520, 45)), findsNothing);
+  });
+
+  testWidgets('a file with one plate keeps its own time and weight', (
+    tester,
+  ) async {
+    await pump(tester, plates: _platesAt([1]));
+    expect(
+      find.text('${formatSeconds(pl, 11520)} · ${fmtGrams(45)}'),
+      findsOneWidget,
+    );
+  });
+
+  for (final scale in testTextScales) {
+    testWidgets('the time moves nothing when the plates arrive, text $scale', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final arrived = Completer<PlateList>();
+      await pump(
+        tester,
+        copies: true,
+        extra: [plateListProvider.overrideWith((ref, key) => arrived.future)],
+      );
+      final time = find.textContaining(formatSeconds(pl, 11520));
+      expect(time, findsNothing);
+      final before = tester.getRect(byLogId('controller.print.copies.more'));
+
+      arrived.complete(_platesAt([1]));
+      await tester.pumpAndSettle();
+      expect(time, findsOneWidget);
+      expect(tester.getRect(byLogId('controller.print.copies.more')), before);
+    });
+  }
 }

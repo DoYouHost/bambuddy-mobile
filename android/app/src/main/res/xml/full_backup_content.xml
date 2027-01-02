@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Before Android 12; see data_extraction_rules.xml. -->
+<full-backup-content>
+    <exclude domain="root" path="app_webview"/>
+    <exclude domain="sharedpref" path="home_networks.xml"/>
+</full-backup-content>

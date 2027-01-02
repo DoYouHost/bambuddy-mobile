@@ -34,6 +34,7 @@ class WearFleetCache {
   final Duration minInterval;
 
   DateTime? _lastWrite;
+  String? _lastServer;
 
   /// Stores [fleet] against [profile]. A no-op for anything with no wire map
   /// behind it — the REST path and demo mode both arrive that way.
@@ -45,15 +46,23 @@ class WearFleetCache {
     if (raw == null || profile == null) return;
     final now = clock.now();
     final last = _lastWrite;
-    if (last != null && now.difference(last) < minInterval) return;
+    // No floor for another server, or after a server change dropped the entry.
+    if (last != null &&
+        _lastServer == profile.id &&
+        _settings.loadWearFleetCache(profile.id) != null &&
+        now.difference(last) < minInterval) {
+      return;
+    }
     try {
       await _settings.saveWearFleetCache(
-        jsonEncode({_urlKey: profile.baseUrl, _fleetKey: raw}),
+        jsonEncode({_serverKey: profile.id, _fleetKey: raw}),
+        serverId: profile.id,
       );
       // Stamped only once it is written. Stamping before the write booked the
       // whole [minInterval] for an attempt that failed, so "the next poll tries
       // again" — which is what this catch relies on — was false for a minute.
       _lastWrite = now;
+      _lastServer = profile.id;
     } on Object {
       // Nothing to tell and nobody to tell it to; the next poll tries again.
     }
@@ -61,21 +70,23 @@ class WearFleetCache {
 
   /// The stored fleet when it belongs to [profile], else null.
   ///
-  /// The URL is checked rather than trusted: the watch adopts a server the
-  /// phone pushes at it ([WearApp]), and a fleet cached against the previous
-  /// one would open on printers that are not there.
+  /// The server is checked and not only the name it is stored under: an entry
+  /// from before servers had ids may be of one the watch has left since.
   ///
   /// An empty fleet is treated as no cache at all. Painting "no printers" from
   /// last time is a worse answer than the spinner it replaces — the spinner is
   /// at least honest about not knowing yet.
   WearFleet? load(ServerProfile? profile) {
     if (profile == null) return null;
-    final stored = _settings.loadWearFleetCache();
+    final stored = _settings.loadWearFleetCache(profile.id);
     if (stored == null) return null;
     try {
       final decoded = jsonDecode(stored);
       if (decoded is! Map<String, dynamic>) return null;
-      if (decoded[_urlKey] != profile.baseUrl) return null;
+      final server = serverIdFromStored(
+        decoded[_serverKey] ?? decoded[_urlKeyBeforeIds],
+      );
+      if (server != profile.id) return null;
       final fleet = decoded[_fleetKey];
       if (fleet is! Map<String, dynamic>) return null;
       final restored = wearFleetFromJson(fleet, stale: true);
@@ -87,6 +98,7 @@ class WearFleetCache {
     }
   }
 
-  static const _urlKey = 'baseUrl';
+  static const _serverKey = 'server';
+  static const _urlKeyBeforeIds = 'baseUrl';
   static const _fleetKey = 'fleet';
 }

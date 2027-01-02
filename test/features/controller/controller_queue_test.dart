@@ -98,6 +98,15 @@ void main() {
       );
     });
 
+    test('keeps a job that also runs on its model (#2590)', () {
+      final job = QueueItem.fromJson({
+        ..._jobJson(1, printerId: null, targetModel: 'X1C'),
+        'extra_target_models': ['p1s'],
+      });
+      expect(ids([job]), [1]);
+      expect(ids([job], model: 'A1'), isEmpty);
+    });
+
     test('matches the model in any case, as the server does', () {
       expect(ids([_job(1, printerId: null, targetModel: 'p1s')]), [1]);
     });
@@ -156,7 +165,11 @@ void main() {
           requirePlateClearProvider.overrideWithValue(const AsyncData(false)),
           // The dashboard has already told the app this printer's plate is
           // clean; the start reads that before it asks anything of the server.
-          printerStatusesProvider.overrideWith(_CleanPlateStatuses.new),
+          printerStatusesProvider.overrideWith(
+            () => FixedStatuses.of(const [
+              PrinterStatus(id: controllerTestPrinterId, connected: true),
+            ]),
+          ),
           // The mapping step with nothing to map: one confirm button.
           printRequirementsProvider.overrideWith((ref, key) async => const []),
           mappingStatusProvider.overrideWith((ref, printerId) async => null),
@@ -559,14 +572,4 @@ class _SlowQueue extends FakeQueue {
     state = const AsyncLoading<List<QueueItem>>();
     return Completer<void>().future;
   }
-}
-
-class _CleanPlateStatuses extends PrinterStatusesNotifier {
-  @override
-  Map<int, PrinterStatus> build() => const {
-    controllerTestPrinterId: PrinterStatus(
-      id: controllerTestPrinterId,
-      connected: true,
-    ),
-  };
 }

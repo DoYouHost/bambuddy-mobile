@@ -50,6 +50,7 @@ void main() {
   // The demo's second X1C, heating a queue job (#3839).
   a11ySurface(
     'dashboard, a printer preheating',
+    alsoIn: const ['fr'],
     overrides: _dashboard,
     home: () => const DashboardScreen(),
     arrange: (tester) async {
@@ -61,6 +62,24 @@ void main() {
       await a11ySettle(tester, const Duration(milliseconds: 700));
     },
     shows: byLogId('printer.start_now'),
+  );
+
+  // The demo's P3C, with the E1 Air Purifier attached (#4064).
+  a11ySurface(
+    'dashboard, air purifier sheet',
+    alsoIn: const ['fr'],
+    overrides: _dashboard,
+    home: () => const DashboardScreen(),
+    arrange: (tester) async {
+      final entry = byLogId('printer.air_purifier');
+      await tester.scrollUntilVisible(
+        entry,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await a11yTap(tester, entry);
+    },
+    shows: byLogId('air_purifier.mode').first,
   );
 
   a11ySurface(
@@ -79,6 +98,28 @@ void main() {
     home: () => const DashboardScreen(),
     arrange: _openDrawer,
     shows: byLogId('drawer.about'),
+  );
+
+  a11ySurface(
+    'dashboard, drawer with the servers open',
+    overrides: [
+      ..._dashboard,
+      serversProvider.overrideWithValue(const [
+        a11yDemoProfile,
+        ServerProfile(
+          id: 'two',
+          baseUrl: 'https://two.example.com',
+          label: 'Workshop on the other side of town',
+          authMode: AuthMode.none,
+        ),
+      ]),
+    ],
+    home: () => const DashboardScreen(),
+    arrange: (tester) async {
+      await _openDrawer(tester);
+      await a11yTap(tester, byLogId('drawer.switcher'));
+    },
+    shows: byLogId('drawer.manage_servers'),
   );
 
   a11ySurface(
@@ -152,17 +193,6 @@ void main() {
     home: () => const DashboardScreen(),
     arrange: (tester) => a11yTap(tester, byLogId('dashboard.power')),
     shows: find.text(pl.powerBreakdownTitle),
-  );
-
-  a11ySurface(
-    'dashboard, change server dialog',
-    overrides: _dashboard,
-    home: () => const DashboardScreen(),
-    arrange: (tester) async {
-      await _openDrawer(tester);
-      await a11yTap(tester, byLogId('drawer.change_server'));
-    },
-    shows: find.text(pl.changeServerQuestion),
   );
 
   // The flag is raised on disk, as another isolate raises it, and found by the
@@ -307,7 +337,11 @@ void main() {
   // First layer still printing: the warning banner, and every tile locked.
   a11ySurface(
     'skip objects, first layer warning',
-    overrides: [printerStatusesProvider.overrideWith(_FirstLayerStatuses.new)],
+    overrides: [
+      printerStatusesProvider.overrideWith(
+        () => FixedStatuses.of(const [PrinterStatus(id: 1, layerNum: 1)]),
+      ),
+    ],
     home: _skipObjects,
     shows: find.text(pl.skipObjectsWaitForLayer(1)),
   );
@@ -461,6 +495,58 @@ void main() {
     shows: byLogId('add_printer.discovered'),
   );
 
+  // A server with providers asks what kind of printer first (Printbuddy).
+  final providers = [
+    printerProvidersProvider.overrideWithValue(const AsyncData(true)),
+  ];
+
+  a11ySurface(
+    'add printer, type menu',
+    overrides: providers,
+    home: () => const AddPrinterScreen(),
+    arrange: (tester) => a11yTap(tester, byLogId('add_printer.provider')),
+    shows: byLogId('add_printer.provider.klipper'),
+  );
+
+  a11ySurface(
+    'add printer, Klipper',
+    overrides: providers,
+    home: () => const AddPrinterScreen(),
+    arrange: (tester) => _chooseProvider(tester, 'klipper'),
+    shows: find.text(pl.addPrinterApiUrl),
+  );
+
+  a11ySurface(
+    'add printer, OctoPrint, validation errors',
+    overrides: providers,
+    home: () => const AddPrinterScreen(),
+    arrange: (tester) async {
+      await _chooseProvider(tester, 'octoprint');
+      await a11yTap(tester, byLogId('add_printer.submit'));
+    },
+    shows: find.text(pl.addPrinterRequiredField),
+  );
+
+  a11ySurface(
+    'add printer, found a Klipper',
+    overrides: [
+      ...providers,
+      _discovery(isDocker: true, subnets: _subnets, found: _found),
+    ],
+    home: () => const AddPrinterScreen(),
+    arrange: (tester) async {
+      await _chooseProvider(tester, 'klipper');
+      await _scan(tester);
+    },
+    shows: byLogId('add_printer.discovered'),
+  );
+
+  a11ySurface(
+    'edit printer, PrusaLink',
+    home: () => AddPrinterScreen(printer: _editedPrusaLink),
+    shows: find.text(pl.addPrinterUsername),
+  );
+
   a11ySurface(
     'edit printer',
     home: () => AddPrinterScreen(printer: _editedPrinter),
@@ -505,7 +591,8 @@ Future<void> _openDrawer(WidgetTester tester) async {
 /// The watch relay without the Data Layer channel underneath; a resume starts
 /// it and a pause stops it.
 class _InertWearRelay extends WearRelayHandler {
-  _InertWearRelay() : super(watch: WatchConnectivity(), dio: () => null);
+  _InertWearRelay()
+    : super(watch: WatchConnectivity(), dio: () => null, serverId: () => null);
 
   @override
   Future<void> start() async {}
@@ -528,14 +615,6 @@ class _WarmedDashboard extends ConsumerWidget {
 
 Widget _skipObjects() =>
     const SkipObjectsScreen(printerId: 1, printerName: 'X1 Carbon');
-
-/// The first layer: the screen holds every selection back until the second.
-class _FirstLayerStatuses extends PrinterStatusesNotifier {
-  @override
-  Map<int, PrinterStatus> build() => {
-    1: const PrinterStatus(id: 1, layerNum: 1),
-  };
-}
 
 class _FailingSkipObjects extends SkipObjectsRepository {
   _FailingSkipObjects(super.dio);
@@ -561,6 +640,25 @@ final _editedPrinter = Printer.fromJson(const {
   'wear_cost_per_hour': 0.25,
   'dispatch_priority': 2,
 });
+
+final _editedPrusaLink = Printer.fromJson(const {
+  'id': 12,
+  'name': 'Prusa MK4',
+  'provider': 'prusalink',
+  'ip_address': '192.168.4.40',
+  'api_url': 'http://192.168.4.40',
+  'provider_options': '{"username":"maker"}',
+  'serial_number': 'PRUSALINK-192-168-4-40',
+  'location': 'Workshop',
+  'is_active': true,
+  'auto_archive': true,
+  'power_watts': 90,
+});
+
+Future<void> _chooseProvider(WidgetTester tester, String id) async {
+  await a11yTap(tester, byLogId('add_printer.provider'));
+  await a11yTap(tester, byLogId('add_printer.provider.$id').last);
+}
 
 /// Name, address, serial and access code, in the order the form lays them out.
 Future<void> _fillForm(WidgetTester tester) async {
@@ -618,7 +716,11 @@ class _StubDiscovery extends DiscoveryRepository {
   Future<DiscoveryInfo> info() async => _info;
 
   @override
-  Future<ScanStatus> startScan(String subnet, {double timeout = 1.0}) async {
+  Future<ScanStatus> startScan(
+    String subnet, {
+    double timeout = 1.0,
+    DiscoveryKind kind = DiscoveryKind.bambu,
+  }) async {
     if (_scanFails) {
       throw const NetworkException(AppErrorCode.serverUnreachable);
     }
@@ -626,8 +728,9 @@ class _StubDiscovery extends DiscoveryRepository {
   }
 
   @override
-  Future<ScanStatus> scanStatus() async =>
-      const ScanStatus(running: false, scanned: 254, total: 254);
+  Future<ScanStatus> scanStatus({
+    DiscoveryKind kind = DiscoveryKind.bambu,
+  }) async => const ScanStatus(running: false, scanned: 254, total: 254);
 
   @override
   Future<void> startSsdp({double duration = 10.0}) async {
@@ -640,7 +743,9 @@ class _StubDiscovery extends DiscoveryRepository {
   Future<void> stopSsdp() async {}
 
   @override
-  Future<List<DiscoveredPrinter>> discoveredPrinters() async => _found;
+  Future<List<DiscoveredPrinter>> discoveredPrinters({
+    DiscoveryKind kind = DiscoveryKind.bambu,
+  }) async => _found;
 }
 
 /// Printers repository whose connection check reports one failure, one warning

@@ -250,10 +250,12 @@ class MaintenanceType {
 }
 
 /// Create/update body for a maintenance type (`MaintenanceTypeCreate`/`Update`).
-/// Null fields are omitted so a PATCH only touches what changed.
+/// Null fields are omitted so a PATCH only touches what changed. A default
+/// type's [name] stays null: the server refuses a different name or
+/// description there (#4052), and an older one would let it break tracking.
 class MaintenanceTypeDraft {
   const MaintenanceTypeDraft({
-    required this.name,
+    this.name,
     this.description,
     this.defaultIntervalHours,
     this.intervalType,
@@ -261,7 +263,7 @@ class MaintenanceTypeDraft {
     this.wikiUrl,
   });
 
-  final String name;
+  final String? name;
   final String? description;
   final double? defaultIntervalHours;
   final String? intervalType;
@@ -269,7 +271,7 @@ class MaintenanceTypeDraft {
   final String? wikiUrl;
 
   Map<String, dynamic> toJson() => {
-    'name': name,
+    if (name != null) 'name': name,
     if (description != null) 'description': description,
     if (defaultIntervalHours != null)
       'default_interval_hours': defaultIntervalHours,

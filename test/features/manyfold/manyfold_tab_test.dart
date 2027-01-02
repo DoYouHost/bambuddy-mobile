@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/models/makerworld.dart';
@@ -7,6 +8,8 @@ import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/library_repository.dart';
 import 'package:bambuddy_mobile/data/manyfold_repository.dart';
 import 'package:bambuddy_mobile/features/manyfold/manyfold_model_screen.dart';
+import 'package:bambuddy_mobile/features/manyfold/manyfold_providers.dart';
+import 'package:bambuddy_mobile/features/manyfold/manyfold_widgets.dart';
 import 'package:bambuddy_mobile/features/model_sources/model_sources_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:dio/dio.dart';
@@ -43,6 +46,26 @@ void main() {
       ),
       makerworldRecentImportsProvider.overrideWith((ref) async => const []),
     ];
+  });
+
+  testWidgets('a preview that is no picture leaves the placeholder', (
+    tester,
+  ) async {
+    await pumpPhone(
+      tester,
+      const ManyfoldPreview(modelId: 'm1', size: 96),
+      overrides: [
+        manyfoldPreviewProvider.overrideWith(
+          (ref, id) async => Uint8List.fromList([1, 2, 3]),
+        ),
+      ],
+    );
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(Durations.short4));
+    await tester.pump();
+
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.byIcon(Icons.view_in_ar_outlined), findsOneWidget);
   });
 
   void status(int code, [Map<String, dynamic>? body]) => server.onGet(
@@ -161,10 +184,9 @@ void main() {
   // page buttons below the grid still overflow at 320 dp and 200 %, so that
   // combination is not asserted here.
   for (final (width, scale, columns) in [
-    (411.0, 1.0, 2),
-    (411.0, 1.5, 2),
-    (411.0, 2.0, 2),
-    (320.0, 1.0, 2),
+    (411.0, testTextScales.first, 2),
+    (411.0, testTextScales.last, 2),
+    (320.0, testTextScales.first, 2),
   ]) {
     testWidgets(
       'the model tiles at $width dp and text $scale: $columns column(s), none '
@@ -199,7 +221,7 @@ void main() {
     );
   }
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the paging buttons share the width at text $scale', (
       tester,
     ) async {

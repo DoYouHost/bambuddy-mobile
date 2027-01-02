@@ -76,7 +76,7 @@ class _StepSlider extends StatelessWidget {
               // No `divisions`: tick marks would be far denser on a wide range
               // (a nozzle's 0–300) than on a narrow one (a bed's 0–120) and look
               // inconsistent. The slider stays smooth and moves in whole units.
-              child: Slider(
+              child: DashSlider(
                 value: clamp(value).toDouble(),
                 min: min.toDouble(),
                 max: max.toDouble(),
@@ -154,4 +154,21 @@ class _HeldWhen extends StatelessWidget {
       child: ExcludeFocus(excluding: held, child: child),
     ),
   );
+}
+
+/// Sends a sheet's command. One that went through closes the sheet and says
+/// [done]; a refused one says why and keeps it open.
+Future<void> _sendAndClose(
+  BuildContext context,
+  WidgetRef ref,
+  Future<ActionOutcome> Function(ControlsNotifier controls) command, {
+  String? done,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final l10n = AppLocalizations.of(context);
+  final result = await command(ref.read(controlsProvider.notifier));
+  // Dismissed meanwhile, the sheet is still mounted while it slides away.
+  if (context.mounted && result.isOk) closeOwnRoute(context);
+  // Said even after that, or a refused command reads as one that worked.
+  snackOutcome(messenger, result, l10n, fallback: done);
 }

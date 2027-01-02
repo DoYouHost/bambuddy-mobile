@@ -26,7 +26,7 @@ import 'wear_rpc.dart';
 /// PHONE side of the watch relay: answers [WearRpcRequest]s from the paired watch
 /// using the phone's authenticated connection. Runs only while a Flutter engine hosts
 /// it; which one may answer at any moment is decided by [WearRelayClaim]
-/// (docs/wear-relay.md, "The phone side").
+/// (docs/10-wear-relay.md, "The phone side").
 class WearRelayHandler {
   /// [dio] returns the current authenticated client, or null when no server profile is
   /// configured (the watch is then told `phone-unconfigured`). [liveStatus] (FGS
@@ -34,10 +34,11 @@ class WearRelayHandler {
   /// when nothing is trustworthy, and the handler then falls back to REST. [claim] is
   /// null where there is nothing to coordinate with: tests, and the woken engine.
   /// [plateGateAcknowledged] lets the cache be told the plate-clear gate is down
-  /// (docs/wear-relay.md, "The phone side").
+  /// (docs/10-wear-relay.md, "The phone side").
   WearRelayHandler({
     required WatchConnectivity watch,
     required Dio? Function() dio,
+    required String? Function() serverId,
     Map<String, dynamic>? Function(int printerId)? liveStatus,
     WearRelayClaim? claim,
     void Function(int printerId)? plateGateAcknowledged,
@@ -45,12 +46,16 @@ class WearRelayHandler {
   }) : _watch = watch,
        _authMode = authMode ?? (() => null),
        _dio = dio,
+       _serverId = serverId,
        _liveStatus = liveStatus,
        _claim = claim,
        _plateGateAcknowledged = plateGateAcknowledged;
 
   final WatchConnectivity _watch;
   final Dio? Function() _dio;
+
+  /// The server behind [_dio].
+  final String? Function() _serverId;
   final Map<String, dynamic>? Function(int printerId)? _liveStatus;
   final WearRelayClaim? _claim;
 
@@ -96,7 +101,7 @@ class WearRelayHandler {
 
   /// Idempotent. Claim first, listener second, and the reverse in [stop], so a request
   /// cannot be answered by a woken engine as well as by this listener
-  /// (docs/wear-relay.md, "start and stop order").
+  /// (docs/10-wear-relay.md, "start and stop order").
   Future<void> start() => _sequenced(() async {
     if (_sub != null) return;
     final claim = _claim;
@@ -115,7 +120,7 @@ class WearRelayHandler {
   });
 
   /// Runs start/stop one at a time: each is two steps, and interleaved they leave a
-  /// listener with no claim or a claim with no listener (docs/wear-relay.md, "start and stop order").
+  /// listener with no claim or a claim with no listener (docs/10-wear-relay.md, "start and stop order").
   Future<void> _sequenced(Future<void> Function() step) {
     final done = _pending.then((_) => step());
     // A step that failed must not wedge the ones queued behind it.
@@ -176,6 +181,11 @@ class WearRelayHandler {
     final dio = _dio();
     if (dio == null) {
       return WearRpcResponse.failure(req.id, 'phone-unconfigured');
+    }
+    // The user may keep the watch on a server the phone has left, and printer 1
+    // there is not printer 1 here. An older watch does not say which it means.
+    if (req.server != null && req.server != _serverId()) {
+      return WearRpcResponse.failure(req.id, 'other-server');
     }
     if (req.action == WearRpcAction.getFleet) {
       return WearRpcResponse.ok(req.id, await _fleet(dio));

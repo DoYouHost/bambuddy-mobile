@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -132,7 +134,7 @@ class PowerBreakdownSheet extends ConsumerWidget {
             ),
             if (showWatts) ...[
               const SizedBox(width: DashSpace.md),
-              Text(
+              DashRollingText(
                 watts(_powerOf(state, [plug])),
                 style: t.monoValue.copyWith(
                   color: t.textSecondary,
@@ -174,7 +176,7 @@ class PowerBreakdownSheet extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: DashSpace.md),
-              Text(
+              DashRollingText(
                 watts(_powerOf(state, g.plugs)),
                 style: t.monoValue.copyWith(
                   color: t.textPrimary,
@@ -212,7 +214,7 @@ class PowerBreakdownSheet extends ConsumerWidget {
                     size: _heroBoltSize,
                     color: t.accentGreenInk,
                   ),
-                  Text(
+                  DashRollingText(
                     watts(state.totalPowerW),
                     style: t.monoValue.copyWith(
                       fontSize: _heroFontSize,
@@ -234,6 +236,9 @@ class PowerBreakdownSheet extends ConsumerWidget {
                 segments: [
                   for (var i = 0; i < groups.length; i++)
                     (
+                      // A group is the printer it feeds, or the unassigned
+                      // plugs: what a run is kept by when groups come and go.
+                      id: groups[i].printer?.id ?? 'unassigned',
                       color: colorOf(i),
                       watts: _powerOf(state, groups[i].plugs),
                     ),
@@ -252,37 +257,70 @@ class PowerBreakdownSheet extends ConsumerWidget {
 
 /// The total split into one coloured run per tile, each as long as its share.
 /// A tile with no reading or 0 W gets no run; with nothing drawing power at
-/// all, only the track shows.
+/// all, only the track shows. Every run glides to its new share over the same
+/// time as the figures beside it roll, so a bar and its numbers arrive
+/// together. A run whose reading crosses zero grows from nothing or shrinks to
+/// nothing, and the whole bar narrows to the track's start as the total goes
+/// to zero (the shares alone would keep it full to the last frame) and widens
+/// from it. A group that is added or removed while the sheet is open appears
+/// or goes at once (the first one to draw on an empty bar widens the bar from
+/// nothing); one that stays keeps its run whatever its place.
 class _SegmentBar extends StatelessWidget {
   const _SegmentBar({required this.track, required this.segments});
 
   final Color track;
-  final List<({Color color, double? watts})> segments;
+  final List<({Object id, Color color, double? watts})> segments;
+
+  /// A run's flex, and the one test of whether it exists: the whole bar's
+  /// width follows "is anything drawing", so the two must agree on a reading
+  /// that is small. Flex is an int, and thousandths of a watt keep a 0.4 W lamp
+  /// visible next to a 100 W printer and a 0.06 W standby reading growing in
+  /// with the rest of the bar.
+  static int _flexOf(double watts) =>
+      (math.max(0, watts) * 1000).round().clamp(0, 1 << 30);
 
   @override
   Widget build(BuildContext context) {
-    final drawing = [
-      for (final s in segments)
-        if ((s.watts ?? 0) > 0) s,
-    ];
+    final duration = DashMotion.of(context, DashMotion.value);
+    final drawing = segments.any((s) => _flexOf(s.watts ?? 0) > 0);
     return ClipRRect(
       borderRadius: BorderRadius.circular(_barHeight / 2),
       child: Container(
         height: _barHeight,
         color: track,
-        child: Row(
-          // A childless ColoredBox takes the smallest height it is allowed,
-          // which under the default centred alignment is zero.
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final s in drawing)
-              Expanded(
-                // Flex is an int: tenths of a watt keep a 0.4 W lamp visible
-                // next to a 100 W printer instead of rounding it away.
-                flex: (s.watts! * 10).round().clamp(1, 1 << 30),
-                child: ColoredBox(color: s.color),
-              ),
-          ],
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: drawing ? 1 : 0),
+          duration: duration,
+          curve: DashMotion.curve,
+          builder: (context, filled, child) => FractionallySizedBox(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: filled,
+            child: child,
+          ),
+          child: Row(
+            // A childless ColoredBox takes the smallest height it is allowed,
+            // which under the default centred alignment is zero.
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Every segment stays in the row, so the one that stops drawing
+              // has a state to shrink in.
+              for (final s in segments)
+                TweenAnimationBuilder<double>(
+                  key: ValueKey(s.id),
+                  tween: Tween(end: math.max(0, s.watts ?? 0)),
+                  duration: duration,
+                  curve: DashMotion.curve,
+                  builder: (context, shown, _) {
+                    final flex = _flexOf(shown);
+                    if (flex <= 0) return const SizedBox.shrink();
+                    return Expanded(
+                      flex: flex,
+                      child: ColoredBox(color: s.color),
+                    );
+                  },
+                ),
+            ],
+          ),
         ),
       ),
     );

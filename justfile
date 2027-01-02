@@ -18,7 +18,7 @@ wear_apk := "build/dist/app-wear-release.apk"
 aab := "build/dist/app-mobile-release.aab"
 wear_aab := "build/dist/app-wear-release.aab"
 repo := "DoYouHost/bambuddy-mobile"
-# Usage statistics (docs/usage-stats.md); the key is this app's, the host is the shared Aptabase server.
+# Usage statistics (docs/30-usage-stats.md); the key is this app's, the host is the shared Aptabase server.
 usage_app_key := "A-SH-1874404113"
 usage_host := "https://stats.doyouhost.dev"
 
@@ -121,7 +121,7 @@ contract-up tag='daily' port='18000':
 contract-down tag='daily':
     bash tool/contract_stack.sh down {{tag}}
 
-# In name order and one file at a time, as CI runs them (docs/dev-environment.md
+# In name order and one file at a time, as CI runs them (docs/30-dev-environment.md
 # says why both matter). Files narrow the run.
 [doc('run the contract tests against the stack contract-up started')]
 [group('1-develop')]
@@ -177,6 +177,17 @@ test-device avd=avd:
     (cd android && ANDROID_SERIAL="$serial" ./gradlew -q :app:connectedMobileDebugAndroidTest \
         -Pandroid.testInstrumentationRunnerArguments.class=$pkg.PrintAlarmTest,$pkg.EdgeCookiesTest,$pkg.NativeTlsTest) \
         || failed=1
+    # The location dialogs, a Wi-Fi that goes away, the shade: only Patrol reaches them.
+    # Its build has the tests for an entry point and no alarm screen, so the native
+    # tests above are kept out of it: PrintAlarmTest would fail there.
+    patrol=$(command -v patrol || echo "$HOME/.pub-cache/bin/patrol")
+    if [ -x "$patrol" ]; then
+        env "ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.class=$pkg.MainActivityTest" \
+            "$patrol" test -t patrol_test/phone_servers_test.dart --flavor mobile -d "$serial" || failed=1
+    else
+        echo "patrol CLI missing: dart pub global activate patrol_cli" >&2
+        failed=1
+    fi
     exit $failed
 
 # core.hooksPath is per-clone local config, so a fresh clone has no hooks until
@@ -184,15 +195,20 @@ test-device avd=avd:
 # server_citations_test.dart checks every `file.py::symbol` comment against this
 # clone, so a stale one fails `just test` for a symbol the server has had for days.
 # Fetches dev by name: a clone whose fetch refspec lists only `main` never moves
-# origin/dev on a bare `git fetch` (docs/dev-environment.md).
-[doc("clone or fast-forward reference/bambuddy to the server's dev branch")]
+# origin/dev on a bare `git fetch` (docs/30-dev-environment.md).
+[doc("clone or fast-forward reference/<server> (bambuddy or printbuddy) to its dev branch")]
 [group('1-develop')]
-reference-pull:
+reference-pull server='bambuddy':
     #!/usr/bin/env bash
     set -euo pipefail
-    ref=reference/bambuddy
+    case "{{server}}" in
+        bambuddy) url=https://github.com/maziggy/bambuddy.git ;;
+        printbuddy) url=https://github.com/vmhomelab/Printbuddy.git ;;
+        *) echo "reference-pull: unknown server '{{server}}' (bambuddy or printbuddy)" >&2; exit 64 ;;
+    esac
+    ref=reference/{{server}}
     if [ ! -d "$ref/.git" ]; then
-        git clone --depth 200 --branch dev https://github.com/maziggy/bambuddy.git "$ref"
+        git clone --depth 200 --branch dev "$url" "$ref"
         grep -qxF '/reference/' .git/info/exclude 2>/dev/null || echo '/reference/' >> .git/info/exclude
     else
         if [ -n "$(git -C "$ref" status --porcelain)" ]; then

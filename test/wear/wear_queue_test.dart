@@ -4,7 +4,9 @@ import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/watch/wear_queue_op.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
+import 'package:bambuddy_mobile/providers.dart';
 import 'package:bambuddy_mobile/wear/screens/wear_queue_history_screen.dart';
+import 'package:bambuddy_mobile/wear/screens/wear_queue_job_screen.dart';
 import 'package:bambuddy_mobile/wear/screens/wear_queue_screen.dart';
 import 'package:bambuddy_mobile/wear/wear_providers.dart';
 import 'package:bambuddy_mobile/wear/wear_queue.dart';
@@ -104,7 +106,7 @@ _LateTransport _history({List<int> removable = const []}) =>
         'mayClear': false,
       };
 
-/// A phone whose reorder can be left unanswered, whose history can start to
+/// A phone whose reorder ([holdOp]) can be left unanswered, whose history can start to
 /// fail, and whose fleet changes once a plate is cleared.
 class _LateTransport extends FakeWearTransport {
   _LateTransport(Map<String, dynamic> list, {WearFleet? fleet})
@@ -114,6 +116,7 @@ class _LateTransport extends FakeWearTransport {
   }
 
   Completer<void>? hold;
+  WearQueueOp holdOp = WearQueueOp.reorder;
   Exception? readError;
   Exception? mappingError;
   bool fleetFailsAfterPlate = false;
@@ -142,7 +145,7 @@ class _LateTransport extends FakeWearTransport {
     };
     if (error != null) throw error;
     final answer = await super.queueCall(op, args);
-    if (op == WearQueueOp.reorder) await hold?.future;
+    if (op == holdOp) await hold?.future;
     return answer;
   }
 }
@@ -187,6 +190,20 @@ Future<void> _tapOn(WidgetTester tester, Finder finder) async {
   await revealOnWatch(tester, finder);
   await tester.tap(finder);
   await tester.pumpAndSettle();
+}
+
+/// [_tapOn] for a button that turns into a spinner, which never settles.
+Future<void> _tapOnRunning(WidgetTester tester, Finder finder) async {
+  if (finder.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      finder,
+      40,
+      scrollable: find.byType(Scrollable).last,
+    );
+  }
+  await revealOnWatch(tester, finder);
+  await tester.tap(finder);
+  await settle(tester);
 }
 
 Future<void> _openJob(WidgetTester tester, String name) =>
@@ -752,6 +769,38 @@ void main() {
   });
 
   group('what happens while a request is out', () {
+    for (final (label, op) in [
+      (pl.queueCancel, WearQueueOp.cancel),
+      (pl.queueStart, WearQueueOp.start),
+    ]) {
+      testWidgets('a job swiped away before "$label" is answered leaves the '
+          'queue open', (tester) async {
+        final transport = _LateTransport(_list([_job(2)]))..holdOp = op;
+        await _pump(tester, transport);
+        await _openJob(tester, 'job2');
+        final answer = transport.hold = Completer<void>();
+        await _tapOnRunning(tester, find.text(label));
+        if (op == WearQueueOp.start) {
+          // The mapping comes first.
+          await _tapOnRunning(
+            tester,
+            find.widgetWithText(FilledButton, pl.queueStart),
+          );
+        }
+        expect(_sent(transport).last.first, op);
+
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        answer.complete();
+        await tester.pumpAndSettle();
+
+        expect(find.byType(WearQueueScreen), findsOneWidget);
+        expect(find.byType(WearQueueJobScreen), findsNothing);
+        await _leave(tester);
+      });
+    }
+
     testWidgets('a poll cannot bring back the order from before the drag', (
       tester,
     ) async {
@@ -908,7 +957,7 @@ void main() {
     });
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('list, job and mapping fit at $scale text', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -934,4 +983,40 @@ void main() {
       await _leave(tester);
     });
   }
+
+  testWidgets('an order still out to the last server does not let a poll move '
+      'the rows dragged on this one', (tester) async {
+    final last = _LateTransport(_list([_job(1), _job(2)]))
+      ..hold = Completer<void>();
+    final next = _LateTransport(_list([_job(1), _job(2)]));
+    var now = last;
+    final c = ProviderContainer(
+      retry: neverRetry,
+      overrides: [
+        wearTransportProvider.overrideWith(
+          (ref) => HybridWearTransport(relay: now),
+        ),
+      ],
+    );
+    c.listen(wearQueueProvider, (_, _) {});
+    await c.read(wearQueueProvider.future);
+    final queue = c.read(wearQueueProvider.notifier);
+    final sending = queue.reorder([2, 1]);
+    await tester.pump();
+
+    now = next;
+    c.invalidate(wearTransportProvider);
+    await c.read(wearQueueProvider.future);
+    queue.hold();
+    final reads = next.calls.length;
+    last.hold!.complete();
+    await sending;
+    await queue.refresh();
+    expect(next.calls, hasLength(reads));
+
+    queue.release();
+    await queue.refresh();
+    expect(next.calls.length, greaterThan(reads));
+    c.dispose();
+  });
 }

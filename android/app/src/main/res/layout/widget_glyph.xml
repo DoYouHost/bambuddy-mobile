@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="40dp"
+    android:layout_height="40dp">
+    <ImageView
+        android:id="@+id/widget_glyph_wash"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:importantForAccessibility="no"
+        android:src="@drawable/widget_tile"
+        android:tint="@color/widget_accent_wash" />
+    <ImageView
+        android:id="@+id/widget_glyph"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:layout_gravity="center"
+        android:importantForAccessibility="no"
+        android:src="@drawable/widget_ic_printer"
+        android:tint="@color/widget_accent" />
+</FrameLayout>

@@ -6,6 +6,7 @@ import 'package:bambuddy_mobile/l10n/error_messages.dart';
 import 'package:bambuddy_mobile/features/maintenance/maintenance_screen.dart';
 import 'package:bambuddy_mobile/features/maintenance/maintenance_settings.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter/widgets.dart' show Scrollable;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers.dart';
@@ -283,9 +284,17 @@ final _unreachable = const ApiException(
 Future<void> _openEveryPrinter(WidgetTester tester) async {
   final count = byLogId('maintenance.printer_toggle').evaluate().length;
   for (var i = 0; i < count; i++) {
+    final toggles = byLogId('maintenance.printer_toggle');
+    // An opened card is taller, so the lazy list builds fewer rows after each:
+    // the fleet is opened as far as the list has built it.
+    if (i >= toggles.evaluate().length) break;
     // Scrolled into view first: the demo fleet runs past the fold.
-    await a11yTap(tester, byLogId('maintenance.printer_toggle').at(i));
+    await a11yTap(tester, toggles.at(i));
   }
+  // Back to the top: what the callers tap is the first task of the first card,
+  // and the fleet has scrolled it away by now.
+  await tester.drag(find.byType(Scrollable).first, const Offset(0, 20000));
+  await a11ySettle(tester, const Duration(milliseconds: 700));
 }
 
 /// One printer with an overdue task, a task due soon, a muted one and one on a

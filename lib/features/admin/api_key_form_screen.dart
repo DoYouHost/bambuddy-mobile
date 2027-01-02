@@ -1,6 +1,9 @@
+import 'package:dash_kit/dash_kit.dart';
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_context.dart';
 import '../common/section_label.dart';
 import '../../core/api/action_outcome.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
@@ -202,7 +205,7 @@ class _ApiKeyFormScreenState extends ConsumerState<ApiKeyFormScreen> {
   }
 
   Future<void> _pickExpiry() async {
-    final now = DateTime.now();
+    final now = clock.now();
     final picked = await pickDate(
       context,
       initial: _expiresAt ?? now.add(const Duration(days: 90)),
@@ -215,7 +218,7 @@ class _ApiKeyFormScreenState extends ConsumerState<ApiKeyFormScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
+    final (:providers, :messenger) = detachFrom(context);
     final navigator = Navigator.of(context);
     final repo = ref.read(apiKeysRepositoryProvider);
     final existing = widget.existing;
@@ -251,10 +254,11 @@ class _ApiKeyFormScreenState extends ConsumerState<ApiKeyFormScreen> {
         await repo.update(existing.id, body);
       }, logId: 'api_key_form.save');
 
-      await ref.read(apiKeysListProvider.notifier).refresh();
-      if (!mounted) return;
-      setState(() => _saving = false);
+      await providers.read(apiKeysListProvider.notifier).refresh();
+      if (mounted) setState(() => _saving = false);
 
+      // Nobody left to tell, and nowhere to show the key.
+      if (!messenger.mounted) return;
       if (!result.isOk) {
         messenger.snack(userWriteMessage(l10n, result));
         return;
@@ -262,7 +266,7 @@ class _ApiKeyFormScreenState extends ConsumerState<ApiKeyFormScreen> {
       // Leave the form first: the key dialog is the last chance to read the key,
       // and it should not be sitting on top of a screen that can be popped by a
       // back gesture into nothing.
-      navigator.pop();
+      if (mounted) closeOwnRoute(context);
       final key = created;
       if (key != null && key.isNotEmpty) {
         await showCreatedKeyDialog(navigator.context, key);

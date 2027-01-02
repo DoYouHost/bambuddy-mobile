@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/action_outcome.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/models/printable_object.dart';
+import '../../core/same_server.dart';
 import '../../providers.dart';
 import 'object_pick_mask.dart';
 import 'ws_providers.dart';
@@ -39,11 +40,12 @@ class SkipObjectsNotifier extends AsyncNotifier<PrintableObjects> {
   /// Silent background refresh — keep the last good list on a transient failure
   /// so a dropped poll doesn't blank the screen mid-print.
   Future<void> _poll() async {
+    final ref = this.ref;
     try {
       final data = await ref
           .read(skipObjectsRepositoryProvider)
           .fetchObjects(arg);
-      state = AsyncData(data);
+      if (ref.mounted) state = AsyncData(data);
     } on Object {
       // Ignore: next tick retries.
     }
@@ -52,6 +54,7 @@ class SkipObjectsNotifier extends AsyncNotifier<PrintableObjects> {
   /// Manual refresh (pull-to-refresh / after a skip). [reload] re-reads objects
   /// from the 3MF, used when the list is empty after a restart.
   Future<void> refresh({bool reload = false}) async {
+    final ref = this.ref;
     final next = await AsyncValue.guard(
       () => ref
           .read(skipObjectsRepositoryProvider)
@@ -63,11 +66,16 @@ class SkipObjectsNotifier extends AsyncNotifier<PrintableObjects> {
 
   /// Skip one or more objects in a single request, then refresh so their
   /// `skipped` flags reflect immediately.
-  Future<ActionOutcome> skip(List<int> objectIds) => runAction(
-    () => ref.read(skipObjectsRepositoryProvider).skip(arg, objectIds),
-    logId: 'skip_objects.skip',
-    onSuccess: _poll,
-  );
+  Future<ActionOutcome> skip(List<int> objectIds) {
+    final repo = ref.read(skipObjectsRepositoryProvider);
+    return runAction(
+      () => repo.skip(arg, objectIds),
+      logId: 'skip_objects.skip',
+      onSuccess: () async {
+        if (ref.stillOn(skipObjectsRepositoryProvider, repo)) await _poll();
+      },
+    );
+  }
 }
 
 /// The current print's object-ID mask, decoded once per job. Null whenever the

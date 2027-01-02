@@ -2,6 +2,7 @@
 // which may not start with `_`), so assignment happens in the initializer list.
 // ignore_for_file: prefer_initializing_formals
 
+import 'package:clock/clock.dart';
 import 'dart:async';
 
 import 'package:watch_connectivity/watch_connectivity.dart';
@@ -20,7 +21,8 @@ import '../data/smart_plugs_repository.dart';
 import '../data/watch_queue_gateway.dart';
 
 /// The phone is definitely NOT executing the request (not reachable, send
-/// failed, or it replied "unconfigured") — safe to retry over REST.
+/// failed, or it replied "unconfigured" or "other-server") — safe to retry over
+/// REST.
 class WearRelayUnreachable implements Exception {
   @override
   String toString() => 'Phone unreachable';
@@ -217,12 +219,16 @@ const wearQueueTimeout = Duration(seconds: 15);
 class RelayTransport implements WearTransport {
   RelayTransport(
     this._watch, {
+    this.server,
     this.timeout = const Duration(seconds: 4),
     this.wakeTimeout = wearRpcWakeTimeout,
     this.channelTimeout = const Duration(seconds: 2),
   });
 
   final WatchConnectivity _watch;
+
+  /// [WearRpcRequest.server] of every request.
+  final String? server;
   final Duration timeout;
 
   /// Deadline for the two platform-channel calls below, which are the only
@@ -312,6 +318,7 @@ class RelayTransport implements WearTransport {
       jobId: jobId,
       plugId: plugId,
       args: args,
+      server: server,
     );
     final pending = _PendingCall();
     _pending[req.id] = pending;
@@ -341,8 +348,11 @@ class RelayTransport implements WearTransport {
     }
     if (!res.ok) {
       final code = res.error ?? 'unknown';
-      // Phone has no server profile → it never touched the server.
-      if (code == 'phone-unconfigured') throw WearRelayUnreachable();
+      // Phone has no server profile, or is on another server than the watch →
+      // it never touched the watch's server.
+      if (code == 'phone-unconfigured' || code == 'other-server') {
+        throw WearRelayUnreachable();
+      }
       // Same shape the REST path throws, so the UI label stays "Queue empty".
       if (code == 'empty-queue') throw StateError('empty-queue');
       throw WearRelayRemoteError(code, reason: res.reason);
@@ -449,8 +459,11 @@ class _PendingCall {
   /// stream before the send that armed the base deadline has returned, and a
   /// deadline that could be shortened would quietly cancel the wake it was
   /// granted for.
+  ///
+  /// Needs a clock that advances with [Timer]: under `Clock.fixed` a later wake
+  /// would not extend the wait.
   void arm(Duration timeout) {
-    final until = DateTime.now().add(timeout);
+    final until = clock.now().add(timeout);
     final current = _expiry;
     if (current != null && !until.isAfter(current)) return;
     _expiry = until;

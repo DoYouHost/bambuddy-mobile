@@ -37,6 +37,11 @@ Future<void> Function(WidgetTester) _form(
   await then(tester);
 };
 
+/// The settings button of the third filament. By its name, not by position: at
+/// 200% text the list builds fewer rows, and an index past the built ones throws.
+Finder _filament3Settings() =>
+    find.byTooltip(pl.sliceFilamentSettingsOpen(pl.sliceFilamentNumbered('3')));
+
 Future<void> _submit(WidgetTester tester) =>
     a11yTap(tester, byLogId('slice.submit'));
 
@@ -121,6 +126,92 @@ void main() {
     shows: byLogId('slice.auto_orient'),
   );
 
+  a11ySurface(
+    'slice form, copies',
+    home: () => _sliceLauncher(_plain),
+    arrange: _form((tester) async {
+      await a11yTap(tester, byLogId('slice.copies_up'));
+    }),
+    shows: byLogId('slice.copies_up'),
+  );
+
+  // --- Mixed filaments (#3919) ---
+
+  a11ySurface(
+    'slice form, mixed filaments',
+    home: () => _sliceLauncher(_twoTone),
+    arrange: _form((tester) async {
+      // Every plate: the demo's plain mix and its gradient, both listed.
+      await a11yTap(tester, byLogId('slice.all_plates'));
+    }),
+    shows: byLogId('slice.mix_row').first,
+  );
+
+  a11ySurface(
+    'slice form, tuning a plain mix',
+    home: () => _sliceLauncher(_twoTone),
+    arrange: _form((tester) async {
+      await a11yTap(tester, byLogId('slice.mix_row').first);
+    }),
+    shows: byLogId('slice.mix_save'),
+  );
+
+  a11ySurface(
+    'slice form, tuning a gradient',
+    home: () => _sliceLauncher(_twoTone),
+    arrange: _form((tester) async {
+      await a11yTap(tester, byLogId('slice.all_plates'));
+      await a11yTap(tester, byLogId('slice.mix_row').last);
+    }),
+    shows: byLogId('slice.mix_save'),
+  );
+
+  // --- Filament settings per slot (#3878) ---
+
+  // Every plate, so the two-tone file's orange PETG (the third slot, where the
+  // demo's file changed temperatures and flow) is one the form prints.
+  a11ySurface(
+    'slice form, a button on each filament',
+    home: () => _sliceLauncher(_twoTone),
+    arrange: _form((tester) async {
+      await a11yTap(tester, byLogId('slice.all_plates'));
+    }),
+    shows: byLogId('slice.slot_settings').first,
+  );
+
+  a11ySurface(
+    'slice form, a filament\'s settings',
+    home: () => _sliceLauncher(_twoTone),
+    arrange: _form((tester) async {
+      await a11yTap(tester, byLogId('slice.all_plates'));
+      await a11yTap(tester, _filament3Settings());
+    }),
+    shows: byLogId('slice.filament_settings_save'),
+  );
+
+  a11ySurface(
+    'slice form, a filament\'s settings with the file\'s values taken',
+    home: () => _sliceLauncher(_twoTone),
+    arrange: _form((tester) async {
+      await a11yTap(tester, byLogId('slice.all_plates'));
+      await a11yTap(tester, _filament3Settings());
+      await a11yTap(tester, byLogId('slice.filament_settings_use_file'));
+    }),
+    shows: byLogId('slice.filament_settings_save'),
+  );
+
+  a11ySurface(
+    'slice form, a filament with its settings changed',
+    home: () => _sliceLauncher(_twoTone),
+    arrange: _form((tester) async {
+      await a11yTap(tester, byLogId('slice.all_plates'));
+      await a11yTap(tester, _filament3Settings());
+      await a11yTap(tester, byLogId('slice.filament_settings_use_file'));
+      await a11yTap(tester, byLogId('slice.filament_settings_save'));
+    }),
+    shows: _filament3Settings(),
+  );
+
   // --- Sheets opened from the form ---
 
   a11ySurface(
@@ -168,8 +259,12 @@ void main() {
   );
 
   Future<void> openFilamentSheet(WidgetTester tester) async {
-    await tester.tap(byLogId('slice.slot').at(2));
-    await a11ySettle(tester, const Duration(seconds: 1));
+    // By name, paging to it: at 200% text the list has not built it yet.
+    await a11yTap(
+      tester,
+      find.text(pl.sliceFilament),
+      settle: const Duration(seconds: 1),
+    );
   }
 
   a11ySurface(

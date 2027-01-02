@@ -5,6 +5,7 @@ import 'package:bambuddy_mobile/features/orders/orders_providers.dart';
 import 'package:bambuddy_mobile/features/orders/orders_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
@@ -97,6 +98,45 @@ void main() {
     await tester.pumpAndSettle();
     return adapter;
   }
+
+  testWidgets('the due date turns overdue by the clock, not the real day', (
+    tester,
+  ) async {
+    final due = DateTime(2030, 6, 1);
+    final order = PrintBatch.fromJson({
+      ..._shopOrderJson,
+      'due_date': due.toIso8601String(),
+    });
+
+    // The leaf span that holds the date is the one tinted when overdue.
+    Color? dueInk() {
+      Color? ink;
+      tester
+          .widget<RichText>(
+            find.byWidgetPredicate(
+              (w) => w is RichText && w.text.toPlainText().contains('2030'),
+            ),
+          )
+          .text
+          .visitChildren((span) {
+            if (span is TextSpan && (span.text ?? '').contains('2030')) {
+              ink = span.style?.color;
+            }
+            return true;
+          });
+      return ink;
+    }
+
+    await withClock(Clock.fixed(DateTime(2030, 5, 1)), () async {
+      await pumpOrders(tester, [order]);
+    });
+    expect(dueInk(), isNull);
+
+    await withClock(Clock.fixed(DateTime(2030, 7, 1)), () async {
+      await pumpOrders(tester, [order]);
+    });
+    expect(dueInk(), isNotNull);
+  });
 
   testWidgets('an order shows its plates, what is owed and what is stuck', (
     tester,

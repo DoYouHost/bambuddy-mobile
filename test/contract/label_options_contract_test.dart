@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
-import 'package:bambuddy_mobile/core/api/server_version_service.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/core/models/spool_label.dart';
 import 'package:bambuddy_mobile/data/inventory_source.dart';
@@ -27,8 +26,7 @@ void main() {
     setUpAll(() async {
       dio = await authenticatedDio();
       source = NativeInventorySource(dio);
-      final version = await ServerVersionService(dio).current();
-      hasOptions = version!.supports(ServerFeature.labelFields);
+      hasOptions = await contractServes(ServerFeature.labelFields);
       for (var i = 0; i < 2; i++) {
         final spool = await source.createSpool(
           SpoolDraft(

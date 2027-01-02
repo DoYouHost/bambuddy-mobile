@@ -1,3 +1,7 @@
+/// What a subnet scan looks for. A Bambu is found by SSDP or by its own scan; a
+/// Printbuddy has one more scan for each HTTP firmware that can be found.
+enum DiscoveryKind { bambu, moonraker, octoprint }
+
 /// Discovery environment info (`GET /discovery/info`).
 class DiscoveryInfo {
   const DiscoveryInfo({required this.isDocker, required this.subnets});
@@ -46,6 +50,7 @@ class DiscoveredPrinter {
     required this.name,
     required this.ipAddress,
     this.model,
+    this.apiUrl,
   });
 
   factory DiscoveredPrinter.fromJson(Map<String, dynamic> json) =>
@@ -56,10 +61,17 @@ class DiscoveredPrinter {
         model: (json['model']?.toString().isEmpty ?? true)
             ? null
             : json['model'].toString(),
+        apiUrl: (json['api_url']?.toString().trim().isEmpty ?? true)
+            ? null
+            : json['api_url'].toString().trim(),
       );
 
   final String serial;
   final String name;
   final String ipAddress;
   final String? model;
+
+  /// Where a Klipper or an OctoPrint answered (`http://host:7125`), from the
+  /// scans a Printbuddy has for them; null for a Bambu.
+  final String? apiUrl;
 }

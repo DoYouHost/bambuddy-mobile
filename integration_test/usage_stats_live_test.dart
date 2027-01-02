@@ -1,7 +1,6 @@
 import 'package:app_usage/app_usage.dart';
+import 'package:app_usage_ui/app_usage_ui.dart';
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
-import 'package:bambuddy_mobile/core/usage/usage_providers.dart';
-import 'package:bambuddy_mobile/core/usage/usage_stats.dart';
 import 'package:bambuddy_mobile/features/shell/root_scaffold.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:clock/clock.dart';
@@ -18,7 +17,7 @@ import 'support/demo_session.dart';
 /// dashboard can be looked at. A person reads the result there; the test only
 /// prints what it did.
 ///
-/// The server is the throwaway docker stack of docs/usage-stats.md, reached from
+/// The server is the throwaway docker stack of docs/30-usage-stats.md, reached from
 /// the emulator at 10.0.2.2. Profile mode, so `isDebug` is false and the events
 /// land in the *release* view:
 ///

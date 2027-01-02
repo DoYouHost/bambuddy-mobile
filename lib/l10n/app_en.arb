@@ -819,7 +819,7 @@
     }
   },
   "archiveFilamentSaved": "Filament weight saved",
-  "archiveFilamentUnsupported": "This server doesn't store a typed-in filament weight yet. Update bambuddy.",
+  "archiveFilamentUnsupported": "This server doesn't store a typed-in filament weight yet. Update the server.",
   "archiveHasTimelapse": "Has a timelapse",
   "archiveHasPhotos": "{count, plural, =1{Has a photo} other{Has {count} photos}}",
   "@archiveHasPhotos": {
@@ -1242,15 +1242,6 @@
       }
     }
   },
-  "widgetMultiMore": "+{count} more",
-  "@widgetMultiMore": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "widgetMultiGaugeLabel": "printing",
   "widgetMultiIdleCount": "{count} idle",
   "@widgetMultiIdleCount": {
     "placeholders": {
@@ -1324,8 +1315,6 @@
   "serverAddressHelper": "Remote access: use HTTPS via a reverse proxy",
   "testConnection": "Test connection",
   "serverRequiresAuth": "The server requires authentication",
-  "authModeApiKey": "API key (recommended)",
-  "authModeLogin": "Username & password",
   "apiKeyExplain": "An API key does not expire and has limited permissions — create one on the server: Settings → API Keys.",
   "apiKeyLabel": "API key",
   "saveAndConnect": "Save and connect",
@@ -1417,7 +1406,7 @@
   "errClientCertRefused": "The server needs a valid client certificate",
   "errConnection": "Connection error",
   "errMalformedResponse": "Malformed server response",
-  "errNotBambuddy": "This address is not a Bambuddy server — check the port and remove any path after it.",
+  "errNotBambuddy": "This address is not a Bambuddy-compatible server — check the port and remove any path after it.",
   "errInvalidCredentials": "Invalid username or password",
   "errTwoFactorUnsupported": "Account requires 2FA — not supported in this version. Use an API key (Settings → API Keys on the server).",
   "errTwoFactorCodeRejected": "Wrong code — check it and try again.",
@@ -1428,7 +1417,6 @@
   "errApiKeyRejected": "API key rejected — check the key and its scope (can_read_status required)",
   "errTooManyAttempts": "Too many attempts — the server is blocking sign-in for a few minutes. Wait and try again, or use an API key.",
   "notifOngoingBody": "{percent}% · ETA {eta}",
-  "notifEtaSoon": "soon",
   "@notifOngoingBody": {
     "placeholders": {
       "percent": {
@@ -2335,7 +2323,7 @@
       }
     }
   },
-  "inventoryBulkEditUnsupported": "This server is too old for mass edit. Update bambuddy, or edit the spools one at a time.",
+  "inventoryBulkEditUnsupported": "This server is too old for mass edit. Update the server, or edit the spools one at a time.",
   "inventoryBulkEditConfirmSuppliers": "The suppliers are added to every selected spool.",
   "inventoryApply": "Apply",
   "inventoryLabelsTitle": "Print spool labels",
@@ -2395,7 +2383,7 @@
   "inventoryLabelsMonochrome": "Monochrome (black & white printer)",
   "inventoryLabelsMonochromeHint": "Drops the colour swatch and widens the text",
   "inventoryLabelsShare": "Share PDF instead of printing",
-  "inventoryLabelsPickTemplate": "Pick a label size to print:",
+  "inventoryLabelsPickTemplate": "What will you print on?",
   "inventoryLabelsTooMany": "Pick at most {max} spools per print",
   "@inventoryLabelsTooMany": {
     "placeholders": {
@@ -4515,7 +4503,7 @@
     "description": "Sentence beside that checkmark button. It is what lets the button be an icon alone — shorten this and the banner stops saying what it is about."
   },
   "plateClearedSnack": "Plate marked as cleared",
-  "plateClearNeedsOnline": "This server releases the plate only while the printer is connected. Update bambuddy to do it on a printer that is switched off.",
+  "plateClearNeedsOnline": "This server releases the plate only while the printer is connected. Update the server to do it on a printer that is switched off.",
   "pfmTitle": "File Manager",
   "pfmTooltip": "Files on printer",
   "pfmStorageUsed": "Used: {size}",
@@ -5609,7 +5597,7 @@
   "@outcomeCleared": {
     "description": "Confirmation after a print's verdict was removed"
   },
-  "outcomeUnsupported": "The server did not store the verdict. Update bambuddy to record print outcomes.",
+  "outcomeUnsupported": "The server did not store the verdict. Update the server to record print outcomes.",
   "@outcomeUnsupported": {
     "description": "Shown when the server answered but did not store the verdict (a server older than the feature)"
   },
@@ -7918,59 +7906,20 @@
       }
     }
   },
-  "errEdgeAccessRequired": "The server is behind Cloudflare Access",
-  "errEdgeAccessRejected": "Cloudflare Access did not accept the saved credential",
-  "edgeAccessTitle": "Cloudflare Access",
+  "errEdgeAccessRequired": "The server is behind a login gateway",
+  "errEdgeAccessRejected": "The login gateway refused the saved sign-in or credentials",
   "edgeAccessSetUp": "Set up",
-  "edgeAccessServiceToken": "Service token",
-  "edgeAccessServiceTokenHint": "Works in the background, so alerts and the watch keep working.",
-  "edgeAccessClientId": "Client ID",
-  "edgeAccessClientSecret": "Client secret",
-  "edgeAccessFor": "For {host}",
-  "@edgeAccessFor": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "edgeAccessConfigured": "Service token for {host}",
-  "@edgeAccessConfigured": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "edgeAccessSave": "Save",
-  "edgeAccessRemove": "Remove",
-  "edgeAccessRemoveTitle": "Remove Cloudflare Access?",
   "edgeAccessRemoveMessage": "The app cannot reach this server until you set it up again.",
-  "edgeAccessRecommended": "Recommended",
-  "edgeAccessBrowser": "Browser sign-in",
-  "edgeAccessBrowserHint": "Expires. You sign in again by hand.",
   "edgeAccessSignIn": "Sign in",
-  "edgeAccessWarnTitle": "Browser sign-in expires",
-  "edgeAccessWarnMessage": "When the Cloudflare session ends, alerts, the ongoing notification, widgets and the watch stop working until you sign in again. A service token needs no sign-in. Some providers, Google among them, refuse sign-in in an embedded browser; use a service token then.",
-  "edgeAccessWarnConfirm": "Continue anyway",
-  "edgeAccessWarnUseToken": "Use service token",
   "edgeAccessSignInFailed": "The page did not load.",
-  "edgeAccessConfiguredBrowser": "Browser sign-in for {host}",
-  "@edgeAccessConfiguredBrowser": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "notifEdgeSessionTitle": "Cloudflare session expired",
+  "notifEdgeSessionTitle": "Gateway sign-in expired",
   "notifEdgeSessionBody": "Alerts are off. Sign in again to turn them back on.",
-  "notifEvtEdgeSession": "Cloudflare Access",
-  "notifEvtEdgeSessionDesc": "When Cloudflare stops accepting the app's sign-in or service token and alerts stop",
-  "edgeSessionBanner": "Cloudflare session expired",
-  "notifEdgeTokenTitle": "Cloudflare refused the service token",
-  "notifEdgeTokenBody": "Alerts are off. Replace the service token to turn them back on.",
-  "edgeTokenBanner": "Cloudflare refused the service token",
+  "notifEvtEdgeSession": "Login gateway",
+  "notifEvtEdgeSessionDesc": "When the login gateway stops accepting the app's sign-in or fixed credentials and alerts stop",
+  "edgeSessionBanner": "Gateway sign-in expired",
+  "notifEdgeTokenTitle": "Gateway refused the credentials",
+  "notifEdgeTokenBody": "Alerts are off. Replace the fixed credentials to turn them back on.",
+  "edgeTokenBanner": "Gateway refused the credentials",
   "amsUnloadAll": "Unload all",
   "amsUnloadAllTitle": "Unload all slots?",
   "amsUnloadAllMessage": "The printer unloads every loaded slot of the {unit}, one after another. When it asks, pull the filament back out of the {unit} by hand, so stay at the printer.",
@@ -9087,7 +9036,6 @@
   },
   "labelSendServerPrinter": "Server's printer",
   "labelServerPrintNote": "Printed in black and white on the label printer.",
-  "labelServerPrintMono": "Always black and white on the label printer.",
   "labelServerPrintWrongTape": "The label printer holds {media} tape.",
   "@labelServerPrintWrongTape": {
     "placeholders": {
@@ -9221,30 +9169,1196 @@
     }
   },
   "newsPostGone": "This post is no longer available.",
-  "usageSectionTitle": "Usage statistics",
-  "usageSwitchTitle": "Anonymous usage statistics",
   "usageSwitchDesc": "Once a day: which screens and buttons you use. No printer names, files or passwords. Off: nothing is sent.",
-  "usageDetailsTitle": "What is sent",
-  "usageDetailsSubtitle": "The list and an example",
-  "usagePromptTitle": "Help improve the app?",
   "usagePromptBody": "Once a day we send an anonymous record of the screens and buttons that are used. No printer names, files or passwords.",
-  "usagePromptDetails": "What exactly is sent",
-  "usagePromptAllow": "I agree",
-  "usagePromptDecline": "No, thanks",
-  "usageSentHeader": "Sent",
-  "usageSentScreens": "Opened screens",
   "usageSentScreensEx": "e.g., Queue",
-  "usageSentTaps": "Pressed buttons",
   "usageSentTapsEx": "e.g., Add to queue",
-  "usageSentWrites": "Writes the server accepted",
   "usageSentWritesEx": "e.g., Start print",
-  "usageSentSystem": "App and Android version, language",
-  "usageSentNote": "Once a day at most, with no count or time of use.",
-  "usageExampleHeader": "Example: one day",
-  "usageNotSentHeader": "Not sent",
   "usageNotSentNames": "Names of printers, files and filaments",
   "usageNotSentSecrets": "Server address, passwords and keys",
-  "usageNotSentDevice": "Phone model",
   "usageSentServer": "Version of your bambuddy server, numbers only",
-  "usageServerNote": "Counted with Aptabase, open-source software, on the developer's own server."
+  "addPrinterType": "Printer type",
+  "addPrinterHost": "Host name or IP address",
+  "addPrinterPrinterUuid": "Printer UUID",
+  "addPrinterOctoprintUrl": "OctoPrint URL",
+  "addPrinterApiUrl": "API URL (optional)",
+  "addPrinterApiUrlHelp": "Only for another port or a reverse proxy.",
+  "addPrinterTokenOptional": "API token (optional)",
+  "addPrinterApiKey": "API key",
+  "addPrinterPassword": "Password or API key",
+  "addPrinterAccessToken": "Access token",
+  "addPrinterUsername": "Username",
+  "addPrinterUsernameHelp": "Leave empty for maker.",
+  "addPrinterRevealSecret": "Show key or token",
+  "addPrinterHideSecret": "Hide key or token",
+  "addPrinterConnectionNoteHttp": "The server verifies the connection before saving, so a wrong address or key is reported and nothing is created.",
+  "addPrinterErrConnectionHttp": "Could not connect to the printer. Check the address and the key or token.",
+  "addPrinterErrOctoprintKey": "OctoPrint did not accept the API key. Copy a user or application key from its settings.",
+  "addPrinterErrOctoprintPermissions": "The OctoPrint key lacks permissions: {permissions}.",
+  "@addPrinterErrOctoprintPermissions": {
+    "placeholders": {
+      "permissions": {
+        "type": "String"
+      }
+    }
+  },
+  "editPrinterPowerWatts": "Power while printing (W)",
+  "editPrinterPowerWattsHelp": "Average draw, for the energy estimate. Leave empty for none.",
+  "editPrinterPowerWattsInvalid": "Enter a number from 0 to 10000",
+  "controllerMoveUnsupported": "This printer's firmware takes no movement commands.",
+  "controllerNoTargetControl": "This printer's firmware takes no target here.",
+  "cameraNotSetUp": "No camera is set up for this printer",
+  "pfmUpload": "Upload file",
+  "pfmUploading": "Uploading…",
+  "pfmUploadUnsupported": "Only G-code, BGCode and 3MF files can be sent to a printer",
+  "pfmUploaded": "{name} uploaded",
+  "@pfmUploaded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pfmUploadExistsTitle": "Already on the printer",
+  "pfmUploadExistsBody": "{name} is already in this folder.",
+  "@pfmUploadExistsBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pfmKeepBoth": "Keep both",
+  "pfmReplace": "Replace",
+  "pfmKeepBothDesc": "Saves the new file as a numbered copy.",
+  "pfmReplaceDesc": "Overwrites the file on the printer.",
+  "pfmPrint": "Print",
+  "pfmPrintConfirmTitle": "Start printing?",
+  "pfmPrintConfirmBody": "Print {file} on {printer} now? It starts as soon as you confirm.",
+  "@pfmPrintConfirmBody": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      },
+      "printer": {
+        "type": "String"
+      }
+    }
+  },
+  "pfmPrintStarted": "Printing {file}",
+  "@pfmPrintStarted": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "demoServerBody": "Which server do you run?",
+  "demoBambuddyDesc": "Bambu Lab printers",
+  "demoPrintbuddyDesc": "Klipper and OctoPrint too",
+  "editPrinterAbrasiveWearCost": "Abrasive wear cost per printing hour ({currency})",
+  "@editPrinterAbrasiveWearCost": {
+    "placeholders": {
+      "currency": {
+        "type": "String",
+        "example": "zł"
+      }
+    }
+  },
+  "editPrinterAbrasiveWearCostHelp": "For carbon and glass fiber filaments (CF, GF): charged on their share of the print. Empty uses the normal rate.",
+  "queueTimeUpTo": "up to {duration}",
+  "@queueTimeUpTo": {
+    "placeholders": {
+      "duration": {
+        "type": "String",
+        "example": "2 h 5 min"
+      }
+    }
+  },
+  "queueSortPosition": "Position",
+  "@queueSortPosition": {
+    "description": "Queue sort option: the order the server keeps the jobs in."
+  },
+  "queueSortSchedule": "Schedule",
+  "@queueSortSchedule": {
+    "description": "Queue sort option: by the time a job is scheduled to start."
+  },
+  "queueSortPrintTime": "Print time",
+  "@queueSortPrintTime": {
+    "description": "Queue sort option: by how long a job prints, shortest first."
+  },
+  "queueSortShortestFirst": "Shortest job first is on, so the server sets the order.",
+  "@queueSortShortestFirst": {
+    "description": "Shown when the queue's sort button is tapped while the server's shortest-job-first setting is on."
+  },
+  "queueTimesTitle": "Print time per printer model",
+  "@queueTimesTitle": {
+    "description": "Title of the sheet that lists the print time of each version of a job offered for several printer models."
+  },
+  "ctrlDryDryerSlots": "Dryer slots",
+  "@ctrlDryDryerSlots": {
+    "description": "Heading of the list of slots a dryer heats, in the drying sheet."
+  },
+  "ctrlDrySlotNotLoaded": "not loaded",
+  "@ctrlDrySlotNotLoaded": {
+    "description": "Tag on a dryer slot whose spool the printer reports missing, though the inventory says it is there."
+  },
+  "ctrlDrySlotBypass": "bypass",
+  "@ctrlDrySlotBypass": {
+    "description": "Tag on a dryer slot whose filament is fed through the hotend's bypass inlet."
+  },
+  "ctrlDryAgoDays": "{count}d ago",
+  "@ctrlDryAgoDays": {
+    "description": "How long ago a spool was dried, in days.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryAgoHours": "{count}h ago",
+  "@ctrlDryAgoHours": {
+    "description": "How long ago a spool was dried, in hours.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryPlanLoading": "Loading the recommended settings…",
+  "@ctrlDryPlanLoading": {
+    "description": "Shown while the drying sheet waits for the server's recommended settings."
+  },
+  "ctrlDryPlanFailed": "Couldn't load the recommended settings, showing the material preset instead",
+  "@ctrlDryPlanFailed": {
+    "description": "Shown when the drying plan could not be read; the sheet uses the material preset."
+  },
+  "ctrlDryPlanNoSettings": "No spool in the dryer has drying settings, showing the material preset",
+  "@ctrlDryPlanNoSettings": {
+    "description": "Shown when no spool in the dryer has drying settings."
+  },
+  "ctrlDryOverLimit": "{count, plural, one{{temp} °C is above the limit of slot {slots}} other{{temp} °C is above the limit of slots {slots}}}",
+  "@ctrlDryOverLimit": {
+    "description": "Warning under the dryer slots: the chosen temperature is above what the spool in some slots takes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "temp": {
+        "type": "int"
+      },
+      "slots": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrlDryWantsTemp": "{spool} wants {temp} °C and will only partly dry",
+  "@ctrlDryWantsTemp": {
+    "description": "Note under the dryer slots: one spool needs a higher temperature than the dryer will run.",
+    "placeholders": {
+      "spool": {
+        "type": "String"
+      },
+      "temp": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryWantsTempSlots": "Slots {slots} want {temp} °C and will only partly dry",
+  "@ctrlDryWantsTempSlots": {
+    "description": "Note under the dryer slots: several slots need a higher temperature than the dryer will run.",
+    "placeholders": {
+      "slots": {
+        "type": "String"
+      },
+      "temp": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryTimeBy": "{count, plural, one{{hours} h set by slot {slots}} other{{hours} h set by slots {slots}}}",
+  "@ctrlDryTimeBy": {
+    "description": "Note under the dryer slots: which slots set the drying time.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      },
+      "slots": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrlDryPullOut": "{temp} °C needs the filament end of {spools} pulled out of the AMS inlet; while it stays loaded the dryer is held to {safeTemp} °C.",
+  "@ctrlDryPullOut": {
+    "description": "Note: a temperature above the inlet limit needs the spools' filament ends pulled out of the AMS inlet.",
+    "placeholders": {
+      "temp": {
+        "type": "int"
+      },
+      "spools": {
+        "type": "String"
+      },
+      "safeTemp": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryPullOutFirst": "Use {temp} °C, I'll pull it out",
+  "@ctrlDryPullOutFirst": {
+    "description": "Button: use the higher temperature and pull the filament out first.",
+    "placeholders": {
+      "temp": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryKeepLoaded": "Use {temp} °C, keep it loaded",
+  "@ctrlDryKeepLoaded": {
+    "description": "Button: use the inlet-safe temperature and keep the filament loaded.",
+    "placeholders": {
+      "temp": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryNotFullyDryable": "This AMS can't dry {spool} completely.",
+  "@ctrlDryNotFullyDryable": {
+    "description": "Note: the AMS cannot dry this spool completely.",
+    "placeholders": {
+      "spool": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrlDryNoSettingsFor": "No drying settings for {spool}, it does not count toward the temperature.",
+  "@ctrlDryNoSettingsFor": {
+    "description": "Note: a spool has no drying settings and so does not count toward the temperature.",
+    "placeholders": {
+      "spool": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrlDrySpoolSlot": "{spool} (slot {slot})",
+  "@ctrlDrySpoolSlot": {
+    "description": "A spool with its slot, in a sentence.",
+    "placeholders": {
+      "spool": {
+        "type": "String"
+      },
+      "slot": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDrySlotN": "Slot {slot}",
+  "@ctrlDrySlotN": {
+    "description": "A slot named by its number when it holds no spool the sheet can name.",
+    "placeholders": {
+      "slot": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryStatNow": "Now",
+  "@ctrlDryStatNow": {
+    "description": "Label of the dryer's current temperature reading in the running cycle."
+  },
+  "ctrlDryLeft": "{time} left",
+  "@ctrlDryLeft": {
+    "description": "Time left in a drying cycle; {time} is replaced by the time and shown large.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrlDryOfTotal": "of {time}",
+  "@ctrlDryOfTotal": {
+    "description": "The length of the whole drying cycle, beside the time left.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrlDryRestart": "Restart",
+  "@ctrlDryRestart": {
+    "description": "Button in the drying sheet of a running cycle: stop it and start a new one with the chosen settings."
+  },
+  "ctrlDryRestartNotIdle": "The AMS has not finished stopping the last cycle, so the new one was not started. Try again in a moment.",
+  "@ctrlDryRestartNotIdle": {
+    "description": "Shown when the AMS had not finished stopping the last cycle and so the new one was not started."
+  },
+  "ctrlDrySpools": "{count, plural, one{{count} spool} other{{count} spools}}",
+  "@ctrlDrySpools": {
+    "description": "How many spools a dryer holds, on the collapsed slot row.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryStopTitle": "Stop drying?",
+  "@ctrlDryStopTitle": {
+    "description": "Title of the confirmation before stopping a drying cycle."
+  },
+  "ctrlDryStopBody": "{ams} stops heating now and the cycle ends.",
+  "@ctrlDryStopBody": {
+    "description": "Body of the confirmation before stopping a drying cycle; {ams} names the unit.",
+    "placeholders": {
+      "ams": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrlDrySlotAssign": "Opens the slot to assign a spool",
+  "@ctrlDrySlotAssign": {
+    "description": "Screen-reader hint on a dryer slot row that opens the slot to assign a spool."
+  },
+  "ctrlDryDryerSlotsUnknown": "The AMS has not reported which slots its dryer heats yet",
+  "@ctrlDryDryerSlotsUnknown": {
+    "description": "Shown in the drying sheet of an AMS 3H that has not reported which slots its dryer heats yet."
+  },
+  "ctrlDryRotate": "Rotate spool during drying",
+  "@ctrlDryRotate": {
+    "description": "Switch in the drying sheet: turn the unit's spools during the cycle."
+  },
+  "ctrlDryRotateUnavailable": "A slot in this AMS is loaded to the toolhead, so its spools can't turn. Retract the filament first.",
+  "@ctrlDryRotateUnavailable": {
+    "description": "Why the rotate switch is off: a slot of the unit is loaded to the toolhead."
+  },
+  "externalSlotsTitle": "External slots",
+  "externalSlotsEdit": "Name and link external slots",
+  "externalSlotsIntro": "Give each external input a name and, optionally, a link to the page of the device that feeds it (a feeder, a dryer). The link opens from the slot’s sheet.",
+  "externalSlotNameLink": "Name and link",
+  "externalSlotName": "Name",
+  "externalSlotLink": "Link (optional)",
+  "externalSlotLinkInvalid": "Use an address starting with http:// or https://.",
+  "externalSlotSave": "Save",
+  "externalSlotSaveFailed": "Could not save. Check the links and try again.",
+  "externalSlotSaveError": "Could not save. Try again.",
+  "externalSlotLoadFailed": "Could not load the names. Try again.",
+  "externalSlotOpen": "Open {name}",
+  "@externalSlotOpen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "externalSlotHasLink": "Has a link",
+  "sliceMixedHeading": "Mixed filament · {count}",
+  "@sliceMixedHeading": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceMixedHint": "Printed by alternating thin layers of the filaments above. Not loaded in a slot.",
+  "sliceMixedSlot": "Slot {n}",
+  "@sliceMixedSlot": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceMixedTuned": "Tuned",
+  "sliceMixedUnused": "Not on this plate",
+  "sliceMixedTuneTitle": "Tune slot {n}",
+  "@sliceMixedTuneTitle": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceMixedShareOf": "Share of {name}",
+  "@sliceMixedShareOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceMixedRemainder": "{name}: {percent}% (the rest)",
+  "@sliceMixedRemainder": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceMixedGradientStart": "Start · {name}",
+  "@sliceMixedGradientStart": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceMixedGradientEnd": "End · {name}",
+  "@sliceMixedGradientEnd": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceMixedMinShare": "Each filament keeps at least 1%.",
+  "sliceMixedBefore": "Before",
+  "sliceMixedAfter": "New",
+  "sliceMixedReset": "Reset",
+  "sliceMixedSave": "Save",
+  "sliceMixedTune": "Tune",
+  "sliceMixedSublayerOff": "Gradient mixes print as alternating 50/50 layers with mixed-color sublayers off.",
+  "sliceMixedTurnOn": "Turn it on",
+  "sliceMixedVariableLayer": "Mixed-color sublayer is enabled. Using it with variable layer height may affect print quality.",
+  "sliceMixedOrca": "OrcaSlicer can’t slice mixed-color filaments. Switch the slicer to Bambu Studio in Settings to slice this project.",
+  "sliceMixedShare": "{name} {percent}%",
+  "@sliceMixedShare": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceMixedGradientRecipe": "{from} → {to}, {start}% → {end}%",
+  "@sliceMixedGradientRecipe": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "start": {
+        "type": "int"
+      },
+      "end": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceFilamentSettingsOpen": "Filament settings: {slot}",
+  "@sliceFilamentSettingsOpen": {
+    "placeholders": {
+      "slot": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceFilamentSettingsTitle": "{slot} settings",
+  "@sliceFilamentSettingsTitle": {
+    "placeholders": {
+      "slot": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceFilamentSettingsHint": "For this slice only. Empty fields keep the preset’s value.",
+  "sliceFilamentSettingsUseFile": "Use the file’s filament settings ({count})",
+  "@sliceFilamentSettingsUseFile": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceFilamentSettingsUseFileHint": "What the file’s designer changed for this filament, tuned for the printer it was made for. A value you type wins.",
+  "sliceFilamentSettingsFileValue": "File {value}",
+  "@sliceFilamentSettingsFileValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceFilamentSettingsUseFileValue": "Use the file’s {setting} ({value}) for {slot}",
+  "@sliceFilamentSettingsUseFileValue": {
+    "placeholders": {
+      "setting": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      },
+      "slot": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceFilamentSettingsFromPreset": "From preset",
+  "sliceFilamentSettingsNotNumber": "Enter a number",
+  "sliceFilamentSettingsNotWhole": "Enter a whole number",
+  "sliceFilamentSettingsRange": "From {min} to {max}",
+  "@sliceFilamentSettingsRange": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceFilamentSettingsRangeAbove": "More than {min}, up to {max}",
+  "@sliceFilamentSettingsRangeAbove": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceFilamentSettingsReset": "Reset",
+  "sliceFilamentSettingsResetField": "Reset {setting}",
+  "@sliceFilamentSettingsResetField": {
+    "placeholders": {
+      "setting": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceFilamentSettingsSave": "Save",
+  "sliceFilamentSettingNozzleTemperature": "Nozzle temperature",
+  "sliceFilamentSettingNozzleTemperatureFirstLayer": "Nozzle temperature, first layer",
+  "sliceFilamentSettingFlowRatio": "Flow ratio",
+  "sliceFilamentSettingRetractionLength": "Retraction length",
+  "sliceFilamentSettingMaxVolumetricSpeed": "Max volumetric speed",
+  "certProblemTitle": "Certificate problem",
+  "certCauseWrongAddress": "The certificate is for another address",
+  "certCauseExpired": "The certificate has expired",
+  "certCauseNotYetValid": "The certificate is not valid yet",
+  "certCauseIncompleteChain": "The server does not send its full certificate chain",
+  "certCauseUnknownIssuer": "This phone does not trust the issuer",
+  "certHintWrongAddress": "The server sent a certificate issued to {name}. You connected to {host}. Use that name instead.",
+  "@certHintWrongAddress": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "certHintWrongAddressNoName": "The certificate was issued to a different name than the one you connected to. Use the name it was issued to.",
+  "certHintIncompleteChain": "The server sends only its own certificate. It should send the full chain as well: use fullchain.pem instead of cert.pem.",
+  "certHintUnknownIssuer": "If this is your own certificate authority, import its certificate. A public authority can fail the same way when the server leaves out its intermediate certificate.",
+  "certHintExpired": "It expired on {date}. Check the server, and this phone's clock.",
+  "@certHintExpired": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "certHintNotYetValid": "It becomes valid on {date}. Check this phone's clock.",
+  "@certHintNotYetValid": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "certHintOther": "This phone could not verify the certificate. Compare it with the one you expect.",
+  "certSheetSent": "What the server sent",
+  "certIssuedTo": "Issued to",
+  "certIssuedBy": "Issued by",
+  "certValid": "Valid",
+  "certFingerprint": "Fingerprint (SHA-256)",
+  "certCopyFingerprint": "Copy fingerprint",
+  "certFingerprintCopied": "Fingerprint copied",
+  "certViewNote": "Looking at a certificate does not trust it.",
+  "certUnavailable": "The certificate could not be read from the server.",
+  "certHintClock": "Check the server, and this phone's clock.",
+  "queueSettingsWakeTitle": "Switch on a printer waiting for its plate",
+  "queueSettingsWakeDesc": "For a job queued on one printer. Off: a switched-off printer stays off until its plate is confirmed. On: it is switched on anyway, for example to check the plate on its camera.",
+  "archiveSettingsTitle": "Archive",
+  "@archiveSettingsTitle": {
+    "description": "Title of the archive settings screen and of its entry in the server settings hub."
+  },
+  "serverSettingsArchiveSubtitle": "Timelapses kept on the printer",
+  "@serverSettingsArchiveSubtitle": {
+    "description": "Subtitle of the Archive entry in the server settings hub."
+  },
+  "archiveDeleteTimelapseTitle": "Delete timelapses from the printer",
+  "@archiveDeleteTimelapseTitle": {
+    "description": "Title of the switch that makes the server delete a timelapse from the printer once it is archived."
+  },
+  "archiveDeleteTimelapseDesc": "A timelapse is removed from the printer's storage once it is in the archive and its size is checked. Off keeps the videos on the printer.",
+  "@archiveDeleteTimelapseDesc": {
+    "description": "Explains the delete-timelapses switch, including that off keeps them."
+  },
+  "sliceOnePerPlate": "One file per plate",
+  "@sliceOnePerPlate": {
+    "description": "Slice form switch under slice-all-plates (web: slice.onePerPlateToggle)"
+  },
+  "sliceOnePerPlateHint": "Each plate saved as its own file, numbered.",
+  "@sliceOnePerPlateHint": {
+    "description": "Line under the one-file-per-plate switch"
+  },
+  "sliceAllPlatesSeparateHint": "The filaments cover every slot of the project.",
+  "@sliceAllPlatesSeparateHint": {
+    "description": "Line under the slice-all-plates switch while one file per plate is on"
+  },
+  "sliceAllPlatesSeparate": "Slice {count} plates as separate files",
+  "@sliceAllPlatesSeparate": {
+    "description": "Submit label with one file per plate (web: slice.actionAllSeparate)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceDoneFiles": "Saved as {count} files",
+  "@sliceDoneFiles": {
+    "description": "Slice result when the job made one file per plate",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueEditAlsoPrintOn": "Also print on",
+  "@queueEditAlsoPrintOn": {
+    "description": "Queue form, over the chips of more models an 'Any X1C' job may run on (web: printModal.printerSelector.alsoModels)"
+  },
+  "sliceObjectCount": "Edits: {count}",
+  "@sliceObjectCount": {
+    "description": "Object editor, web: slice.orientation.editCount",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceObjectNoSource": "No un-sliced source is stored for this archive. Geometry controls are unavailable.",
+  "@sliceObjectNoSource": {
+    "description": "Object editor, web: slice.orientation.archiveSourceUnavailable"
+  },
+  "sliceObjectFallback": "Object {index}",
+  "@sliceObjectFallback": {
+    "description": "Object editor, web: slice.orientation.objectFallback",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceObjectsEmpty": "No rotatable objects found in this file.",
+  "@sliceObjectsEmpty": {
+    "description": "Object editor, web: slice.orientation.empty"
+  },
+  "sliceObjectRotationAxis": "{axis} rotation in degrees",
+  "@sliceObjectRotationAxis": {
+    "description": "Object editor, web: slice.orientation.axisLabel",
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceObjectRotateMinus": "Rotate {axis} by −{degrees} degrees",
+  "@sliceObjectRotateMinus": {
+    "description": "Object editor, web: slice.orientation.rotateMinus",
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      },
+      "degrees": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceObjectRotatePlus": "Rotate {axis} by +{degrees} degrees",
+  "@sliceObjectRotatePlus": {
+    "description": "Object editor, web: slice.orientation.rotatePlus",
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      },
+      "degrees": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceObjectPositionAxis": "Position {axis} (mm)",
+  "@sliceObjectPositionAxis": {
+    "description": "Object editor, web: slice.orientation.positionAxisLabel",
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceObjectReset": "Reset object",
+  "@sliceObjectReset": {
+    "description": "Object editor, web: slice.orientation.resetObject"
+  },
+  "sliceObjectResetAll": "Reset all changes",
+  "@sliceObjectResetAll": {
+    "description": "Object editor, web: slice.orientation.resetAll"
+  },
+  "sliceObjectRotate": "Rotate",
+  "@sliceObjectRotate": {
+    "description": "Object editor, web: slice.orientation.modeRotate"
+  },
+  "sliceObjectMove": "Move",
+  "@sliceObjectMove": {
+    "description": "Object editor, web: slice.orientation.modeMove"
+  },
+  "sliceObjectDegreesHint": "Rotations use printer coordinates in X, Y, then Z order. Position offsets are millimeters relative to the source.",
+  "@sliceObjectDegreesHint": {
+    "description": "Object editor, web: slice.orientation.degreesHint"
+  },
+  "sliceObjectOrientLocked": "Auto-orient is controlling rotations during preview and slicing. Manual rotations are temporarily ignored.",
+  "@sliceObjectOrientLocked": {
+    "description": "Object editor, web: slice.orientation.autoOrientLocked"
+  },
+  "sliceObjectArrangeLocked": "Auto-arrange is controlling placement during preview and slicing. Manual movement is temporarily ignored.",
+  "@sliceObjectArrangeLocked": {
+    "description": "Object editor, web: slice.orientation.autoArrangeLocked"
+  },
+  "sliceObjects": "Rotate and move objects",
+  "@sliceObjects": {
+    "description": "Slice form row and object editor title"
+  },
+  "sliceObjectsDone": "Done",
+  "@sliceObjectsDone": {
+    "description": "Closes the object editor"
+  },
+  "sliceModelError": "Could not load the model",
+  "@sliceModelError": {
+    "description": "Object editor preview failed"
+  },
+  "sliceModelHttpError": "The server would not hand over the model file ({status}).",
+  "@sliceModelHttpError": {
+    "description": "Object editor preview refused",
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "labelGroupPrinter": "Label printer",
+  "labelGroupSheet": "Sticker sheet, any printer",
+  "labelGroupAms": "AMS holder",
+  "labelMoreOptions": "More options",
+  "labelServerPrinterSetUp": "Set up the server’s printer",
+  "inventoryLabelsDymo99012": "DYMO 99012 / 99013 (89 × 36 mm)",
+  "inventoryLabelsDymo11352": "DYMO 11352 (54 × 25 mm)",
+  "inventoryLabelsDymoHint": "One per page; print it with the DYMO driver.",
+  "labelSheetPage4x6": "4 × 6 in",
+  "stepLower": "Lower by {step}",
+  "@stepLower": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "stepRaise": "Raise by {step}",
+  "@stepRaise": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "stepDecrease": "Decrease by {step}",
+  "@stepDecrease": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "stepIncrease": "Increase by {step}",
+  "@stepIncrease": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "dryTempLess": "Temperature: lower by 1°C",
+  "dryTempMore": "Temperature: raise by 1°C",
+  "dryTimeLess": "Time: shorten by one hour",
+  "dryTimeMore": "Time: extend by one hour",
+  "colorNameTeal": "Teal",
+  "colorWheelHint": "Colour wheel. You can also type the colour as a HEX code",
+  "pickerIconName": "{icon, select, droplet{Droplet} flame{Flame} ruler{Ruler} sparkles{Sparkles} square{Square} cable{Cable} wrench{Wrench} calendar{Calendar} timer{Timer} cog{Cog} fan{Fan} zap{Lightning} wind{Wind} thermometer{Thermometer} layers{Layers} box{Box} target{Target} refreshcw{Refresh} settings{Settings} filter{Filter} circledot{Circle with dot} globe{Globe} link{Link} externallink{External link} book{Book} filetext{Document} home{Home} star{Star} heart{Heart} bookmark{Bookmark} shoppingcart{Shopping cart} music{Music note} video{Video} image{Picture} camera{Camera} map{Map} compass{Compass} coffee{Coffee} gift{Gift} cloud{Cloud} database{Database} folder{Folder} mail{Envelope} phone{Phone} user{Person} users{People} server{Server} terminal{Terminal} code{Code} other{Icon}}",
+  "@pickerIconName": {
+    "placeholders": {
+      "icon": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceCopies": "Copies of the plate",
+  "sliceCopiesHint": "The slicer arranges them on one bed. It fails if they do not fit.",
+  "sliceObjectCopiesLocked": "The slicer places the copies, so manual moves are ignored.",
+  "airPurifier": "Air purifier",
+  "airPurifierFan": "Fan",
+  "airPurifierFanRpm": "{rpm} rpm",
+  "@airPurifierFanRpm": {
+    "placeholders": {
+      "rpm": {
+        "type": "String"
+      }
+    }
+  },
+  "airPurifierFilterUsed": "Filter used",
+  "airPurifierModeMax": "Max",
+  "airPurifierModeStandard": "Standard",
+  "airPurifierModeSilent": "Silent",
+  "airPurifierModeOff": "Off",
+  "spoolbuddyTitle": "SpoolBuddy",
+  "serverSettingsSpoolbuddySubtitle": "The weight the scale scans from",
+  "scanStartWeight": "Start scanning from",
+  "scanStartWeightDesc": "Anything lighter is ignored, e.g. a dust cover.",
+  "scanStartWeightFailed": "Could not save the weight",
+  "scanStartWeightLess": "Less weight",
+  "scanStartWeightMore": "More weight",
+  "spoolbuddyNone": "No SpoolBuddy with this setting",
+  "liveviewChamber": "Chamber",
+  "liveviewNow": "Live view: {camera}",
+  "@liveviewNow": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      }
+    }
+  },
+  "liveviewSwitching": "Switching to {camera}…",
+  "@liveviewSwitching": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      }
+    }
+  },
+  "liveviewSwitched": "Live view: {camera}. Bambu Studio and Handy switched too.",
+  "@liveviewSwitched": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      }
+    }
+  },
+  "liveviewNotConfirmed": "The printer did not confirm the switch. It may be busy.",
+  "liveviewChangedElsewhere": "The live view was switched elsewhere: {camera}",
+  "@liveviewChangedElsewhere": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      }
+    }
+  },
+  "editPrinterDetectionCamera": "Failure detection camera",
+  "editPrinterDetectionCameraHelp": "Detection works while this camera is on the live view.",
+  "editPrinterDetectionAtStart": "Turn it on for prints",
+  "editPrinterDetectionAtStartHelp": "Bambu Studio and Handy switch too.",
+  "aiDetectionPaused": "Detection paused",
+  "aiDetectionPausedWhy": "Failure detection watches through the {wanted} camera, but {live} is live.",
+  "@aiDetectionPausedWhy": {
+    "placeholders": {
+      "wanted": {
+        "type": "String"
+      },
+      "live": {
+        "type": "String"
+      }
+    }
+  },
+  "aiDetectionSwitchBack": "Switch to: {camera}",
+  "@aiDetectionSwitchBack": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      }
+    }
+  },
+  "aiDetectionReadLive": "Detect with: {camera}",
+  "@aiDetectionReadLive": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      }
+    }
+  },
+  "aiDetectionReadLiveHelp": "The live view stays as it is.",
+  "plateCheckTitle": "Plate check",
+  "plateCheckSwitch": "Check before printing",
+  "plateCheckSwitchHint": "When something is on the plate, the server pauses the print.",
+  "plateCheckEmpty": "The plate looks empty",
+  "plateCheckNotEmpty": "Something is on the plate",
+  "plateCheckDifference": "Difference: {difference}",
+  "@plateCheckDifference": {
+    "placeholders": {
+      "difference": {
+        "type": "String"
+      }
+    }
+  },
+  "plateCheckConfidence": "Confidence: {confidence}",
+  "@plateCheckConfidence": {
+    "placeholders": {
+      "confidence": {
+        "type": "String"
+      }
+    }
+  },
+  "plateCheckNow": "Check now",
+  "plateCheckRunning": "Checking the plate",
+  "plateCheckEditArea": "Change area",
+  "plateCheckPhotos": "Photos of the empty plate ({count} of {max})",
+  "@plateCheckPhotos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "plateCheckUnnamed": "No name",
+  "plateCheckAddPhoto": "Add photo",
+  "plateCheckFirstTitle": "Take a photo of the empty plate",
+  "plateCheckFirstBody": "Take everything off it. The server compares the plate with this photo before every print.",
+  "plateCheckNoPhotoFrom": "There is no photo from this camera yet: {camera}",
+  "@plateCheckNoPhotoFrom": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      }
+    }
+  },
+  "plateCheckTakePhoto": "Take photo",
+  "plateCheckPhotoSaved": "Photo saved",
+  "plateCheckPhotoFailed": "The photo could not be saved",
+  "plateCheckDeleteTitle": "Delete this photo?",
+  "plateCheckDeleteBody": "The server will no longer compare the plate with it.",
+  "plateCheckArea": "Plate area",
+  "plateCheckAreaHint": "Drag the frame or its corners so that it covers only the plate.",
+  "plateCheckAreaLeft": "From the left: {percent}%",
+  "@plateCheckAreaLeft": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "plateCheckAreaTop": "From the top: {percent}%",
+  "@plateCheckAreaTop": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "plateCheckAreaWidth": "Width: {percent}%",
+  "@plateCheckAreaWidth": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "plateCheckAreaHeight": "Height: {percent}%",
+  "@plateCheckAreaHeight": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "plateCheckNotRun": "The plate could not be checked",
+  "plateCheckFailedBody": "{printer} keeps printing. Reason: {reason}",
+  "@plateCheckFailedBody": {
+    "placeholders": {
+      "printer": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "plateCheckNoFrame": "no picture from the camera",
+  "plateCheckBadFrame": "the camera picture could not be read",
+  "plateCheckAnalysisFailed": "the picture could not be processed",
+  "plateCheckNoAnalysis": "image analysis is not installed on the server",
+  "plateCheckNoPhoto": "there is no photo of the empty plate",
+  "plateCheckNoCameraPhoto": "there is no photo from the live camera yet",
+  "plateCheckError": "an unexpected error",
+  "plateCheckListChanged": "The photo list was just refreshed. Try again.",
+  "widgetUntil": "until {time}",
+  "@widgetUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "widgetStale": "Data from {hours} h ago",
+  "@widgetStale": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "widgetLastState": "Last seen: {state}. Tap to refresh.",
+  "@widgetLastState": {
+    "placeholders": {
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "widgetSettingsTitle": "Widget",
+  "widgetSettingsAuto": "The one printing",
+  "widgetSettingsPrinter": "Printer",
+  "widgetSettingsSave": "Save",
+  "gatewayTitle": "Login gateway",
+  "gatewayBehindTitle": "This server is behind a login gateway",
+  "gatewayRefusedTitle": "The gateway refused the saved credentials",
+  "gatewaySignIn": "Sign in",
+  "gatewaySignInAgain": "Sign in again",
+  "gatewayUseFixed": "Use fixed credentials",
+  "gatewayExpiryNote": "When the sign-in expires, alerts and widgets stop until you sign in again. Fixed credentials need no sign-in.",
+  "gatewayKeyTitle": "Bambuddy also needs an API key",
+  "gatewayKeyExplain": "Fixed credentials only open the gateway. {explain}",
+  "@gatewayKeyExplain": {
+    "placeholders": {
+      "explain": {
+        "type": "String"
+      }
+    }
+  },
+  "gatewayFixedFor": "Fixed credentials for {host}",
+  "@gatewayFixedFor": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "gatewaySignedInBy": "Signed in through {host}",
+  "@gatewaySignedInBy": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "gatewayRemove": "Remove sign-in",
+  "gatewayRemoveTitle": "Remove sign-in?",
+  "gatewayWindowFailedCertificate": "The page did not load. This window does not use your imported certificates; sign in another way.",
+  "@gatewayWindowFailedCertificate": {
+    "description": "In the sign-in window, when the page did not load and the app has an imported certificate."
+  },
+  "gatewayWindowSecure": "Secure connection",
+  "@gatewayWindowSecure": {
+    "description": "Read out for the closed lock next to the address in the sign-in window."
+  },
+  "gatewayWindowNotSecure": "Connection is not secure",
+  "@gatewayWindowNotSecure": {
+    "description": "Read out for the open lock next to the address in the sign-in window, on plain http."
+  },
+  "oidcSignIn": "Sign in with {provider}",
+  "@oidcSignIn": {
+    "description": "Button that signs in through the server's own identity provider.",
+    "placeholders": {
+      "provider": {
+        "type": "String",
+        "example": "Authentik"
+      }
+    }
+  },
+  "setupOr": "or",
+  "@setupOr": {
+    "description": "Between the provider button and the API key form on the sign-in screen."
+  },
+  "oidcNoAccountTitle": "You have no bambuddy account",
+  "@oidcNoAccountTitle": {
+    "description": "The identity provider let the person in, bambuddy knows no such account."
+  },
+  "oidcNoAccountBody": "{provider} signed you in, but a bambuddy administrator has to add your account.",
+  "@oidcNoAccountBody": {
+    "description": "Under oidcNoAccountTitle: who can help.",
+    "placeholders": {
+      "provider": {
+        "type": "String",
+        "example": "Authentik"
+      }
+    }
+  },
+  "oidcFailed": "The sign-in did not go through. Try again.",
+  "@oidcFailed": {
+    "description": "The sign-in through the identity provider ended with an error or its code was no longer good."
+  },
+  "oidcNoExternalUrl": "bambuddy does not know its own address. An administrator has to set the external URL in its settings.",
+  "@oidcNoExternalUrl": {
+    "description": "The server would send the person back to localhost, because its external address is not set."
+  },
+  "serverPageTitle": "Server",
+  "@serverPageTitle": {
+    "description": "Title of the page with a server's addresses, and of the settings entry that opens it."
+  },
+  "addressOwnCertificate": "Own certificate",
+  "@addressOwnCertificate": {
+    "description": "Under a server address: a certificate was imported for it."
+  },
+  "addressNothingSet": "None",
+  "@addressNothingSet": {
+    "description": "Under 'Certificates' and under 'Login gateway' of a server address when nothing is set."
+  },
+  "serverKeptNote": "Printers, prints and files stay on the server.",
+  "homeWifiFeatures": "print alerts, home-screen widgets and your watch",
+  "@homeWifiFeatures": {
+    "description": "Completes the location disclosure, 'Location access in the background lets … use the home address'. The same words as in docs/90-play-store-listing.md."
+  },
+  "homeNetworkNotOnWifi": "This phone is not on Wi-Fi.",
+  "homeNetworkUnreadable": "The Wi-Fi name could not be read. Type it instead.",
+  "serverNowOn": "Now on {name}",
+  "@serverNowOn": {
+    "description": "Snack after the app moved to another saved server. name is the server's own name or host.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serverAlreadyAdded": "This server is already added",
+  "@serverAlreadyAdded": {
+    "description": "Banner when the address typed while adding a server is that of a saved one; its button opens that server."
+  },
+  "serverOpenSaved": "Open",
+  "@serverOpenSaved": {
+    "description": "Button of the serverAlreadyAdded banner: selects that saved server."
+  },
+  "serverAlertsDesc": "Alerts from this server",
+  "@serverAlertsDesc": {
+    "description": "Under the \"Notifications\" switch on a server's page: whether this phone announces what happens on that server."
+  },
+  "inventoryGroupSpools": "Group identical spools",
+  "inventoryStockByColour": "Stock by color"
 }

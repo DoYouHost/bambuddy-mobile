@@ -36,6 +36,8 @@ class WearApp extends ConsumerStatefulWidget {
 
 class _WearAppState extends ConsumerState<WearApp> with WidgetsBindingObserver {
   StreamSubscription<WatchConfig>? _configSub;
+  StreamSubscription<Set<String>>? _signedOutSub;
+  final _navigator = GlobalKey<NavigatorState>();
 
   /// Live while the app is in the background with a print running.
   ProviderSubscription<AsyncValue<WearFleet>>? _ongoingSub;
@@ -48,9 +50,12 @@ class _WearAppState extends ConsumerState<WearApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _ingestPendingConfig();
-    _configSub = ref.read(watchConfigSyncProvider).configStream().listen((
-      config,
-    ) {
+    final sync = ref.read(watchConfigSyncProvider);
+    _signedOutSub = sync.signedOutStream().listen((ids) {
+      _livePushSeen = true;
+      _leave(ids);
+    });
+    _configSub = sync.configStream().listen((config) {
       _livePushSeen = true;
       _routeConfig(config);
     });
@@ -60,6 +65,7 @@ class _WearAppState extends ConsumerState<WearApp> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _configSub?.cancel();
+    _signedOutSub?.cancel();
     _ongoingSub?.close();
     _ongoingSub = null;
     super.dispose();
@@ -68,7 +74,7 @@ class _WearAppState extends ConsumerState<WearApp> with WidgetsBindingObserver {
   /// Coming back to the foreground → fetch immediately, and going away → stop
   /// polling until then — unless a print is running, which Play's WO-V4 wants
   /// on the watch face as an Ongoing Activity, fed by a slow background poll
-  /// (docs/wear-fleet-poll.md, "Background").
+  /// (docs/30-wear-fleet-poll.md, "Background").
   ///
   /// The OS freezes the app eventually, but not at once, and until it does every
   /// tick wakes the phone over the bridge for a screen that is off. Relying on
@@ -80,7 +86,10 @@ class _WearAppState extends ConsumerState<WearApp> with WidgetsBindingObserver {
   /// still on the setup screen).
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (!ref.exists(wearFleetProvider)) return;
+    if (!ref.exists(wearFleetProvider) ||
+        ref.read(serverProfileProvider) == null) {
+      return;
+    }
     final fleet = ref.read(wearFleetProvider.notifier);
     switch (state) {
       case AppLifecycleState.resumed:
@@ -149,8 +158,23 @@ class _WearAppState extends ConsumerState<WearApp> with WidgetsBindingObserver {
   /// read the latest latched context and route it the same way a live push goes
   /// — unless a live push landed while it was being read.
   Future<void> _ingestPendingConfig() async {
-    final config = await ref.read(watchConfigSyncProvider).latestPending();
+    final sync = ref.read(watchConfigSyncProvider);
+    final signedOut = await sync.latestSignedOut();
+    if (!mounted) return;
+    if (!_livePushSeen) await _leave(signedOut);
+    final config = await sync.latestPending();
     if (config != null && !_livePushSeen) await _routeConfig(config);
+  }
+
+  /// Signing out on the phone is the one thing that needs no tap here: the user
+  /// gave the phone's sign-in to this watch, and has ended it.
+  Future<void> _leave(Set<String> ids) async {
+    if (!mounted || ids.isEmpty) return;
+    try {
+      await ref.read(pendingWatchConfigProvider.notifier).leave(ids);
+    } catch (_) {
+      // Still latched on the Data Layer: the next launch tries again.
+    }
   }
 
   /// Decides what an incoming config is allowed to do on its own.
@@ -187,7 +211,20 @@ class _WearAppState extends ConsumerState<WearApp> with WidgetsBindingObserver {
     final hasProfile = ref.watch(
       serverProfileProvider.select((p) => p != null),
     );
+    // A screen of the server just left would stay above the setup screen.
+    ref.listen(serverProfileProvider.select((p) => p != null), (had, has) {
+      if (had == true && !has) {
+        // Nor may its print stay on the watch face, or the poll behind it go on
+        // asking the phone, which answers for the server it is on.
+        if (_ongoingSub != null) _endOngoing();
+        if (ref.exists(wearFleetProvider)) {
+          ref.read(wearFleetProvider.notifier).stopPolling();
+        }
+        _navigator.currentState?.popUntil((route) => route.isFirst);
+      }
+    });
     return MaterialApp(
+      navigatorKey: _navigator,
       title: 'Bambuddy Watch',
       debugShowCheckedModeBanner: false,
       theme: wearTheme(ref.watch(wearColorSchemeProvider)),

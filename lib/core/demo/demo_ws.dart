@@ -1,18 +1,24 @@
 import 'dart:async';
 import 'dart:convert';
 
+import '../api/capabilities/server_flavor.dart';
 import '../api/ws_client.dart';
+import '../app_context.dart';
 import 'demo_backend.dart';
 
 /// [WsConnector] for demo mode — plug into `WsClient(connect: ...)`.
 WsConnection demoWsConnector(Uri url, Map<String, String> headers) =>
-    DemoWsConnection();
+    DemoWsConnection(
+      flavor: DemoConfig.isPrintbuddyDemoUrl('$url')
+          ? ServerFlavor.printbuddy
+          : ServerFlavor.bambuddy,
+    );
 
 /// Fake WebSocket fed from [DemoBackend]: emits a `printer_status` frame per
 /// printer every few seconds (the simulated print advances on the wall clock)
 /// and answers pings, keeping `WsClient`'s idle watchdog happy.
 class DemoWsConnection implements WsConnection {
-  DemoWsConnection() {
+  DemoWsConnection({this.flavor = ServerFlavor.bambuddy}) {
     _controller = StreamController<dynamic>(
       onListen: () {
         _emitAll();
@@ -29,6 +35,9 @@ class DemoWsConnection implements WsConnection {
 
   late final StreamController<dynamic> _controller;
 
+  /// The server this socket's demo plays: it decides which printers report.
+  final ServerFlavor flavor;
+
   /// The backend at connect time, like the HTTP adapter's: the guided tour
   /// lends the process a fresh demo while the app's own socket stays open.
   final DemoBackend _demo = DemoBackend.instance;
@@ -37,15 +46,18 @@ class DemoWsConnection implements WsConnection {
 
   void _emitAll() {
     if (_controller.isClosed) return;
-    for (final id in _demo.printerIds) {
-      _controller.add(
-        jsonEncode({
-          'type': 'printer_status',
-          'printer_id': id,
-          'data': _demo.statusData(id),
-        }),
-      );
-    }
+    final frames = _demo.asFlavor(
+      flavor,
+      () => [
+        for (final id in _demo.printerIds)
+          jsonEncode({
+            'type': 'printer_status',
+            'printer_id': id,
+            'data': _demo.statusData(id),
+          }),
+      ],
+    );
+    frames.forEach(_controller.add);
   }
 
   @override

@@ -6,12 +6,16 @@ class _SearchBar extends StatelessWidget {
     required this.filterCount,
     required this.onQuery,
     required this.onOpenFilters,
+    required this.grouped,
+    required this.onToggleGrouped,
   });
 
   final TextEditingController controller;
   final int filterCount;
   final ValueChanged<String> onQuery;
   final VoidCallback onOpenFilters;
+  final bool grouped;
+  final VoidCallback onToggleGrouped;
 
   @override
   Widget build(BuildContext context) {
@@ -23,6 +27,7 @@ class _SearchBar extends StatelessWidget {
       hintText: l10n.inventorySearchHint,
       onChanged: onQuery,
       trailing: [
+        _GroupButton(grouped: grouped, onTap: onToggleGrouped),
         FilterButton(
           count: filterCount,
           tooltip: l10n.inventoryFilters,
@@ -30,6 +35,57 @@ class _SearchBar extends StatelessWidget {
           onTap: onOpenFilters,
         ),
       ],
+    );
+  }
+}
+
+/// Folds identical spools into one row and back. The look of [FilterButton],
+/// which it stands beside, without its count.
+class _GroupButton extends StatelessWidget {
+  const _GroupButton({required this.grouped, required this.onTap});
+
+  final bool grouped;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = DashTokens.of(context);
+    final label = AppLocalizations.of(context).inventoryGroupSpools;
+    final radius = BorderRadius.circular(DashRadius.lg);
+    return Tooltip(
+      message: label,
+      child: SizedBox.square(
+        dimension: DashSize.d48,
+        child: Material(
+          color: grouped
+              ? t.accentGreen.withValues(alpha: DashAlpha.wash)
+              : t.subCard,
+          borderRadius: radius,
+          child: logTag(
+            'inventory.group',
+            InkWell(
+              borderRadius: radius,
+              onTap: onTap,
+              child: Ink(
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  border: Border.all(
+                    color: grouped
+                        ? t.accentGreen.withValues(alpha: DashAlpha.outline)
+                        : t.subCardBorder,
+                  ),
+                ),
+                child: Icon(
+                  grouped ? Icons.layers : Icons.layers_outlined,
+                  semanticLabel: label,
+                  color: grouped ? t.accentGreenInk : t.textSecondary,
+                ),
+              ),
+            ),
+            selected: grouped,
+          ),
+        ),
+      ),
     );
   }
 }

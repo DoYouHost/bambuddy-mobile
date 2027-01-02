@@ -402,7 +402,7 @@ void main() {
   });
 
   group('at larger text', () {
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the plate fields lay out and can be reached at $scale', (
         tester,
       ) async {

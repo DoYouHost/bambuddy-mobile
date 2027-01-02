@@ -1,3 +1,4 @@
+import 'package:bambuddy_mobile/core/api/capabilities/server_flavor.dart';
 import 'package:bambuddy_mobile/core/api/media_auth.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/core/models/ams_filament_preset.dart';
@@ -9,7 +10,7 @@ import 'package:bambuddy_mobile/core/models/value_equality.dart';
 import 'package:bambuddy_mobile/core/settings/appearance_prefs.dart';
 import 'package:bambuddy_mobile/core/settings/print_options.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
-import 'package:bambuddy_mobile/core/widget/home_widget_publisher.dart';
+import 'package:bambuddy_mobile/core/widget/widget_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show ThemeMode;
 
@@ -142,6 +143,9 @@ void main() {
     int? dryerHumidity = 12,
     double? dryerTemp = 55,
     int? amsType = 6,
+    int? dryTargetTemp = 55,
+    String? dryFilament = 'PLA',
+    int? dryDurationHours = 8,
   }) => AmsUnit(
     id: id,
     humidity: humidity,
@@ -156,6 +160,9 @@ void main() {
     dryerHumidity: dryerHumidity,
     dryerTemp: dryerTemp,
     amsType: amsType,
+    dryTargetTemp: dryTargetTemp,
+    dryFilament: dryFilament,
+    dryDurationHours: dryDurationHours,
   );
 
   HmsError hms({
@@ -222,27 +229,25 @@ void main() {
     gcodeInjection: gcode,
   );
 
-  WidgetPublishKey key({
+  WidgetConfig widget({
     int? printer = 1,
-    String status = 'RUNNING',
-    int pct = 10,
-    int? eta = 5,
-    String layers = '1/10',
-    String? cover = 'c',
-  }) => WidgetPublishKey(
-    printerId: printer,
-    statusKey: status,
-    progressPct: pct,
-    etaMinutes: eta,
-    layers: layers,
-    coverUrl: cover,
-  );
+    String? server = 'http://a.local',
+    ThemeMode theme = ThemeMode.system,
+  }) => WidgetConfig(printerId: printer, server: server, theme: theme);
 
   ServerProfile profile({
     String url = 'http://a.local',
     AuthMode mode = AuthMode.jwt,
     String? label = 'L',
-  }) => ServerProfile(baseUrl: url, authMode: mode, label: label);
+    ServerFlavor? flavor,
+    String? local,
+  }) => ServerProfile(
+    baseUrl: url,
+    authMode: mode,
+    label: label,
+    flavor: flavor,
+    localUrl: local,
+  );
 
   final cases = <_Case>[
     _Case('AmsTray', tray, {
@@ -272,6 +277,9 @@ void main() {
       'dryerHumidity': () => unit(dryerHumidity: 13),
       'dryerTemp': () => unit(dryerTemp: 56),
       'amsType': () => unit(amsType: 7),
+      'dryTargetTemp': () => unit(dryTargetTemp: 60),
+      'dryFilament': () => unit(dryFilament: 'PETG'),
+      'dryDurationHours': () => unit(dryDurationHours: 9),
       'dryStatus': () => unit(dryStatus: 2),
       'moduleType': () => unit(module: 'n3s'),
       'dryCountdownStalled': () => unit(stalled: true),
@@ -511,17 +519,17 @@ void main() {
       'gcodeInjection': () => opts(gcode: true),
     }),
     _Case('ServerProfile', profile, {
+      'id': () => profile().withId('moved'),
       'baseUrl': () => profile(url: 'http://b.local'),
+      'localUrl': () => profile(local: 'http://home.local'),
       'authMode': () => profile(mode: AuthMode.apiKey),
       'label': () => profile(label: null),
+      'effectiveFlavor': () => profile(flavor: ServerFlavor.printbuddy),
     }),
-    _Case('WidgetPublishKey', key, {
-      'printerId': () => key(printer: 2),
-      'statusKey': () => key(status: 'PAUSE'),
-      'progressPct': () => key(pct: 11),
-      'etaMinutes': () => key(eta: 6),
-      'layers': () => key(layers: '2/10'),
-      'coverUrl': () => key(cover: null),
+    _Case('WidgetConfig', widget, {
+      'printerId': () => widget(printer: 2),
+      'server': () => widget(server: 'http://b.local'),
+      'theme': () => widget(theme: ThemeMode.dark),
     }),
   ];
 

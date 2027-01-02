@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:bambuddy_mobile/core/ams/color_names.dart';
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
+import 'package:bambuddy_mobile/features/common/color_catalog.dart';
 import 'package:bambuddy_mobile/core/models/available_filament.dart';
 import 'package:bambuddy_mobile/core/models/filament_requirement.dart';
 import 'package:bambuddy_mobile/core/models/inventory_filament.dart';
@@ -14,7 +16,10 @@ import 'package:bambuddy_mobile/features/slicer/slice_providers.dart';
 import 'package:dash_kit/dash_kit.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -101,6 +106,7 @@ void main() {
     Completer<void>? file,
     bool fileFails = false,
     Completer<void>? flags,
+    List<Override> extra = const [],
     List<AvailableFilament> loaded = const [
       AvailableFilament(
         type: 'PLA',
@@ -142,6 +148,7 @@ void main() {
           // The server that has a copies stepper.
           batchListingProvider.overrideWithValue(const AsyncData(true)),
           batchOrdersProvider.overrideWithValue(const AsyncData(false)),
+          ...extra,
           if (file != null)
             printRequirementsProvider.overrideWith((ref, arg) async {
               await file.future;
@@ -210,7 +217,7 @@ void main() {
         as Map<String, dynamic>;
   }
 
-  for (final scale in [1.0, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the list shows the shelf under its own heading, at $scale', (
       tester,
     ) async {
@@ -493,7 +500,7 @@ void main() {
     matching: find.textContaining(label),
   );
 
-  for (final scale in [1.0, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the picked variant is the one shown and sent, at $scale', (
       tester,
     ) async {
@@ -577,6 +584,90 @@ void main() {
     expect((await send(tester, edit: true))['tray_info_idx'], 'GFA00');
   });
 
+  for (final scale in testTextScales) {
+    testWidgets('at text x$scale no word of the form is cut: the filament '
+        'list wraps and the schedule choices stack', (tester) async {
+      await open(tester, textScale: scale);
+
+      final field = tester.widget<DropdownMenu<String>>(
+        find.descendant(
+          of: byLogId('queue_edit.picker'),
+          matching: find.byType(DropdownMenu<String>),
+          matchRoot: true,
+        ),
+      );
+      expect(field.maxLines, isNull);
+
+      for (final label in [
+        pl.queueScheduleAsap,
+        pl.queueScheduleQueue,
+        pl.queueScheduleSchedule,
+      ]) {
+        final word = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.text(label),
+            matching: find.byType(RichText),
+          ),
+        );
+        expect(word.didExceedMaxLines, isFalse, reason: label);
+      }
+    });
+  }
+
+  testWidgets('a nameless PLA pick is not taken for the original on Enter', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      offered: false,
+      loaded: const [AvailableFilament(type: 'PLA', color: '#FFFFFF')],
+      item: stored({'color': '#FFFFFF'}),
+    );
+    final menu = find.descendant(
+      of: byLogId('queue_edit.picker'),
+      matching: find.byType(DropdownMenu<String>),
+      matchRoot: true,
+    );
+    await tester.tap(
+      find.descendant(of: menu, matching: find.byType(IconButton)).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    final body = await send(tester, edit: true);
+    expect(body['color'], '#FFFFFF');
+  });
+
+  testWidgets('a picked row renamed under the same value renames the field', (
+    tester,
+  ) async {
+    // The colour catalogue arrives after the form; until then the hue family
+    // names the colour.
+    final catalog = Completer<ColorCatalog>();
+    await open(
+      tester,
+      item: stored({'color': '#FFFFFF'}),
+      extra: [colorNameCatalogProvider.overrideWith((ref) => catalog.future)],
+    );
+    String shown() => tester
+        .widget<EditableText>(
+          find.descendant(
+            of: byLogId('queue_edit.picker'),
+            matching: find.byType(EditableText),
+          ),
+        )
+        .controller
+        .text;
+    expect(shown(), startsWith('PLA Basic ('));
+    expect(shown(), isNot(contains('Jade White')));
+
+    catalog.complete(const ColorCatalog(byHex: {'ffffff': 'Jade White'}));
+    await tester.pumpAndSettle();
+
+    expect(shown(), 'PLA Basic (Jade White)');
+  });
+
   // The file is Basic in this colour and the job had picked Matte of it.
   for (final (own, saved, sent) in [
     ('GFA00', 'GFA01', null),
@@ -595,7 +686,11 @@ void main() {
       );
 
       await openList(tester);
-      await tester.tap(find.textContaining(pl.queueEditOriginal).last);
+      // The list opens at the picked row, so the first one is scrolled away.
+      final original = find.textContaining(pl.queueEditOriginal).last;
+      await tester.ensureVisible(original);
+      await tester.pumpAndSettle();
+      await tester.tap(original);
       await tester.pumpAndSettle();
 
       final body = await send(tester, edit: true);
@@ -701,7 +796,7 @@ void main() {
   });
 
   // A list built from the job's strings would change once the file is read.
-  for (final scale in [1.0, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('a spinner stands in until the file is read, at $scale', (
       tester,
     ) async {

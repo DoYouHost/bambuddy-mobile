@@ -249,13 +249,19 @@ void main() {
     );
     final notifier = container.read(serverSettingsProvider.notifier);
 
-    notifier.adopt({...setUpPrinter, 'label_printer_host': 'new.local'});
+    notifier.adopt({
+      ...setUpPrinter,
+      'label_printer_host': 'new.local',
+    }, from: container.read(serverSettingsRepositoryProvider));
     await tester.pumpAndSettle();
     expect(find.text('new.local'), findsOneWidget);
 
     await tester.enterText(field('server_label_printer.host'), 'typed.local');
     await tester.pumpAndSettle();
-    notifier.adopt({...setUpPrinter, 'label_printer_host': 'other.local'});
+    notifier.adopt({
+      ...setUpPrinter,
+      'label_printer_host': 'other.local',
+    }, from: container.read(serverSettingsRepositoryProvider));
     await tester.pumpAndSettle();
     expect(find.text('typed.local'), findsOneWidget);
   });
@@ -417,7 +423,7 @@ void main() {
     expect(byLogId('server_settings.label_printer'), findsOneWidget);
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('lays out at $scale', (tester) async {
       await pump(tester, textScale: scale);
 

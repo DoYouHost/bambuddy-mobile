@@ -19,6 +19,7 @@ abstract class _$PrintLogEntryCWProxy {
     String status,
     DateTime createdAt,
     int? archiveId,
+    int? queueItemId,
     String? printName,
     String? printerName,
     int? printerId,
@@ -70,6 +71,7 @@ class _$PrintLogEntryCWProxyImpl implements _$PrintLogEntryCWProxy {
     Object? status = const $CopyWithPlaceholder(),
     Object? createdAt = const $CopyWithPlaceholder(),
     Object? archiveId = const $CopyWithPlaceholder(),
+    Object? queueItemId = const $CopyWithPlaceholder(),
     Object? printName = const $CopyWithPlaceholder(),
     Object? printerName = const $CopyWithPlaceholder(),
     Object? printerId = const $CopyWithPlaceholder(),
@@ -116,6 +118,10 @@ class _$PrintLogEntryCWProxyImpl implements _$PrintLogEntryCWProxy {
           ? _value.archiveId
           // ignore: cast_nullable_to_non_nullable
           : archiveId as int?,
+      queueItemId: queueItemId == const $CopyWithPlaceholder()
+          ? _value.queueItemId
+          // ignore: cast_nullable_to_non_nullable
+          : queueItemId as int?,
       printName: printName == const $CopyWithPlaceholder()
           ? _value.printName
           // ignore: cast_nullable_to_non_nullable

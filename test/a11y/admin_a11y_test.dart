@@ -496,7 +496,8 @@ final _homeAssistant = ApiKey(
   },
   printerIds: const [2],
   lastUsed: DateTime(2026, 8, 1),
-  expiresAt: DateTime(2036, 1, 1),
+  // Far enough that the screen's `clock.now()` never calls it expired.
+  expiresAt: DateTime(2999, 1, 1),
 );
 
 const _legacyKey = ApiKey(

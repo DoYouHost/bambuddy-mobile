@@ -230,7 +230,7 @@ void main() {
       tester,
       locale: const Locale('pl'),
       size: landscapeRedmi,
-      textScale: 2,
+      textScale: testTextScales.last,
       child: const ControllerScreen(printerId: 1),
       status: const PrinterStatus(
         id: 1,
@@ -273,7 +273,7 @@ void main() {
       tester,
       locale: const Locale('de'),
       size: const Size(520, 300),
-      textScale: 1.3,
+      textScale: testTextScales.first,
       child: const ControllerScreen(printerId: 1),
       status: _status(_threeHeaters),
     );
@@ -382,7 +382,7 @@ void main() {
 
   for (final locale in AppLocalizations.supportedLocales) {
     for (final size in const [Size(832, 392), Size(1280, 800)]) {
-      for (final textScale in const [1.0, 1.3]) {
+      for (final textScale in testTextScales) {
         final where =
             '${locale.languageCode} at ${size.width.round()}x${size.height.round()}, '
             'font $textScale';

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'a11y_harness.dart';
+import '../helpers.dart';
 
 Future<Size> _textSize(WidgetTester tester, double scale) async {
   await a11yPump(
@@ -31,7 +32,7 @@ void main() {
     expect(large.width, closeTo(normal.width * 2, normal.width * 0.05));
   });
 
-  test('the extra scales are the two the rule names, beside 100 %', () {
-    expect(a11yTextScales, [1.5, 2.0]);
+  test('the a11y suite runs at the text scales every test shares', () {
+    expect(a11yTextScales, same(testTextScales));
   });
 }

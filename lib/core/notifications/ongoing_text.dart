@@ -4,7 +4,7 @@ import '../../l10n/app_localizations.dart';
 
 /// What the ongoing print notification says: the phone's foreground service and
 /// the watch's Ongoing Activity both show it, and have to pick the same printer
-/// and call it the same thing (docs/notification-rules.md, "The ongoing notification").
+/// and call it the same thing (docs/20-notification-rules.md, "The ongoing notification").
 class OngoingText {
   const OngoingText({
     required this.lead,
@@ -37,7 +37,7 @@ OngoingText? ongoingText(
   if (printing.isEmpty) return null;
   final lead = printing.first;
   final percent = (lead.progress ?? 0).round().clamp(0, 100);
-  final eta = _etaText(lead, l, formats, now);
+  final eta = _etaText(lead, formats, now);
   final String title;
   final String body;
   if (printing.length == 1) {
@@ -60,30 +60,26 @@ OngoingText? ongoingText(
   );
 }
 
-/// What goes after "ETA", or null for none; branches in the order of
-/// [PrinterStatus.etaRank].
-String? _etaText(
-  PrinterStatus s,
-  AppLocalizations l,
-  DateTimeFormats formats,
-  DateTime now,
-) {
-  final minutes = s.remainingTime;
+/// What goes after "ETA", or null while [PrinterStatus.minutesLeft] is unknown.
+String? _etaText(PrinterStatus s, DateTimeFormats formats, DateTime now) {
+  final minutes = s.minutesLeft;
   if (minutes == null) return null;
-  if (minutes > 0) {
-    return formats.clockOnDay(now.add(Duration(minutes: minutes)), now: now);
-  }
-  return s.isPreparing ? null : l.notifEtaSoon;
+  return formats.clockOnDay(now.add(Duration(minutes: minutes)), now: now);
 }
 
 /// The job name, falling back to the printer name.
 String jobLabel(PrinterStatus s, AppLocalizations l) =>
-    _jobName(s) ?? s.name ?? l.printersTitle;
+    _jobName(s) ?? printerLabel(s, l);
 
-/// Not `s.name ?? …`: a printer named "  " would leave a gap between two
-/// separators.
 String printerLabel(PrinterStatus s, AppLocalizations l) =>
-    (s.name?.trim().isNotEmpty ?? false) ? s.name! : l.printersTitle;
+    printerNameOr(l, s.name, s.id);
+
+/// [name], or "Printer #[id]" for a printer that gave none: it is the subject of
+/// a sentence, and a blank one would leave a gap between two separators.
+String printerNameOr(AppLocalizations l, String? name, int id) {
+  final trimmed = name?.trim() ?? '';
+  return trimmed.isEmpty ? l.statsPrinterFallback('$id') : trimmed;
+}
 
 String? _jobName(PrinterStatus s) {
   for (final candidate in [s.currentPrint, s.gcodeFile]) {

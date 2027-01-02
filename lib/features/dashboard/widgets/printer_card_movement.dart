@@ -7,12 +7,12 @@ class _MovementTile extends ConsumerWidget {
   const _MovementTile({
     required this.printerId,
     required this.printerName,
-    required this.model,
+    required this.traits,
   });
 
   final int printerId;
   final String printerName;
-  final String? model;
+  final PrinterTraits traits;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -37,7 +37,7 @@ class _MovementTile extends ConsumerWidget {
               builder: (_) => _MovementSheet(
                 printerId: printerId,
                 printerName: printerName,
-                model: model,
+                traits: traits,
               ),
             ),
             child: Container(
@@ -83,12 +83,14 @@ class _MovementSheet extends ConsumerStatefulWidget {
   const _MovementSheet({
     required this.printerId,
     required this.printerName,
-    required this.model,
+    required this.traits,
   });
 
   final int printerId;
   final String printerName;
-  final String? model;
+
+  /// The model it is looked up by is a Bambu's; any other machine has none.
+  final PrinterTraits traits;
 
   @override
   ConsumerState<_MovementSheet> createState() => _MovementSheetState();
@@ -197,10 +199,11 @@ class _MovementSheetState extends ConsumerState<_MovementSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
+                    OverflowBar(
+                      alignment: MainAxisAlignment.spaceBetween,
+                      overflowAlignment: OverflowBarAlignment.end,
                       children: [
                         Text(l10n.ctrlMove, style: t.titleLg),
-                        const Spacer(),
                         _JogAction(
                           icon: Icons.home_outlined,
                           label: l10n.ctrlMoveHome,
@@ -413,7 +416,7 @@ class _MovementSheetState extends ConsumerState<_MovementSheet> {
     bool locked, {
     bool stacked = false,
   }) {
-    final model = widget.model;
+    final model = widget.traits.bambuModel;
     // Only the A1 family's sign depends on the server, so nothing is fetched
     // for any other printer.
     final convention = bedJogDependsOnServer(model)
@@ -433,6 +436,7 @@ class _MovementSheetState extends ConsumerState<_MovementSheet> {
             step: _step.toDouble(),
             model: model,
             convention: settled,
+            bambu: widget.traits.provider.isBambu,
           );
 
     final label = Row(
@@ -451,15 +455,19 @@ class _MovementSheetState extends ConsumerState<_MovementSheet> {
           label,
           const SizedBox(height: DashSpace.sm),
           Text(
-            model == null || model.trim().isEmpty
-                ? l10n.ctrlMoveZNoModel
-                : l10n.ctrlMoveZUnknownDirection,
+            zJogNote(l10n, model: model),
             style: t.bodyPlain.copyWith(color: t.textTertiary),
           ),
         ],
       );
     }
 
+    // A Bambu's arrows say what the plate or the head does; any other machine's
+    // say what the G-code axis does.
+    final upLabel = widget.traits.provider.isBambu ? l10n.ctrlMoveZUp : 'Z+';
+    final downLabel = widget.traits.provider.isBambu
+        ? l10n.ctrlMoveZDown
+        : 'Z\u2212';
     Widget jog(String btn, IconData icon, String text, bool up) {
       final d = distance(up);
       return _JogAction(
@@ -477,9 +485,9 @@ class _MovementSheetState extends ConsumerState<_MovementSheet> {
         children: [
           label,
           const SizedBox(height: DashSpace.sm),
-          jog('z+', Icons.keyboard_arrow_up, l10n.ctrlMoveZUp, true),
+          jog('z+', Icons.keyboard_arrow_up, upLabel, true),
           const SizedBox(height: DashSpace.sm),
-          jog('z-', Icons.keyboard_arrow_down, l10n.ctrlMoveZDown, false),
+          jog('z-', Icons.keyboard_arrow_down, downLabel, false),
         ],
       );
     }
@@ -489,17 +497,10 @@ class _MovementSheetState extends ConsumerState<_MovementSheet> {
       label: label,
       control: Row(
         children: [
-          Expanded(
-            child: jog('z+', Icons.keyboard_arrow_up, l10n.ctrlMoveZUp, true),
-          ),
+          Expanded(child: jog('z+', Icons.keyboard_arrow_up, upLabel, true)),
           const SizedBox(width: DashSpace.sm),
           Expanded(
-            child: jog(
-              'z-',
-              Icons.keyboard_arrow_down,
-              l10n.ctrlMoveZDown,
-              false,
-            ),
+            child: jog('z-', Icons.keyboard_arrow_down, downLabel, false),
           ),
         ],
       ),
@@ -742,7 +743,13 @@ class _JogWideButton extends StatelessWidget {
                   ? const DashSpinner(size: DashSize.d16)
                   : Icon(icon, size: DashIcon.md, color: fg),
               const SizedBox(width: DashSpace.sm),
-              Text(label, style: t.bodyBold.copyWith(color: fg)),
+              Flexible(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: t.bodyBold.copyWith(color: fg),
+                ),
+              ),
             ],
           ),
         ),

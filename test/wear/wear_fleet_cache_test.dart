@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/settings/settings_repository.dart';
 import 'package:bambuddy_mobile/wear/wear_fleet_cache.dart';
@@ -68,6 +70,18 @@ void main() {
     expect(WearFleetCache(settings).load(_profile('http://two.local')), isNull);
   });
 
+  test('one stored under the address, before ids, still opens', () async {
+    Future<void> stored(String url) => settings.saveWearFleetCache(
+      jsonEncode({'baseUrl': url, 'fleet': _wire()}),
+      serverId: _profile().id,
+    );
+
+    await stored(_profile().baseUrl);
+    expect(WearFleetCache(settings).load(_profile()), isNotNull);
+    await stored('http://two.local');
+    expect(WearFleetCache(settings).load(_profile()), isNull);
+  });
+
   test('an empty fleet is no better than no cache', () async {
     await WearFleetCache(
       settings,
@@ -79,7 +93,7 @@ void main() {
   });
 
   test('a corrupt entry reads as no cache rather than throwing', () async {
-    await settings.saveWearFleetCache('{not json');
+    await settings.saveWearFleetCache('{not json', serverId: _profile().id);
 
     expect(WearFleetCache(settings).load(_profile()), isNull);
   });
@@ -123,12 +137,32 @@ void main() {
     );
   });
 
+  test('another server is written without waiting out the floor', () async {
+    final cache = WearFleetCache(settings);
+    await cache.save(wearFleetFromJson(_wire()), _profile());
+
+    await cache.save(wearFleetFromJson(_wire()), _profile('http://two.local'));
+
+    expect(cache.load(_profile('http://two.local')), isNotNull);
+  });
+
+  test('a dropped entry is rewritten without waiting out the floor', () async {
+    final cache = WearFleetCache(settings);
+    await settings.saveProfile(_profile());
+    await cache.save(wearFleetFromJson(_wire()), _profile());
+
+    await settings.removeServer(settings.loadProfile()!.id);
+    await cache.save(wearFleetFromJson(_wire()), _profile());
+
+    expect(cache.load(_profile()), isNotNull);
+  });
+
   test('no profile means nothing is written and nothing is read', () async {
     final cache = WearFleetCache(settings);
 
     await cache.save(wearFleetFromJson(_wire()), null);
 
-    expect(settings.loadWearFleetCache(), isNull);
+    expect(settings.loadWearFleetCache(_profile().id), isNull);
     expect(cache.load(null), isNull);
   });
 }

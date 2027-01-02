@@ -13,6 +13,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../models/external_slot.dart';
 import '../models/filament_requirement.dart';
 import '../models/printer_status.dart';
 import 'slot_addressing.dart';
@@ -142,10 +143,17 @@ List<LoadedFilament> buildLoadedFilaments(
 /// `A1`, `HT-A`, `3H-7`; on the machine's own letters for an external input —
 /// `Ext-n` by hotend on a rack printer, `Ext-L`/`Ext-R` with two holders. Null
 /// for the one external spool of a single holder, which the caller names in
-/// its own language.
-String? mappingSlotLabel(LoadedFilament f, PrinterStatus? status) {
+/// its own language. The name the user gave an external input (#3874) comes
+/// before all of those, and is what a single holder is called too.
+String? mappingSlotLabel(
+  LoadedFilament f,
+  PrinterStatus? status, {
+  ExternalSlotSettings? names,
+}) {
   final layout = status?.trayLayout;
   if (f.isExternal) {
+    final given = names?.nameOf(f.globalTrayId);
+    if (given != null) return given;
     if (layout?.rack ?? false) return rackExternalLabel(f.globalTrayId);
     if ((status?.vtTray?.length ?? 0) <= 1) return null;
     return f.globalTrayId == externalTrayIdBase ? 'Ext-L' : 'Ext-R';

@@ -6,25 +6,10 @@ import '../core/api/api_exceptions.dart';
 import '../core/api/endpoints.dart';
 import '../core/models/server_label_printer.dart';
 
-/// [guard] that keeps the server's sentence whatever the status: these routes
-/// answer 400, 409, 502, 503 and 504 with what is wrong at the label printer,
-/// and nothing else carries it.
-Future<T> _saying<T>(Future<T> Function() body) async {
-  try {
-    return await body();
-  } on DioException catch (e) {
-    final mapped = mapDioException(e);
-    final detail = serverDetailOf(e.response?.data);
-    if (mapped is! ApiException || detail == null) throw mapped;
-    throw ApiException(
-      mapped.code,
-      statusCode: mapped.statusCode,
-      detail: detail,
-      method: mapped.method,
-      path: mapped.path,
-    );
-  }
-}
+/// [guardKeepingDetail] for routes that answer 400, 409, 502, 503 and 504 with
+/// what is wrong at the label printer, and nothing else carries it.
+Future<T> _saying<T>(Future<T> Function() body) =>
+    guardKeepingDetail(body, anyStatus: true);
 
 /// The server's own words in [e], or null where its `detail` is the app's note
 /// for the log (a malformed answer) or there is a translated message instead.

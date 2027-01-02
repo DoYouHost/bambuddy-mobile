@@ -92,7 +92,7 @@ void main() {
         ),
       );
 
-  for (final scale in const [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('a file with a blocked filament says so and cannot be sent '
         '(text $scale)', (tester) async {
       await pump(tester, textScale: scale);
@@ -127,7 +127,7 @@ void main() {
     expect(submit(tester, edit: true).onPressed, isNull);
   });
 
-  for (final scale in const [1.0, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('swapping to an allowed spool lifts the block, and the blocked '
         'one cannot be picked (text $scale)', (tester) async {
       await pump(
@@ -270,9 +270,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(pl.mappingStatusBlocked), findsNothing);
 
-    ProviderScope.containerOf(
-      tester.element(byLogId('queue_mapping.confirm')),
-    ).read(currentUserProvider.notifier).adopt(_user(_blockBasic));
+    ProviderScope.containerOf(tester.element(byLogId('queue_mapping.confirm')))
+        .read(currentUserProvider.notifier)
+        .adopt(_user(_blockBasic), serverId: null);
     await tester.pumpAndSettle();
 
     expect(find.text(pl.mappingStatusBlocked), findsOneWidget);

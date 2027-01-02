@@ -16,7 +16,7 @@ void main() {
       final link = ExternalLink.fromJson(row(icon: 'abc.png'));
       expect(link.id, 7);
       expect(link.name, 'Orders');
-      expect(link.hasCustomIcon, isTrue);
+      expect(link.customIcon, isNotNull);
       expect(link.badgeCount, 3);
     });
 
@@ -28,7 +28,7 @@ void main() {
       });
       expect(link.badgeCount, isNull);
       expect(link.badge, 0);
-      expect(link.hasCustomIcon, isFalse);
+      expect(link.customIcon, isNull);
     });
 
     test('nonsense in every field is survived', () {

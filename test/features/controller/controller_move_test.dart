@@ -8,7 +8,6 @@ import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/features/camera/camera_pane.dart';
 import 'package:bambuddy_mobile/features/camera/camera_view.dart';
 import 'package:bambuddy_mobile/features/controller/controller_move.dart';
-import 'package:bambuddy_mobile/features/dashboard/controls_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -582,7 +581,8 @@ void main() {
 
     testWidgets('two nozzles at a text size just under the large one keep '
         'their labels on one line, cut rather than wrapped', (tester) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 1.29;
+      tester.platformDispatcher.textScaleFactorTestValue =
+          justUnderLargeTextScale;
       addTearDown(tester.platformDispatcher.clearAllTestValues);
       await pump(
         tester,
@@ -681,7 +681,7 @@ void main() {
 
     testWidgets('at a large text size, where the tab scrolls, the picture '
         'is left to the Overview', (tester) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      tester.platformDispatcher.textScaleFactorTestValue = testTextScales.last;
       addTearDown(tester.platformDispatcher.clearAllTestValues);
       await pump(tester, _status(), camera: true);
 

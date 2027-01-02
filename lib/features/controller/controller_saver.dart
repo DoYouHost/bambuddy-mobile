@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:clock/clock.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
@@ -24,7 +25,7 @@ typedef Bounce = ({Offset position, Offset velocity, double hue});
 /// One step of the box: it moves by [dt] and turns at the edges of [room]. Every
 /// wall it meets turns its hue — by 90° for a side, by 60° for the top or the
 /// bottom, so a corner turns it by both
-/// ([docs/single-printer-controller.md] §3).
+/// ([docs/30-single-printer-controller.md] §3).
 Bounce bounceStep(Bounce b, Duration dt, Size room, Size box) {
   final seconds = dt.inMicroseconds / Duration.microsecondsPerSecond;
   var x = b.position.dx + b.velocity.dx * seconds;
@@ -63,7 +64,7 @@ const _calmTo = 280.0;
 /// Wraps the controller: counts the time since the last touch and, once it
 /// passes the "Start after" setting, puts the saver over everything — an open
 /// dialog included. Any touch anywhere restarts the count; a touch on the saver
-/// only takes it away ([docs/single-printer-controller.md] §3).
+/// only takes it away ([docs/30-single-printer-controller.md] §3).
 ///
 /// It also answers this printer's faults: one that has paused the print wakes
 /// the screen and opens the fault view, and any other new one wakes it when
@@ -353,7 +354,7 @@ class _SaverBox extends ConsumerWidget {
     final status = item?.status;
     final job = status != null && (status.isPrinting || status.isPaused);
     // Rebuilt every frame by the bounce, so the clock keeps itself current.
-    final now = DateTime.now();
+    final now = clock.now();
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(DashSpace.xl),
@@ -474,7 +475,7 @@ class _SaverBox extends ConsumerWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (status.layerNum != null && status.totalLayers != null) ...[
+                if (status.reportsLayers) ...[
                   fact(
                     Icons.layers_outlined,
                     '${status.layerNum}/${status.totalLayers}',

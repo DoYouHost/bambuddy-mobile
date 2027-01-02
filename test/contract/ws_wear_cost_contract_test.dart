@@ -30,7 +30,7 @@ void main() {
     setUpAll(() async {
       dio = await authenticatedDio();
       printers = PrintersRepository(dio);
-      printer = (await printers.fetchPrinters()).first;
+      printer = seededPrinterOf(await printers.fetchPrinters());
       serial = printer.serialNumber!;
       served = printer.servesWearCost;
     });

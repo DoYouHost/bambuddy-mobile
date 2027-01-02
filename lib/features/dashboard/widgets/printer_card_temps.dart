@@ -18,7 +18,7 @@ class _GaugeTile extends ConsumerWidget {
     required this.reading,
     required this.printerId,
     required this.model,
-    required this.chamberHeater,
+    required this.traits,
     required this.nozzleIndex,
     required this.dualNozzle,
     required this.activeExtruder,
@@ -42,8 +42,9 @@ class _GaugeTile extends ConsumerWidget {
   final NozzleRackSlot? nozzle;
   final String? model;
 
-  /// The server says the chamber takes a target.
-  final bool chamberHeater;
+  /// The chamber takes a target when the server says it has a heater; the
+  /// nozzle and the bed when the provider's route can set them.
+  final PrinterTraits traits;
 
   /// Hardware nozzle index (0=right/default, 1=left) for nozzle tiles; null for
   /// non-nozzle sensors.
@@ -59,8 +60,9 @@ class _GaugeTile extends ConsumerWidget {
   final bool printing;
 
   bool get _isEditable => switch (reading.kind) {
-    TempKind.nozzle || TempKind.bed => true,
-    TempKind.chamber => chamberHeater,
+    TempKind.nozzle => traits.canSetNozzleTemp,
+    TempKind.bed => traits.canSetBedTemp,
+    TempKind.chamber => traits.hasChamberHeater,
     TempKind.unknown => false,
   };
 
@@ -288,7 +290,7 @@ class _TempTileFace extends StatelessWidget {
                   ),
                   const SizedBox(width: DashSpace.xs),
                 ],
-                Text(
+                DashRollingText(
                   actual == null ? '—' : '${actual.toStringAsFixed(0)}°',
                   style: t.monoTitle,
                 ),
@@ -379,7 +381,7 @@ class _TempTileFace extends StatelessWidget {
                 ),
                 const SizedBox(width: DashSpace.xs),
               ],
-              Text(
+              DashRollingText(
                 actual == null ? '—' : '${actual.toStringAsFixed(0)}°',
                 style: t.monoDisplay.copyWith(height: 1.0),
               ),
@@ -562,7 +564,6 @@ class _TempControlSheetState extends ConsumerState<_TempControlSheet>
 
   Future<void> _apply(int target) async {
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final l10n = AppLocalizations.of(context);
     setState(() => _busy = true);
     try {
@@ -581,8 +582,7 @@ class _TempControlSheetState extends ConsumerState<_TempControlSheet>
         ),
         TempKind.unknown => ActionOutcome.ok,
       };
-      if (!mounted) return;
-      navigator.pop();
+      if (mounted) closeOwnRoute(context);
       snackOutcome(messenger, result, l10n);
     } catch (_) {
       if (mounted) setState(() => _busy = false);
@@ -598,12 +598,9 @@ class _TempControlSheetState extends ConsumerState<_TempControlSheet>
     final result = await ref
         .read(controlsProvider.notifier)
         .setAirduct(widget.printerId, heating: heating);
-    if (!mounted) return;
-    final failure = result.messageFor(l10n);
-    if (failure != null) {
-      setState(() => _airductHeating = previous); // revert on failure
-      messenger.snack(failure, clearQueue: true);
-    }
+    // Reverted on failure.
+    if (mounted && !result.isOk) setState(() => _airductHeating = previous);
+    snackOutcome(messenger, result, l10n);
   }
 
   /// Make this nozzle the active extruder (dual-head only). Keeps the sheet
@@ -615,11 +612,9 @@ class _TempControlSheetState extends ConsumerState<_TempControlSheet>
     final result = await ref
         .read(controlsProvider.notifier)
         .setExtruder(widget.printerId, widget.nozzleIndex);
-    if (!mounted) return;
-    final failure = result.messageFor(l10n);
-    if (failure == null) return; // keep locked until live confirms
-    setState(() => _switchingTo = null); // command failed — release the lock
-    messenger.snack(failure, clearQueue: true);
+    // A command that went out keeps the lock until live confirms it.
+    if (mounted && !result.isOk) setState(() => _switchingTo = null);
+    snackOutcome(messenger, result, l10n);
   }
 
   /// Active-extruder control shown in the nozzle sheet on dual-head printers:
@@ -829,8 +824,8 @@ class _TempControlSheetState extends ConsumerState<_TempControlSheet>
                       presets: _reading.presets(_chamberMax),
                       presetLabel: (p) => '$p°',
                       idFor: (part) => 'temperature.$part',
-                      lessLabel: '−1°',
-                      moreLabel: '+1°',
+                      lessLabel: l10n.stepLower('1°C'),
+                      moreLabel: l10n.stepRaise('1°C'),
                     ),
                   ],
                 ),
@@ -957,7 +952,6 @@ class _StepButton extends StatelessWidget {
   final IconData icon;
 
   /// The accessible name: a minus or a plus beside a slider says nothing alone.
-  /// The step and its unit, as the controller's buttons spell it.
   final String label;
 
   /// Diagnostic identifier. Required for the same reason as on [_SheetButton]:
@@ -1046,6 +1040,7 @@ class _SheetButton extends StatelessWidget {
     required this.id,
     required this.onTap,
     this.filled = false,
+    this.danger = false,
     this.busy = false,
   });
 
@@ -1058,14 +1053,23 @@ class _SheetButton extends StatelessWidget {
 
   final VoidCallback? onTap;
   final bool filled;
+
+  /// A button that ends something (Stop), in the danger colour.
+  final bool danger;
   final bool busy;
 
   @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
-    final fg = filled ? t.accentGreenInk : t.textPrimary;
+    final fg = danger
+        ? t.dangerInk
+        : filled
+        ? t.accentGreenInk
+        : t.textPrimary;
     return Material(
-      color: filled
+      color: danger
+          ? t.danger.withValues(alpha: DashAlpha.wash)
+          : filled
           ? t.accentGreen.withValues(alpha: DashAlpha.wash)
           : t.subCard,
       borderRadius: BorderRadius.circular(DashRadius.lg),
@@ -1079,7 +1083,9 @@ class _SheetButton extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(DashRadius.lg),
             border: Border.all(
-              color: filled
+              color: danger
+                  ? t.danger.withValues(alpha: DashAlpha.scrim)
+                  : filled
                   ? t.accentGreen.withValues(alpha: DashAlpha.scrim)
                   : t.subCardBorder,
             ),

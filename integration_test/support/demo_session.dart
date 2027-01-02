@@ -1,3 +1,4 @@
+import 'package:bambuddy_mobile/core/app_context.dart' show DemoConfig;
 import 'package:bambuddy_mobile/features/shell/root_scaffold.dart';
 import 'package:bambuddy_mobile/features/tour/tour_screen.dart' show TourScreen;
 import 'package:bambuddy_mobile/l10n/app_localizations.dart';
@@ -46,6 +47,11 @@ Future<void> enterDemo(WidgetTester tester) async {
   final demo = find.byIcon(Icons.play_circle_outline);
   if (demo.evaluate().isNotEmpty) {
     await tester.tap(demo);
+    // The demo asks which server it should play before it fills anything in;
+    // these tests drive the Bambuddy one.
+    final bambuddy = find.text(DemoConfig.choices.first.name);
+    await waitFor(tester, bambuddy);
+    await tester.tap(bambuddy);
     // The demo probe may connect by itself or stop at "Sign in"; either way the
     // shell is what ends the wait.
     for (

@@ -28,7 +28,7 @@ void main() {
       dio = await authenticatedDio();
       printers = PrintersRepository(dio);
       final rows = (await dio.get<List<dynamic>>(Endpoints.printers)).data!;
-      final row = rows.first as Map<String, dynamic>;
+      final row = rows.firstWhere(isSeededRow) as Map<String, dynamic>;
       printerId = row['id'] as int;
       hasWled = row.containsKey('wled_config');
       before = row['wled_config'];

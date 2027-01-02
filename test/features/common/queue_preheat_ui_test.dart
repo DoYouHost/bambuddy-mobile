@@ -51,13 +51,6 @@ PrinterStatus _status(QueuePreheat? preheat) => PrinterStatus(
   queuePreheat: preheat,
 );
 
-class _Statuses extends PrinterStatusesNotifier {
-  _Statuses(this.status);
-  final PrinterStatus status;
-  @override
-  Map<int, PrinterStatus> build() => {status.id: status};
-}
-
 CurrentUser _user(List<String> permissions) => CurrentUser.fromJson({
   'id': 4,
   'username': 'tester',
@@ -105,7 +98,9 @@ Future<void> _pumpCard(
         ],
         [
           printerCardLayoutOverride(layout),
-          printerStatusesProvider.overrideWith(() => _Statuses(status)),
+          printerStatusesProvider.overrideWith(
+            () => FixedStatuses.of([status]),
+          ),
           currentUserOverride(me),
           ?server,
         ],
@@ -150,7 +145,7 @@ final _temps = '${pl.preheatBed('88', 90)} · ${pl.preheatChamber('31', 45)}';
 void main() {
   group('the printer card', () {
     for (final layout in PrinterCardLayout.values) {
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets(
           '${layout.name}: the stage in place of Finished (×$scale)',
           (tester) async {
@@ -268,7 +263,7 @@ void main() {
         overrides: [
           noServerProfileOverride,
           printerStatusesProvider.overrideWith(
-            () => _Statuses(_status(preheat)),
+            () => FixedStatuses.of([_status(preheat)]),
           ),
           currentUserOverride(null),
           ?server,
@@ -288,7 +283,7 @@ void main() {
           'preheat_note': note,
         });
 
-    for (final scale in [1.0, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the job that is heating says so (×$scale)', (tester) async {
         final server = _server();
         await pumpText(
@@ -340,7 +335,7 @@ void main() {
   });
 
   group('the wall', () {
-    for (final scale in [1.0, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('a tile says the stage, with no button (×$scale)', (
         tester,
       ) async {
@@ -375,7 +370,7 @@ void main() {
   testWidgets('the controller at large text keeps its lines whole', (
     tester,
   ) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    tester.platformDispatcher.textScaleFactorTestValue = testTextScales.last;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await pumpControllerPanel(
       tester,

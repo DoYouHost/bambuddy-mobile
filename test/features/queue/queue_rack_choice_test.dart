@@ -32,7 +32,11 @@ List<NozzleRackSlot> _rack() => const [
   NozzleRackSlot(id: 21, nozzleDiameter: '', nozzleType: ''),
 ];
 
-Map<String, dynamic> _filament(int slot, {bool onRack = true}) => {
+Map<String, dynamic> _filament(
+  int slot, {
+  bool onRack = true,
+  String volumeType = 'Standard',
+}) => {
   'slot_id': slot,
   'type': 'PLA',
   'color': '#FF0000',
@@ -40,7 +44,7 @@ Map<String, dynamic> _filament(int slot, {bool onRack = true}) => {
   'group': {
     'on_rack': onRack,
     'nozzle_diameter': '0.40',
-    'volume_type': 'Standard',
+    'volume_type': volumeType,
   },
 };
 
@@ -306,6 +310,31 @@ void main() {
 
     expect(
       find.text(pl.queueEditRackNoFit('0.4 ${pl.nozzleFlowStandard}')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a TPU High Flow filament and nozzle are named as such, not as '
+      'standard', (tester) async {
+    await tester.pumpWidget(
+      _form(
+        requirements: FilamentRequirement.parseList({
+          'filaments': [_filament(1, volumeType: 'TPU High Flow')],
+        }),
+        rack: const [
+          NozzleRackSlot(id: 16, nozzleDiameter: '0.6', nozzleType: 'HU01'),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openMapping(tester);
+
+    final tpu = pl.nozzleFlowTpuHigh;
+    expect(find.text(pl.queueEditRackNoFit('0.4 $tpu')), findsOneWidget);
+
+    await _openRack(tester);
+    expect(
+      find.text(pl.mappingRackWrongNozzle('0.6 $tpu', '0.4 $tpu')),
       findsOneWidget,
     );
   });
