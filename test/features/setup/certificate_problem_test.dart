@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:app_gateway/app_gateway.dart';
 import 'package:bambuddy_mobile/core/api/api_client.dart';
 import 'package:bambuddy_mobile/core/api/tls_failure.dart';
 import 'package:bambuddy_mobile/features/setup/certificate_problem.dart';
@@ -579,10 +580,11 @@ void main() {
       (tester) async {
         // http://alias:8080 redirected to https://real.example.com:8443 and the
         // probe passed; the key check is the call that meets the refusal.
-        final dio = createBareDio()
-          ..httpClientAdapter = _ProbeOkThenRefusing(
-            Uri.parse('https://real.example.com:8443'),
-          );
+        final dio =
+            createBareDio(check: fakeGatewayCheck(GatewayVerdict.server))
+              ..httpClientAdapter = _ProbeOkThenRefusing(
+                Uri.parse('https://real.example.com:8443'),
+              );
         await pumpPhone(
           tester,
           const SetupScreen(),
@@ -605,6 +607,7 @@ void main() {
         await tester.pump();
         await probe(tester, 'http://alias.example.com:8080');
         await tester.enterText(byLogId('setup.api_key'), 'bb_secret');
+        await tester.ensureVisible(byLogId('setup.connect_api_key'));
         await tester.tap(byLogId('setup.connect_api_key'));
         await tester.pumpAndSettle();
 

@@ -22,6 +22,9 @@ enum WsDisconnectReason {
 
   /// The client itself was thrown away — profile change or app teardown.
   dispose,
+
+  /// The server's other address is in use from now on.
+  moved,
 }
 
 /// Records what the live view is doing: connection attempts, how they ended, and what
@@ -30,9 +33,15 @@ enum WsDisconnectReason {
 /// fields go in and why repeats collapse: `docs/10-diagnostics-log.md`
 /// (docs/20-logging-guide.md, "startActionRecording and the watch socket probe").
 class WsProbe {
-  WsProbe() {
+  WsProbe({this._server}) {
     _live.add(this);
   }
+
+  /// Which of several servers the socket is to, as its alert slot; null where there
+  /// is only one. Never what it is called.
+  final int? Function()? _server;
+
+  int? get _srv => _server?.call();
 
   static const repeatWindow = Duration(seconds: 5);
 
@@ -98,7 +107,7 @@ class WsProbe {
     DiagnosticRecorder.active?.add(
       LogSource.ws,
       'connect',
-      fields: {'via': queryToken ? 'token' : 'header'},
+      fields: {'srv': _srv, 'via': queryToken ? 'token' : 'header'},
     );
   }
 
@@ -108,7 +117,7 @@ class WsProbe {
     DiagnosticRecorder.active?.add(
       LogSource.ws,
       'open',
-      fields: {'ms': _msSince(_connectStartedAt, now)},
+      fields: {'srv': _srv, 'ms': _msSince(_connectStartedAt, now)},
     );
     _connectStartedAt = null;
   }
@@ -125,6 +134,7 @@ class WsProbe {
       'connect_error',
       lvl: LogLevel.error,
       fields: {
+        'srv': _srv,
         'phase': phase,
         'cause': cause,
         'status': status,
@@ -176,7 +186,7 @@ class WsProbe {
     _repeatKey = key;
     _repeatType = type;
     _lastFlushAt = clock.now();
-    store.add(LogSource.ws, 'frame', fields: fields);
+    store.add(LogSource.ws, 'frame', fields: {'srv': ?_srv, ...fields});
   }
 
   /// Writes out the pending repeat count, if any.
@@ -185,7 +195,7 @@ class WsProbe {
     _counting?.add(
       LogSource.ws,
       'repeated',
-      fields: {'type': _repeatType, 'n': _repeats},
+      fields: {'srv': _srv, 'type': _repeatType, 'n': _repeats},
       at: _lastRepeatMs,
     );
     _repeats = 0;
@@ -198,7 +208,7 @@ class WsProbe {
     DiagnosticRecorder.active?.add(
       LogSource.ws,
       'retry',
-      fields: {'in_ms': delay.inMilliseconds, 'attempt': attempt},
+      fields: {'srv': _srv, 'in_ms': delay.inMilliseconds, 'attempt': attempt},
     );
   }
 
@@ -220,6 +230,7 @@ class WsProbe {
       'disconnect',
       lvl: _closeLevel(reason),
       fields: {
+        'srv': _srv,
         'reason': reason.name,
         'code': code,
         'close_reason': closeReason,
@@ -242,6 +253,7 @@ class WsProbe {
       LogSource.ws,
       'state',
       fields: {
+        'srv': _srv,
         'state': _state,
         // What the `connect` and `open` records would have said had they not
         // predated the recording.

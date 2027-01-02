@@ -513,7 +513,7 @@ class QueueSkippedNotifier extends AsyncNotifier<List<QueueItem>> {
 typedef PrinterCandidate = ({Printer printer, bool online, bool hasPlug});
 
 /// [queueAwaitingReview] for the signed-in user.
-final awaitingReviewProvider = Provider<bool>(
+final awaitingReviewProvider = Provider.autoDispose<bool>(
   (ref) => queueAwaitingReview(
     reviewGate: ref.watch(queueReviewGateProvider).orFalse,
     me: ref.watch(currentUserProvider).value,
@@ -534,19 +534,20 @@ final startClaimsJobProvider = Provider.family<bool, int?>(
 );
 
 /// [mayStartQueuedJob] for this session.
-final mayStartQueueItemProvider = Provider.family<bool, StartTarget>(
-  (ref, target) => mayStartQueuedJob(
-    createdById: target.createdById,
-    printerId: target.printerId,
-    awaitingReview: ref.watch(awaitingReviewProvider),
-    authMode: ref.watch(serverProfileProvider)?.authMode,
-    me: ref.watch(currentUserProvider).value,
-  ),
-);
+final mayStartQueueItemProvider = Provider.autoDispose
+    .family<bool, StartTarget>(
+      (ref, target) => mayStartQueuedJob(
+        createdById: target.createdById,
+        printerId: target.printerId,
+        awaitingReview: ref.watch(awaitingReviewProvider),
+        authMode: ref.watch(serverProfileProvider)?.authMode,
+        me: ref.watch(currentUserProvider).value,
+      ),
+    );
 
 /// Whether to offer Duplicate: the route needs `queue:create` and exists since
 /// server 1.3.3. Hidden, not greyed, where it cannot work (the web greys it).
-final mayDuplicateQueueProvider = Provider<bool>(
+final mayDuplicateQueueProvider = Provider.autoDispose<bool>(
   (ref) =>
       ref.watch(queueDuplicateProvider).orFalse &&
       ref.watch(permissionProvider(Permissions.queueCreate)),

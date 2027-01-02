@@ -8,10 +8,12 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../core/api/endpoints.dart';
 import '../../core/api/loopback_proxy.dart';
+import '../../core/auth/auth_headers.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import '../../core/settings/server_profile.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/error_messages.dart';
 import '../../providers.dart';
 import 'gcode_viewer_page.dart';
 import 'web_page.dart';
@@ -156,6 +158,8 @@ class _GcodeViewerScreenState extends ConsumerState<GcodeViewerScreen> {
     final shell = await rootBundle.loadString(gcodeViewerShellAsset);
     final bundle = await rootBundle.loadString(gcodeViewerBundleAsset);
     final fonts = await rootBundle.loadString(gcodeViewerFontsAsset);
+    if (!mounted || _replaced(attempt)) return;
+    final serverUrl = ref.read(serverUrlProvider) ?? profile.baseUrl;
 
     // ── the gate ──────────────────────────────────────────────────────────
     // The earlier checks only save work; this one is load-bearing. Nothing
@@ -164,7 +168,7 @@ class _GcodeViewerScreenState extends ConsumerState<GcodeViewerScreen> {
 
     // Past the gate: a lease is a side effect, and is given back for a load
     // that was replaced.
-    final lease = await leaseForPage(profile);
+    final lease = await leaseForPage(serverUrl);
     if (!mounted || _replaced(attempt)) {
       await lease?.release();
       return;
@@ -172,7 +176,7 @@ class _GcodeViewerScreenState extends ConsumerState<GcodeViewerScreen> {
     // Owned from here, so that a throw below still gives it back with the screen.
     _lease = lease;
     final source = viewerSource(
-      profile: profile,
+      serverUrl: serverUrl,
       path: _gcodeUrl,
       headers: headers,
       lease: lease,
@@ -296,7 +300,10 @@ class _GcodeViewerScreenState extends ConsumerState<GcodeViewerScreen> {
   }
 
   Future<Map<String, String>> _authHeaders(ServerProfile profile) =>
-      viewerRequestHeaders(profile, ref.read(credentialsStoreProvider));
+      authHeaders(
+        profile.authMode,
+        ref.read(credentialsStoreProvider).forServer(profile.id),
+      );
 
   void _onReport(JavaScriptMessage message) {
     final report = parseGcodeViewerReport(message.message);
@@ -327,17 +334,22 @@ class _GcodeViewerScreenState extends ConsumerState<GcodeViewerScreen> {
   }
 
   /// The message for a failure, and whether trying again could change it.
-  (String, bool) _failureText(AppLocalizations l10n, GcodeViewerReport f) =>
-      switch (f.error!) {
-        GcodeViewerError.empty => (l10n.gcodeViewerEmpty, false),
-        GcodeViewerError.http => (
-          l10n.gcodeViewerHttpError(f.status ?? 0),
-          // 401/403 outlive a retry; a 5xx or a proxy hiccup does not.
-          f.status == null || f.status! >= 500,
-        ),
-        GcodeViewerError.network ||
-        GcodeViewerError.script => (l10n.gcodeViewerError, true),
-      };
+  (String, bool) _failureText(AppLocalizations l10n, GcodeViewerReport f) {
+    // The page was only told that the bridge got nothing.
+    if (_lease?.refused case final refused?) {
+      return (refused.localized(l10n), true);
+    }
+    return switch (f.error!) {
+      GcodeViewerError.empty => (l10n.gcodeViewerEmpty, false),
+      GcodeViewerError.http => (
+        l10n.gcodeViewerHttpError(f.status ?? 0),
+        // 401/403 outlive a retry; a 5xx or a proxy hiccup does not.
+        f.status == null || f.status! >= 500,
+      ),
+      GcodeViewerError.network ||
+      GcodeViewerError.script => (l10n.gcodeViewerError, true),
+    };
+  }
 
   @override
   Widget build(BuildContext context) {

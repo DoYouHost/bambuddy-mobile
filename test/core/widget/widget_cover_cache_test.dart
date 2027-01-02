@@ -42,6 +42,7 @@ void main() {
   });
 
   Future<String?> fetch() => WidgetCoverCache.fetch(
+    serverId: 'srv',
     printerId: 1,
     baseUrl: 'http://a',
     coverPath: '/cover',
@@ -64,7 +65,8 @@ void main() {
   });
 
   test('one still loading then is dropped', () async {
-    final file = File('${dir.path}/widget_cover_1.jpg')..writeAsBytesSync([9]);
+    final file = File('${dir.path}/widget_cover_srv_1.jpg')
+      ..writeAsBytesSync([9]);
     server.onAsked = WidgetPublisher.forget;
     expect(await fetch(), isNull);
     expect(file.readAsBytesSync(), [9], reason: "the other isolate's stays");
@@ -74,7 +76,7 @@ void main() {
   });
 
   test('one that cannot be put in place leaves nothing behind', () async {
-    final blocker = Directory('${dir.path}/widget_cover_1.jpg/x');
+    final blocker = Directory('${dir.path}/widget_cover_srv_1.jpg/x');
     await blocker.create(recursive: true);
     expect(await fetch(), isNull);
     expect(dir.listSync(), hasLength(1));

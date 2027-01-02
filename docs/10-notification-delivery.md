@@ -12,7 +12,7 @@ it, which HMS faults count at all, and the alarm. The code keeps one line per ru
   `progress` means "running, position unknown" (heating, levelling, anything
   before the first percent) and draws the *indeterminate* bar; that is not
   `clearOngoing`, which is for nothing printing at all. It takes no diagnostic
-  arguments: the record is written by `PrintMonitor._updateOngoing`, the only
+  arguments: the record is written by `OngoingPrints.update`, the only
   place that holds printer, percentage, ETA and print count as separate values;
   here they are baked into a title and body that never enter a log.
   `LocalNotificationService.showOngoing` is a no-op on purpose: the only
@@ -106,6 +106,54 @@ failed, each ends quietly and leaves the text-only one as is.
   recording's flush, and a poll against an unreachable server sits on Dio's
   connect and receive timeouts. Whatever is in flight finishes on its own.
 
+## One service, several servers
+
+`PrintMonitorTaskHandler` keeps what the phone has one of (the service's notification,
+the widgets, the watch relay, the recording, the news) and one `ServerWatch` for each
+server of `loadServiceServers()`: its client, socket, monitors, caches and timers. They
+share no state, so one that is down, signed out or behind a gateway that refuses says
+nothing about the others.
+
+- **Watched**: every saved server whose alerts are not switched off; the demo only while
+  it is selected. With none left the service ends, and a pause starts none.
+- **What follows the selected server**: the widgets, the watch relay, and the identity
+  shown to an address that is nobody's (`useServerIdentity`). Nothing else, so a switch
+  restarts neither the service nor a socket.
+- **Changes reach it as `BackgroundSync.servers`**: it reads the list again, ends the
+  watches that are gone, tells the others their addresses, and starts the new ones
+  (`_follow`, one at a time). The app waits for its answer, at most 3 s, before it
+  deletes a removed server's secrets.
+- **With the app in front it watches every server but the selected one**, which is on
+  screen and raises no alert (`loadServiceServers`, `BackgroundHandover._watchOthers`).
+  With no other server it does not run. The app writes `app_in_front` before it tells
+  the service; a service Android restarts by itself takes the app for gone. Coming to
+  the front starts it anew, so what ends in that second or two is not announced; going
+  away only tells it, as Android may refuse a start by then.
+- **Certificates**: each watch has an entry of its own in the transport table. Every
+  address it ever had keeps an entry that shows nothing, or a request that outlasts the
+  watch or an edit would fall through to the selected server's certificate. Where two
+  servers have the same origin the selected one's identity is used, otherwise one that
+  has any; TLS and a gateway cannot tell them apart.
+
+### Alert ids
+
+`ServerAlerts` sits between a server's monitors and the platform and moves the band ids
+into the server's **slot**: `slot × 100 × alertBandWidth + id`, 21 slots in 32 bits. What
+is above it, `FinishAlertMemory` included, knows band ids alone; what talks to the plugin
+directly (`cancelOutcomeAlert`, `takeAlertsDown`) shifts for itself (`alertIdIn`), and
+`AlarmRinger` has the slot of its server. The Kotlin side takes any id.
+
+- The slot is given once (`alert_slots`, the ids of the servers in slot order). The server
+  from before slots has 0, where the ids are what they were, so an alert on the screen
+  during the update is still found. A removed server keeps its slot until all 21 are
+  taken. Past 21 saved servers the last slot is shared.
+- **With two or more saved, the title ends with the server's name** (`… · Workshop`): the
+  collapsed line, a paired watch and a screen reader all have the title, and the event
+  comes first because a long name is what may be cut off. Two unnamed servers on one
+  machine are told apart by the port.
+- **Removing a server takes its alerts down** (`takeAlertsDown`) and stops its alarms,
+  whose sound cancelling the notification would leave on.
+
 ## Button taps (`background_api.dart`)
 
 A tap runs in whichever isolate the plugin delivered it to, so nothing can assume
@@ -121,9 +169,9 @@ Riverpod or the UI.
   the REST lane is a second login racing the first against the server's
   failed-attempt budget.
 - **`_runAction`** opens the recording first, so everything after it is on the
-  record; records the tap; builds a client for the saved server from preferences
-  **re-read off disk** (the other isolate may have switched servers since this
-  one opened them); and records every failure instead of throwing: the callback
+  record; records the tap; builds a client for the server the payload names, selected
+  or not, from preferences **re-read off disk** (the other isolate may have switched
+  servers since this one opened them); and records every failure instead of throwing: the callback
   cannot crash, and a swallowed error is "I pressed it and nothing happened".
   `failedItems` is what the failure record says was still pending when the whole
   handler broke; null where `run` records its items one by one.
@@ -133,34 +181,37 @@ Riverpod or the UI.
   where the app is coming up and is handed to the shell's sheet, where a reject
   can be given a cause. The buttons do not dismiss the notification themselves
   (the server asks once): it is taken away here once the answer landed, or once no
-  retry can land it: a refusal, or a question from a server the app has since been
-  switched away from, whose archive id names some other print here.
+  retry can land it: a refusal, or a question from a server that was removed.
 - **HMS actions** (`handleHmsAction`): stopping a print never runs from a
   notification. A tap that abandons hours of printing has to be confirmed and a
   notification has nowhere to ask, so that button brings the app up and the
-  request is parked in `hmsStopRequests` for the shell. The payload carries a
-  server tag, so an action answered after the user switched servers sends
-  nothing and takes the alert away: the same printer id there is another
-  machine. A payload without the tag, from a build before it, is ignored.
+  request is parked in `hmsStopRequests` for the shell. The payload carries
+  the server's id, and the action goes to that server: the same printer id on the
+  selected one is another machine. Once the server is removed it sends nothing and
+  takes the alert away. A payload without it, from a build before ids, is ignored.
 - **Maintenance "Mark Done"** rebuilds everything from scratch (prefs, client,
   repository), resets the item counter, removes the items from the dedup set
   (re-arm for future alerts) and dismisses the notification. All errors are
   swallowed: the callback must not throw. The payload is
-  `maint:<ids>:<server tag>`: item ids are autoincrement rows, so a tap after a
-  switch to another server resets nothing and only takes the alert away. A bare
-  id list is an alert posted by a build before the tag; it is still accepted, so
-  a button already on screen keeps working across the update.
-- **A server change forgets what is remembered by row id**
-  (`SettingsRepository._forgetServerState`): the maintenance dedup set and the
-  finish-alert memory. The next server reuses the numbers, so an id announced
-  on the old one would silence a due item on the new one for as long as it
-  stays due. Saving the same server again (a sign-in after the session lapsed)
-  keeps both; signing out does not, and the overdue items are announced once
-  more after the next sign-in.
-  A write that began on the old server is refused instead of landing in the
-  new one's set: `saveNotifiedMaintenanceDueIds` takes the server it is for,
-  and a maintenance check or a "Mark Done" still in flight across the change
-  writes nothing.
+  `maint:<ids>:<server id>`: item ids are autoincrement rows, so the tap goes to
+  the server that issued them. A bare id list is an alert posted by a build before
+  that; it is still accepted, for the selected server, so a button already on screen
+  keeps working across the update.
+- **A tap that opens the app selects the payload's server first** (`openServer`, set by
+  `BackgroundHandover`) and waits for its screens; then the sheet or the question is
+  opened. An action for a server that is not selected is reached with that server's own
+  certificates (`presentAlso`) and says nothing about the selected one's reachability.
+  Every payload ends with the server's id; one from a build before that (`printer:3`)
+  only opens the app.
+- **What is remembered by row id is stored per server**
+  ([20-providers.md](20-providers.md), "Which server"): the maintenance dedup set
+  and the finish-alert memory. Another server reuses the numbers, so an id
+  announced on one would silence a due item on the other for as long as it stays
+  due. Moving to another server and back keeps both; signing out does not
+  (`SettingsRepository._forgetServerState`), and the overdue items are announced
+  once more after the next sign-in.
+  `saveNotifiedMaintenanceDueIds` takes the server it is for and writes there; for a
+  server that was removed it is refused, or it would undo the sign-out.
 - **`FinishAlertMemory` writes go one at a time per isolate.** Each is a read
   of the whole map, a change and a write of the whole map. The queue is static because one isolate
   holds several instances over the same key. It does not reach across
@@ -170,9 +221,9 @@ Riverpod or the UI.
   answers costs that entry and not every one after it.
 - **Who watches is decided in one place, owned by the app**
   (`BackgroundHandover`, `lib/features/dashboard/background_handover.dart`,
-  started from `app.dart`). In the foreground this isolate holds the socket,
-  the watch relay and the finish-photo hunt; in the background the service
-  does; never both. It does not live in the dashboard's state, because a mounted
+  started from `app.dart`). In the foreground this isolate holds the selected
+  server's socket, the watch relay and the finish-photo hunt; in the background the
+  service does; never both. It does not live in the dashboard's state, because a mounted
   dashboard must not be a condition of background monitoring (a `go` to a route
   outside the tabs would background with no service). On a cold start the survivor
   of the last launch is stopped first, then the relay and the hunt are taken.
@@ -186,6 +237,19 @@ Riverpod or the UI.
   (`ref.exists`): the dashboard's poll and the status feed are paused only
   where they exist. The token refreshers are still started by the dashboard's
   `build`; the hand-over only pauses and resumes them.
+
+## Which address the service uses
+
+The service and a button's isolate each run an `AddressSelector` of their own
+([providers](20-providers.md#which-address-addressselectorprovider)), because the app's
+isolate may be gone. It may choose otherwise than the app: Android can refuse the
+network's name to a process in the background, and the default address is used then.
+
+- The app tells the service of an edit with `BackgroundSync.servers`. The service
+  reads the addresses, certificates and networks off disk again, one edit at a time,
+  and moves its socket without a restart.
+- A button's isolate waits for the first choice before its request, and disposes of the
+  selector when the action ends.
 
 ## Which HMS faults count (`hms_catalog.dart`)
 

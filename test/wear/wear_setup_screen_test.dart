@@ -371,6 +371,6 @@ class _UnwritableSettings extends SettingsRepository {
   _UnwritableSettings(super.prefs);
 
   @override
-  Future<void> saveProfile(ServerProfile profile) async =>
+  Future<ServerProfile> saveProfile(ServerProfile profile) async =>
       throw Exception('prefs are gone');
 }

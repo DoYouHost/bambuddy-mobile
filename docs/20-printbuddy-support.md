@@ -238,15 +238,15 @@ flavor id read back from disk that this build does not know (a downgrade) resolv
 - `ServerProfile.flavor` is nullable, **absent ⇒ bambuddy**, so a profile written by 1.0.0
   reads back unchanged. It is persisted so the first frame after a cold start knows its
   table, and refreshed on every successful read. **A flavor that changes under an
-  unchanged URL drops every latch exactly as "Change server" does** (test: a same-URL flip
+  unchanged URL drops every latch exactly as a switch of server does** (test: a same-URL flip
   with no tap). The flip must be a real one: `apiClientProvider` watches the whole
   `serverProfileProvider` and `ServerProfile` has value equality, so the profile exposes
   an *effective* flavor (`flavor ?? bambuddy`) and `apiClientProvider` selects
-  `(baseUrl, authMode, effectiveFlavor)`. A stored `null` rewritten to `bambuddy` then
+  `(id, baseUrl, authMode, effectiveFlavor)`. A stored `null` rewritten to `bambuddy` then
   rebuilds nothing (Riverpod 3.4 compares state with `==`).
 - Profile writes are serialized (`save`, `clear`, `observeFlavor` on one `SerialQueue`) and
-  a flavor report carries the address it was heard at, so a report in flight when the user
-  moved to another server cannot write the old profile back.
+  a flavor report carries the id of the server it was heard from, so a report in flight when the user
+  moved to another server changes that one alone.
 - `ServerVersionService` returns the identity; `cached` / `cachedRaw` stay as accessors.
   `serverVersionLabelProvider`, the bug-report header (`session_facts.dart`) and
   `usage_server.dart` read the identity, never parse a version themselves (a grep-based
@@ -301,7 +301,7 @@ client-side ceiling of 65 °C** (decision 6): raising it is a reviewed code chan
 server's say-so.
 
 **ServerManifest — one read per server build.** The document is fetched once through the
-app's own authenticated client (private CA, mutual TLS, Cloudflare Access cookies — never
+app's own authenticated client (private CA, mutual TLS, the gateway credential — never
 a bare client), decoded in an isolate and **reduced to the results of the specs** (about 45
 entries, safety-class values excluded), persisted under `(address, flavor id, build id,
 spec-set hash)` and believed for 24 h. A cache of another build is never served, even

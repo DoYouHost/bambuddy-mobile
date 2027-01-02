@@ -67,6 +67,8 @@ Future<({Archive archive, bool applied})> writeVerdict(
 }) async {
   final chosen = (reason ?? '').isEmpty ? null : reason;
   final carried = archive.failureReason != null;
+  // The server that is asked; the app may be on another one by the answer.
+  final serverId = providers.read(serverProfileProvider)?.id ?? '';
   final result = await providers
       .read(archiveRepositoryProvider)
       .setVerdict(
@@ -92,7 +94,10 @@ Future<({Archive archive, bool applied})> writeVerdict(
     unawaited(
       cancelOutcomeAlert(
         archive.id,
-        memory: FinishAlertMemory(providers.read(sharedPreferencesProvider)),
+        memory: FinishAlertMemory(
+          providers.read(sharedPreferencesProvider),
+          serverId: serverId,
+        ),
       ),
     );
   }

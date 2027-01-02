@@ -8,6 +8,7 @@ import '../api/ws_messages.dart';
 import '../diagnostics/notif_probe.dart';
 import '../models/archive.dart';
 import 'notification_service.dart';
+import 'server_alerts.dart' show alertIdIn;
 import 'finish_alert_memory.dart';
 import 'notification_prefs.dart';
 import 'background_api.dart';
@@ -28,9 +29,9 @@ int outcomeAlertId(int archiveId) =>
 /// Action ids are `outcome:<verdict wire>`; the archive travels in the payload.
 const String outcomeActionIdPrefix = 'outcome:';
 
-/// `outcome:<archiveId>:<server>` — see [serverTag] for why the server.
-String outcomePayload(int archiveId, String serverUrl) =>
-    taggedPayload('outcome', [archiveId], serverUrl: serverUrl);
+/// `outcome:<archiveId>:<server>` — see [taggedPayload] for why the server.
+String outcomePayload(int archiveId, String serverId) =>
+    taggedPayload('outcome', [archiveId], serverId: serverId);
 
 /// The archive and server an outcome notification is about, or null for any
 /// other payload — including one written by a version that formatted it
@@ -67,7 +68,7 @@ StreamSubscription<WsPrintConfirmRequest> listenForOutcomeRequests(
   Stream<WsPrintConfirmRequest> requests, {
   required NotificationService notifications,
   required NotificationPrefs prefs,
-  required String serverUrl,
+  required String serverId,
   AddOutcomeToFinished? addToFinished,
   AppLocalizations Function() l10n = systemAppLocalizations,
 }) => requests.listen((request) {
@@ -79,17 +80,17 @@ StreamSubscription<WsPrintConfirmRequest> listenForOutcomeRequests(
     );
     return;
   }
-  unawaited(_ask(request, notifications, serverUrl, addToFinished, l10n()));
+  unawaited(_ask(request, notifications, serverId, addToFinished, l10n()));
 });
 
 Future<void> _ask(
   WsPrintConfirmRequest request,
   NotificationService notifications,
-  String serverUrl,
+  String serverId,
   AddOutcomeToFinished? addToFinished,
   AppLocalizations l,
 ) async {
-  final payload = outcomePayload(request.archiveId, serverUrl);
+  final payload = outcomePayload(request.archiveId, serverId);
   final actions = [
     for (final verdict in PrintVerdict.values)
       NotificationAction(
@@ -132,22 +133,22 @@ Future<void> _ask(
 /// (tests) or a notification long gone is nothing to report.
 Future<void> cancelOutcomeAlert(
   int archiveId, {
-  FinishAlertMemory? memory,
+  required FinishAlertMemory memory,
 }) async {
   final plugin = FlutterLocalNotificationsPlugin();
+  final slot = memory.alertSlot;
   try {
-    await plugin.cancel(id: outcomeAlertId(archiveId));
+    await plugin.cancel(id: alertIdIn(slot, outcomeAlertId(archiveId)));
   } on Object {
     // Nothing on screen to take away.
   }
-  if (memory == null) return;
   try {
     for (final alert in await memory.entries()) {
       if (parseOutcomePayload(alert.payload)?.archiveId != archiveId) continue;
       // Forgotten before the cancel: a photo landing later must find no
       // entry to bring the answered notification back with.
       await memory.forget(alert.printerId);
-      await plugin.cancel(id: alert.id);
+      await plugin.cancel(id: alertIdIn(slot, alert.id));
     }
   } on Object {
     // Nothing on screen to take away.

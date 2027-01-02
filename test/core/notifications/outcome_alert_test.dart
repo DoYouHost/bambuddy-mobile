@@ -38,7 +38,7 @@ void main() {
         frames.stream,
         notifications: notifications,
         prefs: prefs,
-        serverUrl: _server,
+        serverId: serverTag(_server),
         l10n: () => en,
       );
       addTearDown(sub.cancel);
@@ -54,7 +54,7 @@ void main() {
       expect(alert['printerId'], 3);
       expect(alert['id'], outcomeAlertId(82));
       expect(alert['title'], en.outcomeNotifTitle('Benchy'));
-      expect(alert['payload'], outcomePayload(82, _server));
+      expect(alert['payload'], outcomePayload(82, serverTag(_server)));
       expect(alert['actionIds'], ['outcome:good', 'outcome:reject']);
     });
 
@@ -65,7 +65,7 @@ void main() {
           frames.stream,
           notifications: notifications,
           prefs: NotificationPrefs.defaults,
-          serverUrl: _server,
+          serverId: serverTag(_server),
           addToFinished:
               ({
                 required archiveId,
@@ -127,7 +127,10 @@ void main() {
     'an answer forgets the finished alert that carried the buttons',
     () async {
       SharedPreferences.setMockInitialValues({});
-      final memory = FinishAlertMemory(await SharedPreferences.getInstance());
+      final memory = FinishAlertMemory(
+        await SharedPreferences.getInstance(),
+        serverId: serverTag(_server),
+      );
       await memory.remember(
         PostedAlert(
           event: NotifEvent.printFinished,
@@ -135,7 +138,7 @@ void main() {
           id: 1000003,
           title: 't',
           body: 'b',
-          payload: outcomePayload(82, _server),
+          payload: outcomePayload(82, serverTag(_server)),
           postedAt: DateTime.now(),
         ),
       );
@@ -148,7 +151,7 @@ void main() {
 
   group('payload and action ids', () {
     test('round-trip, and refuse anything else', () {
-      expect(parseOutcomePayload(outcomePayload(82, _server)), (
+      expect(parseOutcomePayload(outcomePayload(82, serverTag(_server))), (
         archiveId: 82,
         server: serverTag(_server),
       ));
@@ -201,7 +204,7 @@ void main() {
           : NotificationResponseType.selectedNotificationAction,
       id: outcomeAlertId(82),
       actionId: actionId,
-      payload: outcomePayload(82, server),
+      payload: outcomePayload(82, serverTag(server)),
     );
 
     // The notification outlived a switch to another server, where archive 82

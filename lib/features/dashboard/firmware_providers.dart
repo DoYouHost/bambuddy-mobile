@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/kept_for_server.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/models/firmware.dart';
 import '../../providers.dart';
@@ -12,13 +13,15 @@ import '../../providers.dart';
 /// Error (cloud unreachable etc.) stays in `AsyncError` — card simply doesn't
 /// show firmware (`value == null`), never crashes dashboard.
 final firmwareProvider =
-    AsyncNotifierProvider<FirmwareNotifier, Map<int, FirmwareUpdateInfo>>(
-      FirmwareNotifier.new,
-    );
+    AsyncNotifierProvider.autoDispose<
+      FirmwareNotifier,
+      Map<int, FirmwareUpdateInfo>
+    >(FirmwareNotifier.new);
 
 class FirmwareNotifier extends AsyncNotifier<Map<int, FirmwareUpdateInfo>> {
   @override
   Future<Map<int, FirmwareUpdateInfo>> build() {
+    ref.keepForServer();
     // Rebuild on server profile change (different server → different firmware).
     ref.watch(serverProfileProvider);
     return _load();
@@ -45,12 +48,10 @@ class FirmwareNotifier extends AsyncNotifier<Map<int, FirmwareUpdateInfo>> {
 
 /// Single printer firmware (or `null` when no data/still loading).
 /// Thin selector over [firmwareProvider] — card doesn't need to know map shape.
-final printerFirmwareProvider = Provider.family<FirmwareUpdateInfo?, int>((
-  ref,
-  printerId,
-) {
-  return ref.watch(firmwareProvider).value?[printerId];
-});
+final printerFirmwareProvider = Provider.autoDispose
+    .family<FirmwareUpdateInfo?, int>((ref, printerId) {
+      return ref.watch(firmwareProvider).value?[printerId];
+    });
 
 /// Whether to expose firmware auth error externally. Kept here for future
 /// UI flows to hook into (currently unused).

@@ -179,3 +179,11 @@ over the new server's state.
   [printer_card_drying.dart](../lib/features/dashboard/widgets/printer_card_drying.dart),
   `_setLight` in
   [plate_check_screen.dart](../lib/features/camera/plate_check_screen.dart)).
+
+## 8. A provider listener sleeps while no screen shows it
+
+Riverpod pauses the listeners of a provider nobody on screen watches, so `ref.listen`
+in the socket's provider missed a switch of address made behind another route. What must
+react whatever is on screen subscribes to the source's own stream:
+`addressSelectorProvider`'s `changes` in
+[ws_providers.dart](../lib/features/dashboard/ws_providers.dart).

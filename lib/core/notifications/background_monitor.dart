@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show mapEquals, visibleForTesting;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
@@ -36,9 +39,11 @@ abstract class BackgroundMonitor {
   Future<bool> isRunning();
 
   /// Tells a monitor that is already running to re-read [what] from preferences.
+  /// For [BackgroundSync.servers] it is over once the monitor has acted on it, or
+  /// has had long enough: a removed server is then not watched any more.
   ///
   /// Why it is needed at all is [BackgroundSync]'s own doc.
-  void sync(BackgroundSync what);
+  FutureOr<void> sync(BackgroundSync what);
 }
 
 /// Hosts [PrintMonitorTaskHandler] in its own isolate inside a real Android
@@ -82,8 +87,39 @@ class ForegroundServiceMonitor implements BackgroundMonitor {
   /// Over the communication port `main` already opens — the only way to reach an
   /// isolate that is past its own start-up.
   @override
-  void sync(BackgroundSync what) =>
-      FlutterForegroundTask.sendDataToTask(what.message);
+  Future<void> sync(BackgroundSync what) async {
+    if (what != BackgroundSync.servers) {
+      return FlutterForegroundTask.sendDataToTask(what.message);
+    }
+    try {
+      if (!await FlutterForegroundTask.isRunningService) return;
+    } on Object {
+      // No platform to run one.
+      return;
+    }
+    // Numbered, or the answer to an earlier message would end the wait for this one.
+    final ack = {BackgroundSync.ackKey: ++_asked};
+    final done = Completer<void>();
+    void onAnswer(Object data) {
+      if (mapEquals(data is Map ? data : null, ack) && !done.isCompleted) {
+        done.complete();
+      }
+    }
+
+    FlutterForegroundTask.addTaskDataCallback(onAnswer);
+    try {
+      FlutterForegroundTask.sendDataToTask({...what.message, ...ack});
+      await done.future.timeout(answerWithin, onTimeout: () {});
+    } finally {
+      FlutterForegroundTask.removeTaskDataCallback(onAnswer);
+    }
+  }
+
+  static int _asked = 0;
+
+  /// How long a service may take to act. Changed by tests only.
+  @visibleForTesting
+  static Duration answerWithin = const Duration(seconds: 3);
 
   @override
   Future<bool> stop() async {

@@ -116,7 +116,7 @@ class _CameraPictureState extends ConsumerState<CameraPicture> {
       token = _token;
       if (token == null) return widget.fallback;
       picture = NetworkImage(
-        Uri.parse('${profile.baseUrl}${widget.route}')
+        Uri.parse('${ref.watch(serverUrlProvider)}${widget.route}')
             .replace(queryParameters: {'token': token, 'v': widget.version})
             .toString(),
       );

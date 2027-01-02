@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/kept_for_server.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/models/ams_filament_preset.dart';
 import '../../core/models/k_profile.dart';
@@ -43,13 +44,14 @@ class SlotPresetSources {
 
 /// [SlotPresetSources], fetched once per server profile.
 ///
-/// Deliberately not auto-disposed: the registry and the built-in table are
+/// Kept for the server: the registry and the built-in table are
 /// static, cloud presets change when the user edits them in the slicer, and the
 /// sheet opens once per slot — refetching three times on every open would be
 /// three round trips to show the same list.
-final slotPresetSourcesProvider = FutureProvider<SlotPresetSources>((
+final slotPresetSourcesProvider = FutureProvider.autoDispose<SlotPresetSources>((
   ref,
 ) async {
+  ref.keepForServer();
   final repo = ref.watch(amsSlotConfigRepositoryProvider);
 
   // A tier that cannot be read is one tier fewer, not a failed sheet: the
@@ -103,15 +105,15 @@ final slotPresetSourcesProvider = FutureProvider<SlotPresetSources>((
 /// auto-disposed. Degrades to empty, which costs the two name shapes that need
 /// it to resolve; those presets then classify as "names no printer" and are
 /// kept, never guessed at.
-final printerModelRegistryProvider = FutureProvider<Map<String, String>>((
-  ref,
-) async {
-  try {
-    return await ref.watch(amsSlotConfigRepositoryProvider).printerModels();
-  } on AppApiException {
-    return const {};
-  }
-});
+final printerModelRegistryProvider =
+    FutureProvider.autoDispose<Map<String, String>>((ref) async {
+      ref.keepForServer();
+      try {
+        return await ref.watch(amsSlotConfigRepositoryProvider).printerModels();
+      } on AppApiException {
+        return const {};
+      }
+    });
 
 /// Which printer's calibration table to read, and for which nozzle.
 typedef KProfileKey = ({int printerId, String nozzleDiameter});

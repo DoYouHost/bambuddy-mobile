@@ -58,6 +58,7 @@ Widget _tab(
   overrides:
       overrides ??
       [
+        inertGroupSpoolsOverride,
         inventoryProvider.overrideWith(() => _Shelf(first)),
         noServerProfileOverride,
       ],
@@ -86,6 +87,7 @@ Widget _screen(
 }) => ProviderScope(
   retry: neverRetry,
   overrides: [
+    inertGroupSpoolsOverride,
     inventoryProvider.overrideWith(() => _Shelf(first)),
     noServerProfileOverride,
   ],
@@ -190,6 +192,7 @@ void main() {
         // the tab stays mounted with its rows, as in the shell.
         final shelf = _state([_spool(1), _spool(2), _spool(3)]);
         final overrides = [
+          inertGroupSpoolsOverride,
           inventoryProvider.overrideWith(() => _Shelf(shelf)),
           noServerProfileOverride,
         ];
@@ -509,6 +512,7 @@ void main() {
           ProviderScope(
             retry: neverRetry,
             overrides: [
+              inertGroupSpoolsOverride,
               inventoryProvider.overrideWith(
                 () => _Shelf(_state([_spool(1, left: 1000)])),
               ),

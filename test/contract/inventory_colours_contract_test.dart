@@ -215,6 +215,7 @@ void main() {
           enabled: {NotifEvent.filamentWait},
           filamentWaitNoStockOnly: true,
         ),
+        serverId: 'srv',
         l10n: () => en,
       );
       // The scheduler records the hold on its own pass.

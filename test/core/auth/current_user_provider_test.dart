@@ -106,7 +106,9 @@ void main() {
       final container = makeContainer();
       await container.read(currentUserProvider.future);
 
-      container.read(currentUserProvider.notifier).adopt(_user(isAdmin: true));
+      container
+          .read(currentUserProvider.notifier)
+          .adopt(_user(isAdmin: true), serverId: _jwtProfile.id);
       // Saving the profile is what a finished login does next, and it rebuilds
       // the notifier — the hand-off has to survive that.
       (container.read(serverProfileProvider.notifier) as _TestProfileNotifier)
@@ -128,7 +130,7 @@ void main() {
 
         container
             .read(currentUserProvider.notifier)
-            .adopt(_user(isAdmin: true));
+            .adopt(_user(isAdmin: true), serverId: _jwtProfile.id);
         notifier.set(_jwtProfile);
         await container.read(currentUserProvider.future);
         expect(account.calls, 0);

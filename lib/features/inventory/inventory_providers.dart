@@ -6,6 +6,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart' show StateProvider;
 
+import '../../core/kept_for_server.dart';
 import '../../core/ams/slot_addressing.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/models/inventory.dart';
@@ -835,6 +836,21 @@ final inventoryFiltersProvider = StateProvider.autoDispose<InventoryFilters>(
   (_) => const InventoryFilters(),
 );
 
+/// Whether the list folds identical spools into one row; a choice of the device.
+final groupSpoolsProvider = NotifierProvider<GroupSpoolsNotifier, bool>(
+  GroupSpoolsNotifier.new,
+);
+
+class GroupSpoolsNotifier extends Notifier<bool> {
+  @override
+  bool build() => ref.watch(settingsRepositoryProvider).loadGroupSpools();
+
+  Future<void> toggle() {
+    state = !state;
+    return ref.read(settingsRepositoryProvider).saveGroupSpools(state);
+  }
+}
+
 /// Spool usage history — loaded on demand in details (family by id).
 final spoolUsageProvider = FutureProvider.autoDispose
     .family<List<SpoolUsageEntry>, int>(
@@ -848,7 +864,7 @@ final spoolUsageProvider = FutureProvider.autoDispose
 final coreWeightsProvider = FutureProvider.autoDispose<List<CoreWeightEntry>>((
   ref,
 ) async {
-  ref.keepAlive();
+  ref.keepForServer();
   try {
     return await ref.watch(inventoryRepositoryProvider).fetchCoreWeights();
   } on Object {
@@ -859,7 +875,7 @@ final coreWeightsProvider = FutureProvider.autoDispose<List<CoreWeightEntry>>((
 final colorCatalogProvider = FutureProvider.autoDispose<List<ColorEntry>>((
   ref,
 ) async {
-  ref.keepAlive();
+  ref.keepForServer();
   try {
     return await ref.watch(inventoryRepositoryProvider).fetchColors();
   } on Object {
@@ -869,7 +885,7 @@ final colorCatalogProvider = FutureProvider.autoDispose<List<ColorEntry>>((
 
 final filamentPresetsProvider =
     FutureProvider.autoDispose<List<FilamentPreset>>((ref) async {
-      ref.keepAlive();
+      ref.keepForServer();
       try {
         return await ref
             .watch(inventoryRepositoryProvider)

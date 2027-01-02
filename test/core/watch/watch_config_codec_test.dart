@@ -1,19 +1,42 @@
+import 'package:app_gateway/app_gateway.dart';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:app_util/app_util.dart' show CustomCa;
 import 'package:bambuddy_mobile/core/api/client_cert.dart';
-import 'package:bambuddy_mobile/core/api/edge_access.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
+import 'package:bambuddy_mobile/core/settings/settings_repository.dart';
 import 'package:bambuddy_mobile/core/watch/watch_config_sync.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers.dart';
 import '../../helpers/fake_watch_connectivity.dart';
 
+class _WatchedStore extends InMemoryCredentialsStore {
+  void Function()? onWriteLogin;
+
+  @override
+  Future<void> writeRememberedLogin(String username, String password) {
+    onWriteLogin?.call();
+    return super.writeRememberedLogin(username, password);
+  }
+}
+
 void main() {
   group('WatchConfigCodec.encode', () {
+    test('the local address never goes to the watch', () {
+      const profile = ServerProfile(
+        baseUrl: 'https://host',
+        localUrl: 'http://10.0.0.2:8000',
+        authMode: AuthMode.none,
+      );
+      final map = WatchConfigCodec.encode(profile: profile);
+      expect('$map', isNot(contains('10.0.0.2')));
+      expect(WatchConfigCodec.decode(map)!.profile.localUrl, isNull);
+    });
+
     test('api-key profile carries only the key, no login fields', () {
       final map = WatchConfigCodec.encode(
         profile: const ServerProfile(
@@ -147,11 +170,135 @@ void main() {
       );
     });
 
+    group('with ids', () {
+      const moved = WatchConfig(
+        profile: ServerProfile(
+          baseUrl: 'http://new:8000',
+          authMode: AuthMode.jwt,
+          id: 'one',
+        ),
+      );
+      ServerProfile stored(String url, String? id) =>
+          ServerProfile(baseUrl: url, authMode: AuthMode.jwt, id: id);
+
+      test('the id decides, not the address', () {
+        expect(moved.isSameServerAs(stored('http://old:8000', 'one')), isTrue);
+        expect(moved.isSameServerAs(stored('http://new:8000', 'two')), isFalse);
+      });
+
+      test('a phone or a watch without one is told by the address', () {
+        expect(moved.isSameServerAs(stored('http://new:8000', null)), isTrue);
+        final older = configFor('http://new:8000', AuthMode.jwt);
+        expect(older.isSameServerAs(stored('http://new:8000', 'two')), isTrue);
+        expect(older.isSameServerAs(stored('http://old:8000', 'two')), isFalse);
+      });
+
+      test('the id travels beside what an older watch reads', () {
+        final map = WatchConfigCodec.encode(profile: moved.profile);
+        expect(map['baseUrl'], 'http://new:8000');
+        expect(WatchConfigCodec.decode(map)!.profile.id, 'one');
+        map.remove('serverId');
+        expect(WatchConfigCodec.decode(map)!.profile.assignedId, isNull);
+        map['serverId'] = '';
+        expect(WatchConfigCodec.decode(map)!.profile.assignedId, isNull);
+      });
+    });
+
     test('nothing configured yet → never "the same"', () {
       expect(
         configFor('http://h', AuthMode.none).isSameServerAs(null),
         isFalse,
       );
+    });
+  });
+
+  group('adopting a config', () {
+    const serverA = ServerProfile(
+      baseUrl: 'http://a:8000',
+      authMode: AuthMode.jwt,
+    );
+    const serverB = ServerProfile(
+      baseUrl: 'http://b:8000',
+      authMode: AuthMode.jwt,
+    );
+
+    late _WatchedStore store;
+    late WatchConfigSync sync;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      store = _WatchedStore();
+      sync = WatchConfigSync(
+        watch: FakeWatchConnectivity(),
+        credentials: store,
+        settings: SettingsRepository(await SharedPreferences.getInstance()),
+      );
+      await sync.apply(
+        const WatchConfig(
+          profile: serverA,
+          jwt: 'jwt-a',
+          username: 'ana',
+          password: 'secret-a',
+        ),
+      );
+    });
+
+    test('another server never inherits the login of the last one', () async {
+      await sync.apply(const WatchConfig(profile: serverB, jwt: 'jwt-b'));
+
+      // A 401 from B would otherwise post A's password to it.
+      expect(await store.readRememberedLogin(), isNull);
+      expect(store.jwt, 'jwt-b');
+    });
+
+    test('nor its token or key, when the push carries none', () async {
+      await store.writeApiKey('key-a');
+
+      await sync.apply(const WatchConfig(profile: serverB));
+
+      expect(store.jwt, isNull);
+      expect(store.apiKey, isNull);
+    });
+
+    // A re-login to A reads the login and then asks whether the app is still on
+    // A: B's login must not be there while the answer is yes.
+    test('the profile moves before the new login is stored', () async {
+      final settings = SettingsRepository(
+        await SharedPreferences.getInstance(),
+      );
+      final seen = <String?>[];
+      store.onWriteLogin = () => seen.add(settings.loadProfile()?.baseUrl);
+
+      await sync.apply(
+        const WatchConfig(
+          profile: serverB,
+          jwt: 'jwt-b',
+          username: 'bob',
+          password: 'secret-b',
+        ),
+      );
+
+      expect(seen, ['http://b:8000']);
+    });
+
+    test('an older phone does not rename the server of the watch', () async {
+      final settings = SettingsRepository(
+        await SharedPreferences.getInstance(),
+      );
+      await settings.saveProfile(serverA.withId('one'));
+
+      await sync.apply(const WatchConfig(profile: serverA, jwt: 'jwt-a'));
+
+      expect(settings.loadProfile()!.id, 'one');
+    });
+
+    // The phone reads its keystore for every push, and a read that fails is
+    // sent as "none": it must not cost the watch a login that still works.
+    test('the same server keeps a login the push left out', () async {
+      await sync.apply(const WatchConfig(profile: serverA, jwt: 'jwt-a2'));
+
+      expect(await store.readRememberedLogin(), isNotNull);
+      expect(store.jwt, 'jwt-a2');
     });
   });
 
@@ -354,6 +501,60 @@ void main() {
       expect(back.host, 'printers.example.com');
       expect(back.clientId, 'abc.access');
       expect(back.clientSecret, 's3cret');
+    });
+
+    test('fixed headers round-trip', () {
+      final headers = buildGatewayCredential(
+        preset: GatewayPreset.authentik,
+        host: 'printers.example.com',
+        first: 'ann',
+        second: 'pw',
+      )!;
+      final config = WatchConfigCodec.decode(
+        WatchConfigCodec.encode(profile: profile, edge: headers),
+      );
+      expect(config!.edge, headers);
+    });
+
+    test('a header the connection needs, or a line break, is refused', () {
+      for (final headers in [
+        {'Host': 'elsewhere.example.com'},
+        {'X-API-Key': 'k'},
+        {'X-Token': 'a\r\nX-API-Key: k'},
+        {'X-Token\n': 'a'},
+      ]) {
+        final config = WatchConfigCodec.decode({
+          'baseUrl': profile.baseUrl,
+          'authMode': 'none',
+          'edge': jsonEncode({
+            'kind': 'headers',
+            'host': 'printers.example.com',
+            'preset': 'other',
+            'headers': headers,
+          }),
+        });
+        expect(config, isNotNull, reason: '$headers');
+        expect(config!.edge, isNull, reason: '$headers');
+      }
+    });
+
+    test('every cookie of a session reaches the watch', () {
+      final sessions = [
+        BrowserSession.fromHeader(
+          host: 'printers.example.com',
+          header: 'authentik_proxy=a; lang=pl',
+        )!,
+        BrowserSession.fromHeader(
+          host: 'printers.example.com',
+          header: '${session.cookies}; CF_Binding=b',
+        )!,
+      ];
+      for (final sent in sessions) {
+        final config = WatchConfigCodec.decode(
+          WatchConfigCodec.encode(profile: profile, edge: sent),
+        );
+        expect(config!.edge, sent);
+      }
     });
 
     test('a browser session round-trips with the expiry of its cookie', () {

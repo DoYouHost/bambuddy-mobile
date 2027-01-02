@@ -38,6 +38,7 @@ class WearRelayHandler {
   WearRelayHandler({
     required WatchConnectivity watch,
     required Dio? Function() dio,
+    required String? Function() serverId,
     Map<String, dynamic>? Function(int printerId)? liveStatus,
     WearRelayClaim? claim,
     void Function(int printerId)? plateGateAcknowledged,
@@ -45,12 +46,16 @@ class WearRelayHandler {
   }) : _watch = watch,
        _authMode = authMode ?? (() => null),
        _dio = dio,
+       _serverId = serverId,
        _liveStatus = liveStatus,
        _claim = claim,
        _plateGateAcknowledged = plateGateAcknowledged;
 
   final WatchConnectivity _watch;
   final Dio? Function() _dio;
+
+  /// The server behind [_dio].
+  final String? Function() _serverId;
   final Map<String, dynamic>? Function(int printerId)? _liveStatus;
   final WearRelayClaim? _claim;
 
@@ -176,6 +181,11 @@ class WearRelayHandler {
     final dio = _dio();
     if (dio == null) {
       return WearRpcResponse.failure(req.id, 'phone-unconfigured');
+    }
+    // The user may keep the watch on a server the phone has left, and printer 1
+    // there is not printer 1 here. An older watch does not say which it means.
+    if (req.server != null && req.server != _serverId()) {
+      return WearRpcResponse.failure(req.id, 'other-server');
     }
     if (req.action == WearRpcAction.getFleet) {
       return WearRpcResponse.ok(req.id, await _fleet(dio));

@@ -21,6 +21,19 @@ void main() {
       expect(decoded.printerId, isNull);
     });
 
+    test('the server it is for survives the trip, and may be absent', () {
+      final tagged = WearRpcRequest.create(
+        WearRpcAction.pause,
+        printerId: 1,
+        server: 'abc',
+      );
+      expect(WearRpcRequest.decode(tagged.encode())!.server, 'abc');
+
+      final older = WearRpcRequest.create(WearRpcAction.pause, printerId: 1);
+      expect(older.encode().keys, isNot(contains('server')));
+      expect(WearRpcRequest.decode(older.encode())!.server, isNull);
+    });
+
     test('create() generates unique ids', () {
       final a = WearRpcRequest.create(WearRpcAction.getFleet);
       final b = WearRpcRequest.create(WearRpcAction.getFleet);

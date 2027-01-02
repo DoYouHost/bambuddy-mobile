@@ -1315,8 +1315,6 @@
   "serverAddressHelper": "Remote access: use HTTPS via a reverse proxy",
   "testConnection": "Test connection",
   "serverRequiresAuth": "The server requires authentication",
-  "authModeApiKey": "API key (recommended)",
-  "authModeLogin": "Username & password",
   "apiKeyExplain": "An API key does not expire and has limited permissions — create one on the server: Settings → API Keys.",
   "apiKeyLabel": "API key",
   "saveAndConnect": "Save and connect",
@@ -7908,59 +7906,20 @@
       }
     }
   },
-  "errEdgeAccessRequired": "The server is behind Cloudflare Access",
-  "errEdgeAccessRejected": "Cloudflare Access did not accept the saved credential",
-  "edgeAccessTitle": "Cloudflare Access",
+  "errEdgeAccessRequired": "The server is behind a login gateway",
+  "errEdgeAccessRejected": "The login gateway refused the saved sign-in or credentials",
   "edgeAccessSetUp": "Set up",
-  "edgeAccessServiceToken": "Service token",
-  "edgeAccessServiceTokenHint": "Works in the background, so alerts and the watch keep working.",
-  "edgeAccessClientId": "Client ID",
-  "edgeAccessClientSecret": "Client secret",
-  "edgeAccessFor": "For {host}",
-  "@edgeAccessFor": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "edgeAccessConfigured": "Service token for {host}",
-  "@edgeAccessConfigured": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "edgeAccessSave": "Save",
-  "edgeAccessRemove": "Remove",
-  "edgeAccessRemoveTitle": "Remove Cloudflare Access?",
   "edgeAccessRemoveMessage": "The app cannot reach this server until you set it up again.",
-  "edgeAccessRecommended": "Recommended",
-  "edgeAccessBrowser": "Browser sign-in",
-  "edgeAccessBrowserHint": "Expires. You sign in again by hand.",
   "edgeAccessSignIn": "Sign in",
-  "edgeAccessWarnTitle": "Browser sign-in expires",
-  "edgeAccessWarnMessage": "When the Cloudflare session ends, alerts, the ongoing notification, widgets and the watch stop working until you sign in again. A service token needs no sign-in. Some providers, Google among them, refuse sign-in in an embedded browser; use a service token then.",
-  "edgeAccessWarnConfirm": "Continue anyway",
-  "edgeAccessWarnUseToken": "Use service token",
   "edgeAccessSignInFailed": "The page did not load.",
-  "edgeAccessConfiguredBrowser": "Browser sign-in for {host}",
-  "@edgeAccessConfiguredBrowser": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "notifEdgeSessionTitle": "Cloudflare session expired",
+  "notifEdgeSessionTitle": "Gateway sign-in expired",
   "notifEdgeSessionBody": "Alerts are off. Sign in again to turn them back on.",
-  "notifEvtEdgeSession": "Cloudflare Access",
-  "notifEvtEdgeSessionDesc": "When Cloudflare stops accepting the app's sign-in or service token and alerts stop",
-  "edgeSessionBanner": "Cloudflare session expired",
-  "notifEdgeTokenTitle": "Cloudflare refused the service token",
-  "notifEdgeTokenBody": "Alerts are off. Replace the service token to turn them back on.",
-  "edgeTokenBanner": "Cloudflare refused the service token",
+  "notifEvtEdgeSession": "Login gateway",
+  "notifEvtEdgeSessionDesc": "When the login gateway stops accepting the app's sign-in or fixed credentials and alerts stop",
+  "edgeSessionBanner": "Gateway sign-in expired",
+  "notifEdgeTokenTitle": "Gateway refused the credentials",
+  "notifEdgeTokenBody": "Alerts are off. Replace the fixed credentials to turn them back on.",
+  "edgeTokenBanner": "Gateway refused the credentials",
   "amsUnloadAll": "Unload all",
   "amsUnloadAllTitle": "Unload all slots?",
   "amsUnloadAllMessage": "The printer unloads every loaded slot of the {unit}, one after another. When it asks, pull the filament back out of the {unit} by hand, so stay at the printer.",
@@ -9210,32 +9169,14 @@
     }
   },
   "newsPostGone": "This post is no longer available.",
-  "usageSectionTitle": "Usage statistics",
-  "usageSwitchTitle": "Anonymous usage statistics",
   "usageSwitchDesc": "Once a day: which screens and buttons you use. No printer names, files or passwords. Off: nothing is sent.",
-  "usageDetailsTitle": "What is sent",
-  "usageDetailsSubtitle": "The list and an example",
-  "usagePromptTitle": "Help improve the app?",
   "usagePromptBody": "Once a day we send an anonymous record of the screens and buttons that are used. No printer names, files or passwords.",
-  "usagePromptDetails": "What exactly is sent",
-  "usagePromptAllow": "I agree",
-  "usagePromptDecline": "No, thanks",
-  "usageSentHeader": "Sent",
-  "usageSentScreens": "Opened screens",
   "usageSentScreensEx": "e.g., Queue",
-  "usageSentTaps": "Pressed buttons",
   "usageSentTapsEx": "e.g., Add to queue",
-  "usageSentWrites": "Writes the server accepted",
   "usageSentWritesEx": "e.g., Start print",
-  "usageSentSystem": "App and Android version, language",
-  "usageSentNote": "Once a day at most, with no count or time of use.",
-  "usageExampleHeader": "Example: one day",
-  "usageNotSentHeader": "Not sent",
   "usageNotSentNames": "Names of printers, files and filaments",
   "usageNotSentSecrets": "Server address, passwords and keys",
-  "usageNotSentDevice": "Phone model",
   "usageSentServer": "Version of your bambuddy server, numbers only",
-  "usageServerNote": "Counted with Aptabase, open-source software, on the developer's own server.",
   "addPrinterType": "Printer type",
   "addPrinterHost": "Host name or IP address",
   "addPrinterPrinterUuid": "Printer UUID",
@@ -10295,5 +10236,129 @@
   "widgetSettingsTitle": "Widget",
   "widgetSettingsAuto": "The one printing",
   "widgetSettingsPrinter": "Printer",
-  "widgetSettingsSave": "Save"
+  "widgetSettingsSave": "Save",
+  "gatewayTitle": "Login gateway",
+  "gatewayBehindTitle": "This server is behind a login gateway",
+  "gatewayRefusedTitle": "The gateway refused the saved credentials",
+  "gatewaySignIn": "Sign in",
+  "gatewaySignInAgain": "Sign in again",
+  "gatewayUseFixed": "Use fixed credentials",
+  "gatewayExpiryNote": "When the sign-in expires, alerts and widgets stop until you sign in again. Fixed credentials need no sign-in.",
+  "gatewayKeyTitle": "Bambuddy also needs an API key",
+  "gatewayKeyExplain": "Fixed credentials only open the gateway. {explain}",
+  "@gatewayKeyExplain": {
+    "placeholders": {
+      "explain": {
+        "type": "String"
+      }
+    }
+  },
+  "gatewayFixedFor": "Fixed credentials for {host}",
+  "@gatewayFixedFor": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "gatewaySignedInBy": "Signed in through {host}",
+  "@gatewaySignedInBy": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "gatewayRemove": "Remove sign-in",
+  "gatewayRemoveTitle": "Remove sign-in?",
+  "gatewayWindowFailedCertificate": "The page did not load. This window does not use your imported certificates; sign in another way.",
+  "@gatewayWindowFailedCertificate": {
+    "description": "In the sign-in window, when the page did not load and the app has an imported certificate."
+  },
+  "gatewayWindowSecure": "Secure connection",
+  "@gatewayWindowSecure": {
+    "description": "Read out for the closed lock next to the address in the sign-in window."
+  },
+  "gatewayWindowNotSecure": "Connection is not secure",
+  "@gatewayWindowNotSecure": {
+    "description": "Read out for the open lock next to the address in the sign-in window, on plain http."
+  },
+  "oidcSignIn": "Sign in with {provider}",
+  "@oidcSignIn": {
+    "description": "Button that signs in through the server's own identity provider.",
+    "placeholders": {
+      "provider": {
+        "type": "String",
+        "example": "Authentik"
+      }
+    }
+  },
+  "setupOr": "or",
+  "@setupOr": {
+    "description": "Between the provider button and the API key form on the sign-in screen."
+  },
+  "oidcNoAccountTitle": "You have no bambuddy account",
+  "@oidcNoAccountTitle": {
+    "description": "The identity provider let the person in, bambuddy knows no such account."
+  },
+  "oidcNoAccountBody": "{provider} signed you in, but a bambuddy administrator has to add your account.",
+  "@oidcNoAccountBody": {
+    "description": "Under oidcNoAccountTitle: who can help.",
+    "placeholders": {
+      "provider": {
+        "type": "String",
+        "example": "Authentik"
+      }
+    }
+  },
+  "oidcFailed": "The sign-in did not go through. Try again.",
+  "@oidcFailed": {
+    "description": "The sign-in through the identity provider ended with an error or its code was no longer good."
+  },
+  "oidcNoExternalUrl": "bambuddy does not know its own address. An administrator has to set the external URL in its settings.",
+  "@oidcNoExternalUrl": {
+    "description": "The server would send the person back to localhost, because its external address is not set."
+  },
+  "serverPageTitle": "Server",
+  "@serverPageTitle": {
+    "description": "Title of the page with a server's addresses, and of the settings entry that opens it."
+  },
+  "addressOwnCertificate": "Own certificate",
+  "@addressOwnCertificate": {
+    "description": "Under a server address: a certificate was imported for it."
+  },
+  "addressNothingSet": "None",
+  "@addressNothingSet": {
+    "description": "Under 'Certificates' and under 'Login gateway' of a server address when nothing is set."
+  },
+  "serverKeptNote": "Printers, prints and files stay on the server.",
+  "homeWifiFeatures": "print alerts, home-screen widgets and your watch",
+  "@homeWifiFeatures": {
+    "description": "Completes the location disclosure, 'Location access in the background lets … use the home address'. The same words as in docs/90-play-store-listing.md."
+  },
+  "homeNetworkNotOnWifi": "This phone is not on Wi-Fi.",
+  "homeNetworkUnreadable": "The Wi-Fi name could not be read. Type it instead.",
+  "serverNowOn": "Now on {name}",
+  "@serverNowOn": {
+    "description": "Snack after the app moved to another saved server. name is the server's own name or host.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serverAlreadyAdded": "This server is already added",
+  "@serverAlreadyAdded": {
+    "description": "Banner when the address typed while adding a server is that of a saved one; its button opens that server."
+  },
+  "serverOpenSaved": "Open",
+  "@serverOpenSaved": {
+    "description": "Button of the serverAlreadyAdded banner: selects that saved server."
+  },
+  "serverAlertsDesc": "Alerts from this server",
+  "@serverAlertsDesc": {
+    "description": "Under the \"Notifications\" switch on a server's page: whether this phone announces what happens on that server."
+  },
+  "inventoryGroupSpools": "Group identical spools",
+  "inventoryStockByColour": "Stock by color"
 }

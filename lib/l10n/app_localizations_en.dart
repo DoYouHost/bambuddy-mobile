@@ -1993,12 +1993,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverRequiresAuth => 'The server requires authentication';
 
   @override
-  String get authModeApiKey => 'API key (recommended)';
-
-  @override
-  String get authModeLogin => 'Username & password';
-
-  @override
   String get apiKeyExplain =>
       'An API key does not expire and has limited permissions — create one on the server: Settings → API Keys.';
 
@@ -10633,113 +10627,51 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get errEdgeAccessRequired => 'The server is behind Cloudflare Access';
+  String get errEdgeAccessRequired => 'The server is behind a login gateway';
 
   @override
   String get errEdgeAccessRejected =>
-      'Cloudflare Access did not accept the saved credential';
-
-  @override
-  String get edgeAccessTitle => 'Cloudflare Access';
+      'The login gateway refused the saved sign-in or credentials';
 
   @override
   String get edgeAccessSetUp => 'Set up';
-
-  @override
-  String get edgeAccessServiceToken => 'Service token';
-
-  @override
-  String get edgeAccessServiceTokenHint =>
-      'Works in the background, so alerts and the watch keep working.';
-
-  @override
-  String get edgeAccessClientId => 'Client ID';
-
-  @override
-  String get edgeAccessClientSecret => 'Client secret';
-
-  @override
-  String edgeAccessFor(String host) {
-    return 'For $host';
-  }
-
-  @override
-  String edgeAccessConfigured(String host) {
-    return 'Service token for $host';
-  }
-
-  @override
-  String get edgeAccessSave => 'Save';
-
-  @override
-  String get edgeAccessRemove => 'Remove';
-
-  @override
-  String get edgeAccessRemoveTitle => 'Remove Cloudflare Access?';
 
   @override
   String get edgeAccessRemoveMessage =>
       'The app cannot reach this server until you set it up again.';
 
   @override
-  String get edgeAccessRecommended => 'Recommended';
-
-  @override
-  String get edgeAccessBrowser => 'Browser sign-in';
-
-  @override
-  String get edgeAccessBrowserHint => 'Expires. You sign in again by hand.';
-
-  @override
   String get edgeAccessSignIn => 'Sign in';
-
-  @override
-  String get edgeAccessWarnTitle => 'Browser sign-in expires';
-
-  @override
-  String get edgeAccessWarnMessage =>
-      'When the Cloudflare session ends, alerts, the ongoing notification, widgets and the watch stop working until you sign in again. A service token needs no sign-in. Some providers, Google among them, refuse sign-in in an embedded browser; use a service token then.';
-
-  @override
-  String get edgeAccessWarnConfirm => 'Continue anyway';
-
-  @override
-  String get edgeAccessWarnUseToken => 'Use service token';
 
   @override
   String get edgeAccessSignInFailed => 'The page did not load.';
 
   @override
-  String edgeAccessConfiguredBrowser(String host) {
-    return 'Browser sign-in for $host';
-  }
-
-  @override
-  String get notifEdgeSessionTitle => 'Cloudflare session expired';
+  String get notifEdgeSessionTitle => 'Gateway sign-in expired';
 
   @override
   String get notifEdgeSessionBody =>
       'Alerts are off. Sign in again to turn them back on.';
 
   @override
-  String get notifEvtEdgeSession => 'Cloudflare Access';
+  String get notifEvtEdgeSession => 'Login gateway';
 
   @override
   String get notifEvtEdgeSessionDesc =>
-      'When Cloudflare stops accepting the app\'s sign-in or service token and alerts stop';
+      'When the login gateway stops accepting the app\'s sign-in or fixed credentials and alerts stop';
 
   @override
-  String get edgeSessionBanner => 'Cloudflare session expired';
+  String get edgeSessionBanner => 'Gateway sign-in expired';
 
   @override
-  String get notifEdgeTokenTitle => 'Cloudflare refused the service token';
+  String get notifEdgeTokenTitle => 'Gateway refused the credentials';
 
   @override
   String get notifEdgeTokenBody =>
-      'Alerts are off. Replace the service token to turn them back on.';
+      'Alerts are off. Replace the fixed credentials to turn them back on.';
 
   @override
-  String get edgeTokenBanner => 'Cloudflare refused the service token';
+  String get edgeTokenBanner => 'Gateway refused the credentials';
 
   @override
   String get amsUnloadAll => 'Unload all';
@@ -12162,70 +12094,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get newsPostGone => 'This post is no longer available.';
 
   @override
-  String get usageSectionTitle => 'Usage statistics';
-
-  @override
-  String get usageSwitchTitle => 'Anonymous usage statistics';
-
-  @override
   String get usageSwitchDesc =>
       'Once a day: which screens and buttons you use. No printer names, files or passwords. Off: nothing is sent.';
-
-  @override
-  String get usageDetailsTitle => 'What is sent';
-
-  @override
-  String get usageDetailsSubtitle => 'The list and an example';
-
-  @override
-  String get usagePromptTitle => 'Help improve the app?';
 
   @override
   String get usagePromptBody =>
       'Once a day we send an anonymous record of the screens and buttons that are used. No printer names, files or passwords.';
 
   @override
-  String get usagePromptDetails => 'What exactly is sent';
-
-  @override
-  String get usagePromptAllow => 'I agree';
-
-  @override
-  String get usagePromptDecline => 'No, thanks';
-
-  @override
-  String get usageSentHeader => 'Sent';
-
-  @override
-  String get usageSentScreens => 'Opened screens';
-
-  @override
   String get usageSentScreensEx => 'e.g., Queue';
-
-  @override
-  String get usageSentTaps => 'Pressed buttons';
 
   @override
   String get usageSentTapsEx => 'e.g., Add to queue';
 
   @override
-  String get usageSentWrites => 'Writes the server accepted';
-
-  @override
   String get usageSentWritesEx => 'e.g., Start print';
-
-  @override
-  String get usageSentSystem => 'App and Android version, language';
-
-  @override
-  String get usageSentNote =>
-      'Once a day at most, with no count or time of use.';
-
-  @override
-  String get usageExampleHeader => 'Example: one day';
-
-  @override
-  String get usageNotSentHeader => 'Not sent';
 
   @override
   String get usageNotSentNames => 'Names of printers, files and filaments';
@@ -12234,14 +12117,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get usageNotSentSecrets => 'Server address, passwords and keys';
 
   @override
-  String get usageNotSentDevice => 'Phone model';
-
-  @override
   String get usageSentServer => 'Version of your bambuddy server, numbers only';
-
-  @override
-  String get usageServerNote =>
-      'Counted with Aptabase, open-source software, on the developer\'s own server.';
 
   @override
   String get addPrinterType => 'Printer type';
@@ -13392,4 +13268,126 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get widgetSettingsSave => 'Save';
+
+  @override
+  String get gatewayTitle => 'Login gateway';
+
+  @override
+  String get gatewayBehindTitle => 'This server is behind a login gateway';
+
+  @override
+  String get gatewayRefusedTitle => 'The gateway refused the saved credentials';
+
+  @override
+  String get gatewaySignIn => 'Sign in';
+
+  @override
+  String get gatewaySignInAgain => 'Sign in again';
+
+  @override
+  String get gatewayUseFixed => 'Use fixed credentials';
+
+  @override
+  String get gatewayExpiryNote =>
+      'When the sign-in expires, alerts and widgets stop until you sign in again. Fixed credentials need no sign-in.';
+
+  @override
+  String get gatewayKeyTitle => 'Bambuddy also needs an API key';
+
+  @override
+  String gatewayKeyExplain(String explain) {
+    return 'Fixed credentials only open the gateway. $explain';
+  }
+
+  @override
+  String gatewayFixedFor(String host) {
+    return 'Fixed credentials for $host';
+  }
+
+  @override
+  String gatewaySignedInBy(String host) {
+    return 'Signed in through $host';
+  }
+
+  @override
+  String get gatewayRemove => 'Remove sign-in';
+
+  @override
+  String get gatewayRemoveTitle => 'Remove sign-in?';
+
+  @override
+  String get gatewayWindowFailedCertificate =>
+      'The page did not load. This window does not use your imported certificates; sign in another way.';
+
+  @override
+  String get gatewayWindowSecure => 'Secure connection';
+
+  @override
+  String get gatewayWindowNotSecure => 'Connection is not secure';
+
+  @override
+  String oidcSignIn(String provider) {
+    return 'Sign in with $provider';
+  }
+
+  @override
+  String get setupOr => 'or';
+
+  @override
+  String get oidcNoAccountTitle => 'You have no bambuddy account';
+
+  @override
+  String oidcNoAccountBody(String provider) {
+    return '$provider signed you in, but a bambuddy administrator has to add your account.';
+  }
+
+  @override
+  String get oidcFailed => 'The sign-in did not go through. Try again.';
+
+  @override
+  String get oidcNoExternalUrl =>
+      'bambuddy does not know its own address. An administrator has to set the external URL in its settings.';
+
+  @override
+  String get serverPageTitle => 'Server';
+
+  @override
+  String get addressOwnCertificate => 'Own certificate';
+
+  @override
+  String get addressNothingSet => 'None';
+
+  @override
+  String get serverKeptNote => 'Printers, prints and files stay on the server.';
+
+  @override
+  String get homeWifiFeatures =>
+      'print alerts, home-screen widgets and your watch';
+
+  @override
+  String get homeNetworkNotOnWifi => 'This phone is not on Wi-Fi.';
+
+  @override
+  String get homeNetworkUnreadable =>
+      'The Wi-Fi name could not be read. Type it instead.';
+
+  @override
+  String serverNowOn(String name) {
+    return 'Now on $name';
+  }
+
+  @override
+  String get serverAlreadyAdded => 'This server is already added';
+
+  @override
+  String get serverOpenSaved => 'Open';
+
+  @override
+  String get serverAlertsDesc => 'Alerts from this server';
+
+  @override
+  String get inventoryGroupSpools => 'Group identical spools';
+
+  @override
+  String get inventoryStockByColour => 'Stock by color';
 }

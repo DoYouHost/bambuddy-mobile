@@ -19,6 +19,9 @@ class ScriptedCamera extends HttpOverrides {
   /// The status of `…/snapshot`.
   int snapshot = 404;
 
+  /// A camera that takes the connection and never answers the request.
+  bool silent = false;
+
   /// Every URL a request was opened to, in order.
   final urls = <Uri>[];
 
@@ -65,7 +68,10 @@ class _Client implements HttpClient {
     }
     final body = StreamController<List<int>>();
     _camera.attempts.add(body);
-    return _Request(_Response(_camera.stream, body.stream));
+    return _Request(
+      _Response(_camera.stream, body.stream),
+      silent: _camera.silent,
+    );
   }
 
   @override
@@ -76,12 +82,14 @@ class _Client implements HttpClient {
 }
 
 class _Request implements HttpClientRequest {
-  _Request(this._response);
+  _Request(this._response, {this.silent = false});
 
   final HttpClientResponse _response;
+  final bool silent;
 
   @override
-  Future<HttpClientResponse> close() async => _response;
+  Future<HttpClientResponse> close() =>
+      silent ? Completer<HttpClientResponse>().future : Future.value(_response);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

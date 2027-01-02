@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:bambuddy_mobile/core/models/next_pause.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
@@ -13,6 +14,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers.dart';
+
+/// The id of `http://a`, which the fleet of an older build still spells out.
+const _server = '731f311e';
 
 void main() {
   const channel = MethodChannel('home_widget');
@@ -116,6 +120,44 @@ void main() {
     return jsonDecode((call.arguments as Map)['data'] as String);
   }
 
+  testWidgets('a cover that is gone leaves its room to the words', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('widget_cover');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final picture = File('${dir.path}/there.png')
+      ..writeAsBytesSync(
+        File('assets/icons/cover_placeholder.png').readAsBytesSync(),
+      );
+
+    Future<double> wordsStart(String? cover) async {
+      final printer = {
+        ...(fleet['printers'] as List).first as Map<String, dynamic>,
+        'cover': cover,
+      };
+      // The screen reads its fleet once.
+      await tester.pumpWidget(const SizedBox());
+      await pump(
+        tester,
+        data: {
+          ...fleet,
+          'printers': [printer],
+        },
+      );
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      return tester.getTopLeft(inPreview(printer['file'] as String)).dx;
+    }
+
+    final alone = await wordsStart(null);
+    expect(await wordsStart(picture.path), greaterThan(alone));
+    expect(await wordsStart('${dir.path}/gone.png'), alone);
+  });
+
   testWidgets('saved as opened, the widget follows the one printing', (
     tester,
   ) async {
@@ -146,13 +188,13 @@ void main() {
     );
     await tester.tap(byLogId('widget_settings.save'));
     await tester.pumpAndSettle();
-    expect(saved(), {'printer': 3, 'server': 'http://a', 'theme': 'dark'});
+    expect(saved(), {'printer': 3, 'server': _server, 'theme': 'dark'});
   });
 
   testWidgets('back to the one printing drops the pick', (tester) async {
     await pump(
       tester,
-      initial: const WidgetConfig(printerId: 3, server: 'http://a'),
+      initial: const WidgetConfig(printerId: 3, server: _server),
     );
     expect(inPreview('P1S'), findsOneWidget);
     await pick(tester, 'widget_settings.printer', pl.widgetSettingsAuto);
@@ -163,7 +205,7 @@ void main() {
   });
 
   for (final (what, config) in [
-    ('removed', const WidgetConfig(printerId: 9, server: 'http://a')),
+    ('removed', const WidgetConfig(printerId: 9, server: _server)),
     ('of another server', const WidgetConfig(printerId: 3, server: 'http://b')),
   ]) {
     testWidgets('a printer $what falls back to the one printing', (
@@ -198,13 +240,13 @@ void main() {
     await pump(
       tester,
       noData: true,
-      initial: const WidgetConfig(printerId: 3, server: 'http://a'),
+      initial: const WidgetConfig(printerId: 3, server: _server),
     );
     expect(byLogId('widget_settings.printer'), findsNothing);
     await pick(tester, 'widget_settings.theme_mode', pl.appearanceModeDark);
     await tester.tap(byLogId('widget_settings.save'));
     await tester.pumpAndSettle();
-    expect(saved(), {'printer': 3, 'server': 'http://a', 'theme': 'dark'});
+    expect(saved(), {'printer': 3, 'server': _server, 'theme': 'dark'});
   });
 
   testWidgets('a save under way is not left by either Back', (tester) async {
@@ -262,7 +304,7 @@ void main() {
             tester,
             single: single,
             scale: scale,
-            initial: WidgetConfig(printerId: printer, server: 'http://a'),
+            initial: WidgetConfig(printerId: printer, server: _server),
           );
           expect(tester.takeException(), isNull);
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));

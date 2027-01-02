@@ -65,6 +65,7 @@ void main() {
       builder: textScaled(scale),
       overrides: [
         fakeServerProfileOverride(),
+        inertGroupSpoolsOverride,
         inventoryProvider.overrideWith(
           () => FixedInventory(InventoryState(spools: _spools(spools))),
         ),

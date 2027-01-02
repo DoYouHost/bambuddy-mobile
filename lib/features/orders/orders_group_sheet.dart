@@ -65,11 +65,13 @@ class _GroupSheetState extends ConsumerState<_GroupSheet> {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final providers = ProviderScope.containerOf(context, listen: false);
+    final batches = providers.read(batchRepositoryProvider);
     setState(() => _saving = true);
     try {
-      final batch = await providers
-          .read(batchRepositoryProvider)
-          .create(name: _name.text.trim(), itemIds: _picked.toList());
+      final batch = await batches.create(
+        name: _name.text.trim(),
+        itemIds: _picked.toList(),
+      );
       // The items the batch holds now, not `quantity`, which the server
       // floors at 1: a pick that started or was grouped elsewhere since this
       // list was read is skipped, and all of them can be.
@@ -78,7 +80,7 @@ class _GroupSheetState extends ConsumerState<_GroupSheet> {
         // The server made the batch anyway; with no items and no targets it
         // is hidden from the list, and ungrouping deletes it outright.
         try {
-          await providers.read(batchRepositoryProvider).ungroup(batch.id);
+          await batches.ungroup(batch.id);
         } on AppApiException {
           // The outcome below is what the user has to hear.
         }

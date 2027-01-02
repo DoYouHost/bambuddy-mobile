@@ -4,6 +4,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/endpoints.dart';
+import '../../core/api/gateway_check.dart';
 import '../../core/api/ws_client.dart';
 import '../../core/api/cached_token_service.dart';
 import '../../core/auth/auth_headers.dart';
@@ -12,6 +13,7 @@ import '../../core/models/liveview_camera.dart';
 import '../../core/models/printer_status.dart';
 import '../../core/notifications/hms_catalog.dart';
 import '../../core/notifications/launch_relay.dart';
+import '../../core/network/server_address.dart';
 import '../../core/settings/server_profile.dart';
 import '../../core/widget/widget_cover_cache.dart';
 import '../../core/widget/widget_publisher.dart';
@@ -36,9 +38,11 @@ final wsTokenServiceProvider = Provider<WsTokenService>(
 );
 
 /// Single [WsClient] for active profile. Rebuilt on profile change (old client
-/// then closed). Throws without profile — routes without profile go to /setup anyway.
+/// then closed), but not for the server's other address: it moves there with its
+/// listeners. Throws without profile — routes without profile go to /setup anyway.
 final wsClientProvider = Provider<WsClient>((ref) {
-  final profile = ref.watch(serverProfileProvider);
+  ref.watch(clientKeyProvider);
+  final profile = ref.read(serverProfileProvider);
   if (profile == null) {
     throw StateError('wsClientProvider used without server profile');
   }
@@ -52,22 +56,35 @@ final wsClientProvider = Provider<WsClient>((ref) {
     ref.onDispose(client.dispose);
     return client;
   }
-  final creds = ref.watch(credentialsStoreProvider);
+  final creds = ref.watch(credentialsStoreProvider).forServer(profile.id);
   final auth = ref.watch(authServiceProvider);
   final wsToken = ref.watch(wsTokenServiceProvider);
+  final selector = ref.watch(addressSelectorProvider)!;
   final client = WsClient(
-    url: wsUrlFor(profile.baseUrl),
+    url: wsUrlFor(selector.current.url),
     authHeaders: () => authHeaders(profile.authMode, creds),
     // `?token=` for the handshake (new server); null → header-only fallback.
     queryToken: wsToken.token,
     invalidateQueryToken: wsToken.invalidate,
+    whoAnswered: (presented) => whoAnswered(selector.current.url, presented),
+    onUnreachable: (url) => selector.reportSocketFailure(url, wsUrlFor),
     // Only JWT can refresh via silent re-login; API key is static,
     // server without auth doesn't reject. silentReLogin saves fresh JWT,
     // which authHeaders reads on reconnect.
     refreshAuth: profile.authMode == AuthMode.jwt
-        ? () async => await auth.silentReLogin(profile.baseUrl) != null
+        ? () async =>
+              await auth.silentReLogin(
+                await selector.settledUrl(),
+                serverId: profile.id,
+              ) !=
+              null
         : null,
   );
+  // The stream itself: a provider's listener waits while no screen shows it.
+  final moves = selector.changes.listen(
+    (address) => client.moveTo(wsUrlFor(address.url)),
+  );
+  ref.onDispose(moves.cancel);
   ref.onDispose(client.dispose);
   return client;
 });
@@ -141,7 +158,8 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
     _inTouchSince = null;
     _statusesCurrent = false;
     _cameraSwitchedAt.clear();
-    final profile = ref.watch(serverProfileProvider);
+    ref.watch(clientKeyProvider);
+    final profile = ref.read(serverProfileProvider);
     if (profile == null) return const {};
 
     final client = ref.watch(wsClientProvider);
@@ -232,7 +250,7 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
       WidgetPublisher.publish(
         state,
         systemAppLocalizations(),
-        server: profile.baseUrl,
+        server: profile.id,
         describeHms: HmsCatalog.instance.describe,
         fetchCover: _fetchCover,
       ).catchError((_) {}),
@@ -248,8 +266,9 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
     if (profile == null || cover == null) return Future.value(null);
     final media = ref.read(mediaAuthServiceProvider);
     return WidgetCoverCache.fetch(
+      serverId: profile.id,
       printerId: picked.id,
-      baseUrl: profile.baseUrl,
+      baseUrl: ref.read(serverUrlProvider) ?? profile.baseUrl,
       coverPath: cover,
       dio: ref.read(bareDioProvider),
       auth: media.auth,

@@ -2,6 +2,7 @@ package page.codeberg.morganmlgman.bambuddy_mobile
 
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.webkit.CookieManager
 
 /**
@@ -10,26 +11,31 @@ import android.webkit.CookieManager
  */
 object EdgeCookies {
     /**
-     * The `Cookie` header the WebView would send to [url], HttpOnly cookies included:
-     * Cloudflare Access's `CF_Authorization` is one, and no script in the page can see it.
+     * The `Cookie` header the WebView would send to [url], HttpOnly cookies included: a login
+     * gateway's session is one, and no script in the page can see it.
      * Null when the store holds none.
      */
     fun header(url: String): String? = CookieManager.getInstance().getCookie(url)
 
     /**
-     * Flushed before [done] runs: the store writes to disk in batches, and a process killed
-     * now would bring the cookie back on the next start. The flush blocks on disk, so it runs
-     * off the main thread that the removal reports on, and [done] is posted back to it (a
-     * channel result is answered there).
+     * The store writes to disk in batches: a process killed right after a sign-in would come
+     * back without it (measured, session cookies included). It blocks on disk, so it runs off
+     * the main thread, and [done] is posted back to it (a channel result is answered there).
      */
-    fun clear(done: () -> Unit) {
-        val cookies = CookieManager.getInstance()
+    fun flush(done: () -> Unit) {
         val main = Handler(Looper.getMainLooper())
-        cookies.removeAllCookies {
-            Thread {
-                cookies.flush()
-                main.post(done)
-            }.start()
-        }
+        Thread {
+            try {
+                CookieManager.getInstance().flush()
+            } catch (e: Exception) {
+                // Uncaught on a thread of its own it would end the app, and the caller would wait
+                // for ever: a WebView being updated or switched off throws here.
+                Log.w("EdgeCookies", "cookies not flushed", e)
+            }
+            main.post(done)
+        }.start()
     }
+
+    /** Flushed before [done] runs, or a process killed now would bring the cookies back. */
+    fun clear(done: () -> Unit) = CookieManager.getInstance().removeAllCookies { flush(done) }
 }

@@ -1,7 +1,7 @@
 import 'package:bambuddy_mobile/core/settings/appearance_prefs.dart';
 import 'package:bambuddy_mobile/core/settings/settings_repository.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

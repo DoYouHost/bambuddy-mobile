@@ -10,6 +10,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/api/api_client.dart';
 import 'package:bambuddy_mobile/core/api/capabilities/capability_specs.dart';
 import 'package:bambuddy_mobile/core/api/capabilities/server_identity.dart';
@@ -133,7 +134,7 @@ void defineCapabilityOracle({required String? skip}) {
         final repository = ServerManifestRepository(dio, _MemoryStore());
 
         final loaded = await repository.load(
-          baseUrl: contractBaseUrl,
+          serverId: serverTag(contractBaseUrl),
           flavor: identity.flavor,
           identity: identity,
         );

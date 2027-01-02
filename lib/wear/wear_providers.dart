@@ -42,22 +42,68 @@ class PendingWatchConfig extends Notifier<WatchConfig?> {
   /// later one compared against state the earlier had not written yet and could
   /// skip the change it carried.
   Future<void> adopt(WatchConfig config) => _adopts.run(() async {
+    final settings = ref.read(settingsRepositoryProvider);
+    final tls = ref.read(tlsSlotsProvider.notifier);
+    final id =
+        config.profile.assignedId ??
+        settings.serverIdFor(config.profile.baseUrl);
     // Before the profile, so a failed write never leaves a stored server whose CA,
-    // client certificate or Cloudflare credential is missing. Each part skips
+    // client certificate or gateway credential is missing. Each part skips
     // what is unchanged. The watch has no way to set the last one up itself, so
     // the phone's is the only truth: none pushed clears it.
     await ref
-        .read(tlsIdentityProvider.notifier)
+        .read(addressTlsProvider((serverId: id, local: false)).notifier)
         .setAll(config.ca, config.clientCert, config.edge);
     if (!ref.mounted) return;
-    await ref.read(watchConfigSyncProvider).apply(config);
-    if (!ref.mounted) return;
-    state = null;
-    // Only a changed profile is worth the invalidate: it rebuilds the transport and
-    // disposes the relay's reply listener under a request already on the bridge.
-    if (ref.read(serverProfileProvider) != config.profile) {
-      ref.invalidate(serverProfileProvider);
+    try {
+      await ref.read(watchConfigSyncProvider).apply(config);
+      if (!ref.mounted) return;
+      state = null;
+    } finally {
+      // Also after a secret that was not written: the profile has moved by then.
+      if (ref.mounted) {
+        final stored = settings.loadProfile();
+        tls.install(stored);
+        // Only a changed profile is worth the invalidate: it rebuilds the transport
+        // and disposes the relay's reply listener under a request already on the
+        // bridge.
+        if (ref.read(serverProfileProvider) != stored) {
+          ref.invalidate(serverProfileProvider);
+        }
+      }
     }
+    await _keepOneServer();
+  });
+
+  /// The watch holds one server at a time, and the phone hands another one over
+  /// whole.
+  Future<void> _keepOneServer() async {
+    final selected = ref.read(serverProfileProvider)?.id;
+    for (final server in ref.read(settingsRepositoryProvider).loadServers()) {
+      if (server.id == selected || !ref.mounted) continue;
+      try {
+        await ref.read(serverProfileProvider.notifier).remove(server.id);
+      } on Object {
+        // Out of use all the same: the next start takes the rest.
+      }
+    }
+  }
+
+  /// Leaves the servers in [ids], which the phone has signed out of: an offer of
+  /// one is withdrawn, and the one this watch is on is cleared. Queued with
+  /// [adopt], so a config that came first is not written after this.
+  Future<void> leave(Set<String> ids) => _adopts.run(() async {
+    if (!ref.mounted) return;
+    if (ids.contains(state?.profile.assignedId)) state = null;
+    final leaving = ids.contains(ref.read(serverProfileProvider)?.id);
+    // One left over from before would be selected once this one is gone.
+    await _keepOneServer();
+    if (!leaving || !ref.mounted) return;
+    if (ref.read(settingsRepositoryProvider).loadServers().length > 1) {
+      // The phone's list stays on the Data Layer: the next start tries again.
+      throw StateError('a server left over was not removed');
+    }
+    await ref.read(serverProfileProvider.notifier).clear();
   });
 
   final _adopts = SerialQueue();
@@ -85,7 +131,10 @@ final wearTransportProvider = Provider<HybridWearTransport>((ref) {
   if (profile != null && profile.isDemo) {
     return HybridWearTransport.restOnly(rest());
   }
-  final relay = RelayTransport(ref.watch(watchConnectivityProvider));
+  final relay = RelayTransport(
+    ref.watch(watchConnectivityProvider),
+    server: profile?.id,
+  );
   ref.onDispose(relay.dispose);
   return HybridWearTransport(
     relay: relay,
@@ -143,6 +192,9 @@ class WearFleetNotifier extends AsyncNotifier<WearFleet> {
   /// Activity needs the fleet, at [backgroundInterval] (docs/30-wear-fleet-poll.md, "Background").
   bool _background = false;
 
+  /// Whether the last build had a server to ask.
+  bool _hadServer = false;
+
   static const backgroundInterval = Duration(minutes: 5);
 
   /// Whether [epoch] is still the run this notifier is doing.
@@ -159,6 +211,9 @@ class WearFleetNotifier extends AsyncNotifier<WearFleet> {
     // Watched: switching the server empties the state and re-reads the cache for the
     // new URL.
     final profile = ref.watch(serverProfileProvider);
+    // Just signed out of: asked without a server, the phone answers for its own.
+    if (profile == null && _hadServer) return const WearFleet(printers: []);
+    _hadServer = profile != null;
     final cached = ref.read(wearFleetCacheProvider).load(profile);
     if (cached != null) {
       // Painted at once, refreshed underneath through a zero-length timer, since the

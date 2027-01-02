@@ -80,8 +80,6 @@ class _TimelapseEditorScreenState extends ConsumerState<TimelapseEditorScreen> {
     try {
       final source = await timelapseSource(ref, widget.archiveId);
       if (source == null || !mounted) return;
-      await checkEdgeAccess(ref.read(bareDioProvider), source);
-      if (!mounted) return;
       controller = await timelapsePlayer(source);
       if (!mounted) {
         // Left while the bridge started: nobody will watch it.

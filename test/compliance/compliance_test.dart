@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:bambuddy_mobile/core/settings/home_networks.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The Google Play requirements a source file can answer, so a change that
@@ -36,8 +37,14 @@ void main() {
       ).allMatches(read(doc)))
         m.group(1)!: (source: m.group(2)!, watch: m.group(4) == 'yes'),
     };
-    final declared = permissions(read(phoneManifest), removed: false);
+    final shared = permissions(read(phoneManifest), removed: false);
+    final phoneOnly = permissions(read(mobileManifest), removed: false);
+    final declared = {...shared, ...phoneOnly};
     final stripped = permissions(read(wearManifest), removed: true);
+    final onWatch = {
+      ...shared.difference(stripped),
+      ...permissions(read(wearManifest), removed: false),
+    };
 
     test('the table was found', () => expect(rows, isNotEmpty));
 
@@ -62,11 +69,22 @@ void main() {
     test('the watch column is what the watch manifest leaves in', () {
       for (final name in declared) {
         expect(
-          !stripped.contains(name),
+          onWatch.contains(name),
           rows[name]!.watch,
           reason: '$name: watch column in $doc',
         );
       }
+    });
+
+    test('the watch gets no location, nor the Wi-Fi state a plugin brings', () {
+      expect(onWatch.where((name) => name.contains('LOCATION')), isEmpty);
+      expect(stripped, contains('ACCESS_WIFI_STATE'));
+      expect(phoneOnly, {
+        'ACCESS_COARSE_LOCATION',
+        'ACCESS_FINE_LOCATION',
+        'ACCESS_BACKGROUND_LOCATION',
+        'ACCESS_WIFI_STATE',
+      });
     });
   });
 
@@ -81,6 +99,40 @@ void main() {
           continue;
         }
         expect(tag, contains('android:exported='), reason: '$path: $tag');
+      }
+    }
+  });
+
+  test('the sign-in cookies and the home networks stay out of the backup, the '
+      'rest does not', () {
+    final manifest = read(phoneManifest);
+    expect(manifest, isNot(contains('android:allowBackup')));
+    for (final (attribute, file, parts) in [
+      (
+        'dataExtractionRules',
+        'data_extraction_rules',
+        ['cloud-backup', 'device-transfer'],
+      ),
+      ('fullBackupContent', 'full_backup_content', ['full-backup-content']),
+    ]) {
+      expect(manifest, contains('android:$attribute="@xml/$file"'));
+      final rules = read('android/app/src/main/res/xml/$file.xml');
+      for (final part in parts) {
+        final body = RegExp(
+          '<$part>(.*?)</$part>',
+          dotAll: true,
+        ).firstMatch(rules)?.group(1);
+        expect(
+          RegExp(
+            r'<(include|exclude)[^>]*>',
+          ).allMatches(body ?? '').map((m) => m.group(0)),
+          [
+            '<exclude domain="root" path="app_webview"/>',
+            '<exclude domain="sharedpref" '
+                'path="${PrefsHomeNetworks.fileName}.xml"/>',
+          ],
+          reason: '$file: $part',
+        );
       }
     }
   });

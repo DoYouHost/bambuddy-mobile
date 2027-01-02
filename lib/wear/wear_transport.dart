@@ -21,7 +21,8 @@ import '../data/smart_plugs_repository.dart';
 import '../data/watch_queue_gateway.dart';
 
 /// The phone is definitely NOT executing the request (not reachable, send
-/// failed, or it replied "unconfigured") — safe to retry over REST.
+/// failed, or it replied "unconfigured" or "other-server") — safe to retry over
+/// REST.
 class WearRelayUnreachable implements Exception {
   @override
   String toString() => 'Phone unreachable';
@@ -218,12 +219,16 @@ const wearQueueTimeout = Duration(seconds: 15);
 class RelayTransport implements WearTransport {
   RelayTransport(
     this._watch, {
+    this.server,
     this.timeout = const Duration(seconds: 4),
     this.wakeTimeout = wearRpcWakeTimeout,
     this.channelTimeout = const Duration(seconds: 2),
   });
 
   final WatchConnectivity _watch;
+
+  /// [WearRpcRequest.server] of every request.
+  final String? server;
   final Duration timeout;
 
   /// Deadline for the two platform-channel calls below, which are the only
@@ -313,6 +318,7 @@ class RelayTransport implements WearTransport {
       jobId: jobId,
       plugId: plugId,
       args: args,
+      server: server,
     );
     final pending = _PendingCall();
     _pending[req.id] = pending;
@@ -342,8 +348,11 @@ class RelayTransport implements WearTransport {
     }
     if (!res.ok) {
       final code = res.error ?? 'unknown';
-      // Phone has no server profile → it never touched the server.
-      if (code == 'phone-unconfigured') throw WearRelayUnreachable();
+      // Phone has no server profile, or is on another server than the watch →
+      // it never touched the watch's server.
+      if (code == 'phone-unconfigured' || code == 'other-server') {
+        throw WearRelayUnreachable();
+      }
       // Same shape the REST path throws, so the UI label stays "Queue empty".
       if (code == 'empty-queue') throw StateError('empty-queue');
       throw WearRelayRemoteError(code, reason: res.reason);

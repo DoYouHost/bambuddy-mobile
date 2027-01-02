@@ -6,6 +6,7 @@ import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/data/inventory_source.dart';
 import 'package:bambuddy_mobile/features/inventory/inventory_providers.dart';
+import 'package:bambuddy_mobile/features/inventory/spool_grouping.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,6 +107,56 @@ void main() {
         expect(listed.material, 'PLA');
         expect(listed.labelWeight, 1000);
         expect(listed.remainingWeight, 700);
+      },
+    );
+
+    test(
+      'a gradient and a stand-in colour name keep two spools apart',
+      () async {
+        // Both filaments are made in Spoolman itself: the backend has no write
+        // for a gradient, and the flag is about a filament nobody named a
+        // colour for.
+        final spoolman = Dio(
+          BaseOptions(baseUrl: '$contractSpoolmanUrl/api/v1'),
+        );
+        addTearDown(spoolman.close);
+        Future<int> post(String path, Map<String, dynamic> body) async =>
+            (await spoolman.post<Map<String, dynamic>>(
+                  path,
+                  data: body,
+                )).data!['id']
+                as int;
+        Future<int> spoolOf(Map<String, dynamic> colour) async {
+          final filament = await post('/filament', {
+            'name': 'Silk+',
+            'material': 'PLA',
+            'density': 1.24,
+            'diameter': 1.75,
+            'weight': 1000,
+            ...colour,
+          });
+          addTearDown(() => spoolman.delete<dynamic>('/filament/$filament'));
+          final spool = await post('/spool', {'filament_id': filament});
+          addTearDown(() => source.deleteSpool(spool));
+          return spool;
+        }
+
+        final red = await spoolOf({
+          'multi_color_hexes': 'FF0000,00FF00',
+          'multi_color_direction': 'coaxial',
+        });
+        final blue = await spoolOf({
+          'multi_color_hexes': 'FF0000,0000FF',
+          'multi_color_direction': 'coaxial',
+        });
+
+        final shelf = {for (final s in await source.fetchSpools()) s.id: s};
+        expect(shelf[red]!.extraColors, 'FF0000,00FF00');
+        expect(shelf[red]!.colorNameIsSynthesized, isTrue);
+        expect(
+          groupSpools([shelf[red]!, shelf[blue]!], isAssigned: (_) => false),
+          hasLength(2),
+        );
       },
     );
 

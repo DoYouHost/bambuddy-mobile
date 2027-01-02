@@ -71,6 +71,7 @@ MORE
 • Home-screen widget with printer status and a quick spool-scan shortcut
 • Share a MakerWorld link to Bambuddy from any app
 • Versions of a file grouped on one card
+• Optional local address for your home Wi-Fi
 • Wear OS companion: check status, control prints, manage the queue and switch smart plugs from your watch
 
 PRIVACY
@@ -81,6 +82,11 @@ account. Your credentials are stored in encrypted, Keystore-backed storage on yo
 and are only ever sent to your own server. If you choose to report a bug from inside the
 app, your description and a diagnostic log — which you read through first — are published
 as a public GitHub issue. No report is sent unless you send it yourself.
+
+Location access is optional and asked for only when you add a home network. It lets print
+alerts, home-screen widgets and your watch use your server's home address even when the app is
+closed or not in use. The app reads only the Wi-Fi name. This access is not used to find or
+send your location.
 
 OPEN SOURCE
 Bambuddy mobile is free software under the AGPL-3.0 license.
@@ -148,6 +154,7 @@ WIĘCEJ
 • Widget na ekran główny
 • Udostępnianie linku z MakerWorld do Bambuddy z dowolnej aplikacji
 • Wersje pliku zgrupowane na jednej karcie
+• Opcjonalny adres lokalny w domowym Wi-Fi
 • Wersja na Wear OS: stan, wydruki, kolejka i gniazdka smart z zegarka
 
 PRYWATNOŚĆ
@@ -158,6 +165,12 @@ trzymane są w szyfrowanym magazynie (Keystore) na urządzeniu i trafiają wył�
 serwer. Jeśli sam zgłosisz błąd z aplikacji, Twój opis i dziennik diagnostyczny — który
 wcześniej przeglądasz — trafiają jako publiczne zgłoszenie na GitHubie. Żadne zgłoszenie
 nie jest wysyłane bez Twojej decyzji.
+
+Dostęp do lokalizacji jest opcjonalny i potrzebny dopiero po dodaniu domowej sieci. Dzięki
+niemu powiadomienia o wydrukach, widżety na ekranie głównym i zegarek mogą korzystać
+z domowego adresu serwera, także gdy aplikacja jest zamknięta lub nieużywana. Aplikacja
+odczytuje tylko nazwę Wi-Fi. Ten dostęp nie służy do ustalania ani wysyłania Twojej
+lokalizacji.
 
 OPEN SOURCE (AGPL-3.0):
 https://github.com/DoYouHost/bambuddy-mobile
@@ -197,7 +210,7 @@ Server nicht hat, blendet die App aus.
 DRUCKER ÜBERWACHEN
 • Live-Druckerstatus: Zustand, Fortschritt, Schicht, ETA und Temperaturen
 • Live-Kamerabild
-• Dauerhafte Benachrichtigung während des Drucks, um stets den Status zu sehen
+• Dauerhafte Benachrichtigung während des Drucks
 • Konfigurierbare Benachrichtigungen für Druckereignisse und Hardware-Fehler (HMS)
 
 DRUCKER STEUERN
@@ -227,6 +240,7 @@ WEITERES
 • Startbildschirm-Widget mit Druckerstatus und Schnellzugriff auf den Spulenscan
 • MakerWorld-Link aus jeder App an Bambuddy teilen
 • Versionen einer Datei auf einer Karte gruppiert
+• Optionale lokale Adresse für dein Heim-WLAN
 • Wear-OS-Begleiter: Status prüfen, Drucke steuern, Warteschlange verwalten und smarte Steckdosen schalten – direkt von der Uhr
 
 DATENSCHUTZ
@@ -239,13 +253,15 @@ entscheidest, einen Fehler aus der App zu melden, werden deine Beschreibung und 
 Diagnoseprotokoll — das du vorher einsehen kannst — als öffentliches GitHub-Issue
 veröffentlicht. Ohne deine Entscheidung wird kein Bericht übertragen.
 
+Standortzugriff: optional, nur für ein Heimnetz. Damit können
+Druckbenachrichtigungen, Startbildschirm-Widgets und deine Uhr die Heimadresse deines Servers
+nutzen, auch wenn die App geschlossen ist oder nicht verwendet wird. Die App liest nur den
+WLAN-Namen. Dieser Zugriff dient nicht dazu, deinen Standort zu ermitteln oder zu senden.
+
 OPEN SOURCE (AGPL-3.0)
-Bambuddy mobile ist freie Software unter der AGPL-3.0-Lizenz.
 Quellcode: https://github.com/DoYouHost/bambuddy-mobile
 
-„Bambu Lab“ und „Bambu“ sind Marken ihrer jeweiligen Inhaber. Bambuddy mobile ist eine
-unabhängige, von der Community entwickelte Begleit-App und steht in keiner Verbindung
-zu Bambu Lab.
+„Bambu Lab“ und „Bambu“ sind Marken ihrer jeweiligen Inhaber.
 ```
 
 ---
@@ -263,8 +279,7 @@ Bambuddy mobile es una app de Android y Wear OS para supervisar y controlar impr
 Bambu Lab a través de tu propio servidor «bambuddy» autoalojado. Funciona con las impresoras
 Bambu Lab que admita tu servidor, incluidas las series X1, P1, A1, H2 y P2.
 
-Es una app no oficial y de código abierto. NO es una aplicación oficial de Bambu Lab y no
-está afiliada ni respaldada por Bambu Lab.
+Es una app no oficial y de código abierto, sin afiliación ni respaldo de Bambu Lab.
 
 IMPORTANTE: Bambuddy mobile requiere tu propio servidor bambuddy en funcionamiento. No se
 conecta por sí sola a la nube de Bambu Lab y no funcionará sin un servidor al que
@@ -278,7 +293,7 @@ servidor no tiene, la app lo oculta.
 MONITORIZACIÓN
 • Estado de la impresora en directo: estado, progreso, capa, tiempo restante (ETA) y temperaturas
 • Vista en directo de la cámara
-• Notificación permanente durante la impresión para saber siempre qué ocurre
+• Notificación permanente durante la impresión
 • Alertas configurables para eventos de impresión y errores de hardware (HMS)
 
 CONTROL
@@ -308,7 +323,8 @@ MÁS
 • Widget para la pantalla de inicio con estado de la impresora y acceso rápido al escaneo de bobinas
 • Compartir un enlace de MakerWorld con Bambuddy desde cualquier app
 • Versiones de un archivo agrupadas en una sola tarjeta
-• App para Wear OS: consulta el estado, controla las impresiones, gestiona la cola y los enchufes inteligentes desde tu reloj
+• Dirección local opcional para el wifi de casa
+• App para Wear OS: estado, impresiones, cola y enchufes inteligentes desde tu reloj
 
 PRIVACIDAD
 En el uso cotidiano, Bambuddy mobile trabaja con el servidor bambuddy que configures.
@@ -320,13 +336,15 @@ notificar un error desde la app, tu descripción y un registro de diagnóstico �
 revisar antes — se publican como una incidencia abierta en GitHub. No se envía ningún
 informe sin tu decisión.
 
+El acceso a la ubicación es opcional, solo si añades una red de casa. Con él, las
+alertas de impresión, los widgets de la pantalla de inicio y tu reloj pueden usar la dirección
+doméstica del servidor incluso cuando la app está cerrada o no se usa. La app solo lee el
+nombre del wifi. Este acceso no se usa para averiguar ni enviar tu ubicación.
+
 OPEN SOURCE (AGPL-3.0)
-Bambuddy mobile es software libre bajo licencia AGPL-3.0.
 Código fuente: https://github.com/DoYouHost/bambuddy-mobile
 
-«Bambu Lab» y «Bambu» son marcas comerciales de sus respectivos propietarios. Bambuddy
-mobile es una aplicación independiente desarrollada por la comunidad y no está afiliada
-a Bambu Lab.
+«Bambu Lab» y «Bambu» son marcas comerciales de sus respectivos propietarios.
 ```
 
 ---
@@ -345,8 +363,7 @@ imprimantes 3D Bambu Lab via votre propre serveur « bambuddy » auto-hébergé.
 avec les imprimantes Bambu Lab prises en charge par votre serveur, dont les séries X1, P1,
 A1, H2 et P2.
 
-C'est une application open source non officielle : ce n'est PAS une application officielle
-de Bambu Lab et elle n'est ni affiliée à Bambu Lab ni approuvée par celle-ci.
+Application open source non officielle, ni affiliée à Bambu Lab ni approuvée par celle-ci.
 
 IMPORTANT : Bambuddy mobile nécessite votre propre serveur bambuddy en fonctionnement.
 L'application ne se connecte pas au cloud Bambu Lab de manière autonome et ne fonctionnera
@@ -359,7 +376,7 @@ OctoPrint, PrusaLink, Prusa Connect et Elegoo. Ce que ce serveur n'a pas est mas
 SURVEILLANCE
 • État de l'imprimante en direct : statut, progression, couche, temps restant (ETA) et températures
 • Vue en direct de la caméra
-• Notification persistante pendant l'impression pour suivre l'avancement en temps réel
+• Notification persistante pendant l'impression
 • Alertes configurables pour les événements d'impression et les erreurs matérielles (HMS)
 
 CONTRÔLE
@@ -373,7 +390,7 @@ CONTRÔLE
 
 GESTION DU FILAMENT ET DU MATÉRIEL
 • Suivi de l'inventaire des bobines et assignation aux emplacements AMS
-• Scanner les codes QR des bobines avec l'appareil photo pour y accéder directement
+• Scanner les codes QR des bobines
 • Contrôle des prises connectées et suivi de la puissance
 • Suivi de la maintenance avec rappels
 • Lecture des tags NFC des bobines
@@ -385,11 +402,12 @@ AUTRES FONCTIONNALITÉS
 • Archives d'impression et statistiques
 • Bibliothèque de fichiers avec import depuis MakerWorld et Manyfold
 • Vue d'ensemble des projets, plateaux et pièces
-• Mode mural : affichage paysage permanent pour téléphone ou tablette sur support — vignettes avec caméra en direct et statut, panneau latéral des erreurs actives et file d'attente, avec maintien de l'écran allumé
-• Widget pour l'écran d'accueil avec statut de l'imprimante et raccourci pour scanner une bobine
+• Mode mural : affichage paysage permanent pour téléphone ou tablette sur support — vignettes avec caméra en direct et statut, panneau latéral des erreurs actives et file d'attente
+• Widget d'écran d'accueil : statut et scan de bobine
 • Partager un lien MakerWorld vers Bambuddy depuis n'importe quelle application
 • Versions d'un fichier regroupées sur une carte
-• Application Wear OS : état, impressions, file d'attente et prises connectées depuis votre montre
+• Adresse locale facultative pour le Wi-Fi domestique
+• Application Wear OS : état, impressions, file d'attente et prises depuis votre montre
 
 CONFIDENTIALITÉ
 Lors de son utilisation, Bambuddy mobile travaille avec le serveur bambuddy que vous
@@ -401,12 +419,15 @@ propre serveur. Si vous choisissez de signaler une anomalie depuis l'application
 description et un journal de diagnostic — que vous consultez d'abord — sont publiés sous
 forme de ticket GitHub public. Aucun rapport n'est envoyé sans votre décision.
 
+L'accès à la position est facultatif et ne sert que si vous ajoutez un réseau domestique. Avec
+lui, les alertes d'impression, les widgets d'écran d'accueil et votre montre utilisent
+l'adresse domestique du serveur même quand l'application est fermée ou inutilisée. Elle ne lit
+que le nom du Wi-Fi. Cet accès ne sert ni à déterminer ni à envoyer votre position.
+
 OPEN SOURCE (AGPL-3.0)
-Bambuddy mobile est un logiciel libre sous licence AGPL-3.0.
 Source : https://github.com/DoYouHost/bambuddy-mobile
 
-« Bambu Lab » et « Bambu » sont des marques de leur propriétaire respectif. Bambuddy
-mobile est une application communautaire indépendante et n'est pas affiliée à Bambu Lab.
+« Bambu Lab » et « Bambu » sont des marques de leur propriétaire respectif.
 ```
 
 ---
@@ -487,6 +508,7 @@ OctoPrint、PrusaLink、Prusa Connect 和 Elegoo。该服务器没有的功能�
 • 主屏幕小组件，显示打印机状态并提供扫描料盘的快捷入口
 • 在任意应用中把 MakerWorld 链接分享给 Bambuddy
 • 同一文件的多个版本归并在一张卡片上
+• 可选：为家庭 Wi-Fi 设置本地地址
 • Wear OS 伴生应用：在手表上查看状态、控制打印、管理队列并切换智能插座
 
 隐私
@@ -495,6 +517,9 @@ DoYouHost 资讯（可以关闭），并且只有在你同意后才发送匿名�
 你的凭据以加密形式保存在设备基于 Keystore 的存储中，只会发送给你自己的服务器。如果你选择
 在应用内提交问题反馈，你所写的描述与一份诊断日志（你可以先自行查看）会作为公开的 GitHub
 issue 发布。除非你决定发送，否则不会提交任何反馈。
+
+位置权限是可选的，仅在你添加家庭网络时才需要。有了它，打印提醒、主屏幕小组件和你的手表在应用已关闭或
+未在使用时也能使用服务器的家庭地址。应用只读取 Wi-Fi 名称。此权限不会用于确定或发送你的位置。
 
 开源
 Bambuddy mobile 是遵循 AGPL-3.0 许可证的自由软件。
@@ -563,6 +588,7 @@ E MAIS
 • Widget para o ecrã principal com o estado da impressora e um atalho para ler bobinas
 • Partilhe uma ligação do MakerWorld com o Bambuddy a partir de qualquer aplicação
 • Versões de um ficheiro agrupadas num só cartão
+• Endereço local opcional para o Wi-Fi de casa
 • Companheiro para Wear OS: veja o estado, controle as impressões, gira a fila e as tomadas inteligentes no relógio
 
 PRIVACIDADE
@@ -574,12 +600,15 @@ Keystore, e só são enviadas ao seu próprio servidor. Se decidir comunicar um 
 partir da aplicação, a sua descrição e um registo de diagnóstico — que lê antes — são
 publicados como um issue público no GitHub. Nenhum relatório é enviado sem a sua decisão.
 
-CÓDIGO ABERTO
-O Bambuddy mobile é software livre sob a licença AGPL-3.0.
-Código-fonte: https://github.com/DoYouHost/bambuddy-mobile
+O acesso à localização é opcional, só pedido se adicionar uma rede de casa. Com ele, os
+alertas de impressão, os widgets do ecrã principal e o relógio podem usar o endereço de casa
+do servidor mesmo quando a app está fechada ou não está a ser utilizada. A app lê apenas o
+nome do Wi-Fi. Este acesso não serve para determinar nem enviar a sua localização.
 
-"Bambu Lab" e "Bambu" são marcas comerciais dos respetivos proprietários. O Bambuddy mobile
-é uma aplicação independente, feita pela comunidade, e não está associada à Bambu Lab.
+CÓDIGO ABERTO
+Código-fonte (AGPL-3.0): https://github.com/DoYouHost/bambuddy-mobile
+
+"Bambu Lab" e "Bambu" são marcas comerciais dos respetivos proprietários.
 ```
 
 ---
@@ -641,6 +670,7 @@ E MAIS
 • Widget para a tela inicial com o status da impressora e um atalho para escanear bobinas
 • Compartilhe um link do MakerWorld com o Bambuddy de qualquer app
 • Versões de um arquivo agrupadas em um só cartão
+• Endereço local opcional para o Wi-Fi de casa
 • Companheiro para Wear OS: veja o status, controle as impressões, gerencie a fila e as tomadas inteligentes pelo relógio
 
 PRIVACIDADE
@@ -652,12 +682,15 @@ criptografado com Keystore, e só são enviadas ao seu próprio servidor. Se voc
 relatar um erro pelo app, sua descrição e um log de diagnóstico — que você lê antes — são
 publicados como um issue público no GitHub. Nenhum relatório é enviado sem a sua decisão.
 
-CÓDIGO ABERTO
-O Bambuddy mobile é software livre sob a licença AGPL-3.0.
-Código-fonte: https://github.com/DoYouHost/bambuddy-mobile
+O acesso à localização é opcional e só é pedido se você adicionar uma rede de casa. Com ele,
+os alertas de impressão, os widgets da tela inicial e o relógio podem usar o endereço de casa
+do servidor mesmo quando o app está fechado ou não está em uso. O app lê apenas o nome do
+Wi-Fi. Esse acesso não serve para descobrir nem enviar sua localização.
 
-"Bambu Lab" e "Bambu" são marcas registradas de seus respectivos proprietários. O Bambuddy
-mobile é um app independente, feito pela comunidade, e não tem vínculo com a Bambu Lab.
+CÓDIGO ABERTO
+Código-fonte (AGPL-3.0): https://github.com/DoYouHost/bambuddy-mobile
+
+"Bambu Lab" e "Bambu" são marcas registradas de seus respectivos proprietários.
 ```
 
 ---
@@ -710,6 +743,7 @@ Další možnosti
 • Nástěnný režim: trvale zapnutý přehled na šířku pro telefon či tablet ve stojánku,
   živá kamera, dlaždice stavů a boční panel s aktivními chybami a tiskovou frontou
 • Widget na domovské obrazovce se stavem tiskárny a zkratkou ke skenování cívek
+• Volitelná místní adresa pro domácí Wi-Fi
 • Doprovodná aplikace pro Wear OS: sledování stavu a ovládání tisku z hodinek
 
 Soukromí
@@ -720,6 +754,11 @@ Přihlašovací údaje ukládá do šifrovaného úložiště chráněného Andr
 zařízení a posílá je pouze vašemu serveru. Pokud se rozhodnete nahlásit chybu z aplikace,
 váš popis a diagnostický záznam, který si předem přečtete, budou zveřejněny jako veřejné
 hlášení na GitHubu. Žádné hlášení se neodešle, dokud se k tomu sami nerozhodnete.
+
+Přístup k poloze je volitelný a potřebný jen po přidání domácí sítě. Díky němu mohou
+upozornění na tisk, widgety na domovské obrazovce a vaše hodinky používat domácí adresu
+serveru, i když je aplikace zavřená nebo se nepoužívá. Aplikace čte jen název Wi-Fi. Tento
+přístup neslouží ke zjišťování ani odesílání vaší polohy.
 
 Otevřený zdrojový kód
 Bambuddy mobile je svobodný software pod licencí AGPL-3.0.

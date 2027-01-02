@@ -35,7 +35,11 @@ class FinishPhotoNotifier {
   /// reuses the original row), so the print that just ended can sit behind
   /// anything created since — see [runForAlert].
   final Future<List<Archive>> Function(int printerId) _recentArchives;
-  final Future<AlertPicture?> Function(int archiveId, String filename)
+  final Future<AlertPicture?> Function(
+    int printerId,
+    int archiveId,
+    String filename,
+  )
   _fetchPicture;
   final NotificationService _notifications;
   final FinishAlertMemory _memory;
@@ -192,7 +196,7 @@ class FinishPhotoNotifier {
     PostedAlert alert,
   ) async {
     if (await _gone(archiveId, alert)) return;
-    final picture = await _fetchPicture(archiveId, filename);
+    final picture = await _fetchPicture(alert.printerId, archiveId, filename);
     if (picture == null) {
       // Kept in memory on purpose: the next poll (or the upgraded shot's own
       // frame) is another chance at the same notification.

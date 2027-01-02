@@ -14,6 +14,7 @@ import '../../core/ams/job_cost.dart';
 import '../../core/app_context.dart';
 import '../../core/format/datetime_format.dart';
 import '../../core/format/filament_colour.dart';
+import '../../core/format/duration_format.dart';
 import '../../core/models/available_filament.dart';
 import '../../core/models/calibration_option.dart';
 import '../../core/models/cost_center.dart';
@@ -27,6 +28,7 @@ import '../../core/models/queue_item.dart';
 import '../../core/settings/print_options.dart';
 import '../../core/printers/gcode_compat.dart';
 import '../../core/api/api_exceptions.dart';
+import '../../core/same_server.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../data/queue_repository.dart';
 import '../../l10n/app_localizations.dart';
@@ -487,6 +489,20 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     );
   }
 
+  /// How long the plate the form is set to takes. A job with versions prints one
+  /// file of several, so the server's own estimate for it stands.
+  String? _timeLabel(AppLocalizations l10n) {
+    final item = widget.item;
+    final source = _plateSource;
+    if (item.isCrossModel || source == null) return queueTimeLabel(l10n, item);
+    final seconds = ref
+        .watch(plateListProvider(source))
+        .value
+        ?.estimateFor(_plateId ?? 1, fileSeconds: item.printTimeSeconds)
+        .seconds;
+    return seconds == null ? null : formatSeconds(l10n, seconds);
+  }
+
   // --- Header (print job name + thumbnail) ---
   Widget _header(AppLocalizations l10n, DashTokens t) {
     final it = widget.item;
@@ -501,7 +517,15 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l10n.queueEditPrintJob, style: t.micro),
+              // Shrinks rather than wraps: the time arrives after the plates and
+              // must not push the form down.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  [l10n.queueEditPrintJob, ?_timeLabel(l10n)].join(' · '),
+                  style: t.micro,
+                ),
+              ),
               const SizedBox(height: DashSpace.xs),
               Text(
                 it.displayName,
@@ -2147,16 +2171,17 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       return;
     }
 
+    final sameServer = providers.sameServer();
     _heldForReview = ref.read(awaitingReviewProvider);
     setState(() => _saving = true);
     try {
       _logGcodeInjection();
       await _readFileForOverrides();
-      if (!mounted) return;
+      if (!mounted || !sameServer()) return;
       _sentTrays = null;
       _sentMapping = _modelMode || !pickedTarget ? null : await _matchMapping();
       // Left while the file was read or the mapping matched: nothing to read the form from.
-      if (!mounted) return;
+      if (!mounted || !sameServer()) return;
 
       final result = await ref
           .read(queueProvider.notifier)

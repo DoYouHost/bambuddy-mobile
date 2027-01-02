@@ -101,7 +101,9 @@ class _SpoolScannerScreenState extends ConsumerState<SpoolScannerScreen>
     // Last time was NFC and the phone has not said yet whether it has any:
     // starting the camera for that moment would only be undone.
     if (status == null && _nfc) {
-      return const Scaffold(backgroundColor: Colors.black);
+      return const DashBackground(
+        child: Scaffold(backgroundColor: Colors.transparent),
+      );
     }
     final switcher = hasNfc ? _ModeSwitch(nfc: _nfc, onChanged: _choose) : null;
     if (switcher != null && _nfc) {
@@ -120,7 +122,7 @@ class _SpoolScannerScreenState extends ConsumerState<SpoolScannerScreen>
   }
 }
 
-/// Camera | NFC, on the scanner's fixed dark ground whatever the app's theme.
+/// Camera | NFC.
 class _ModeSwitch extends StatelessWidget {
   const _ModeSwitch({required this.nfc, required this.onChanged});
 
@@ -130,8 +132,9 @@ class _ModeSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Theme(
-      data: buildDashThemeData(Brightness.dark, brand: bambuddyBrand),
+    return SafeArea(
+      top: false,
+      bottom: false,
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: DashSpace.gutter,

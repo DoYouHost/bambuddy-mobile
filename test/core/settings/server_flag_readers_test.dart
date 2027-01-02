@@ -146,6 +146,7 @@ void main() {
         );
         addTearDown(container.dispose);
 
+        container.listen(gate, (_, _) {});
         expect(container.read(serverSettingsProvider.future), throwsStateError);
         await pumpEventQueue();
         expect(container.read(gate).hasError, isTrue);
@@ -236,6 +237,7 @@ void main() {
     final container = containerWith();
     final gate = serverGate<bool>((s) => s['flag'] == true);
     final value = serverValue<int>((s) => (s['limit'] as num?)?.toInt() ?? 50);
+    container.listen(gate, (_, _) {});
     answer.complete(const {});
     await container.read(serverSettingsProvider.future);
 

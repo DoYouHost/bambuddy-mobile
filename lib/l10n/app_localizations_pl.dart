@@ -2050,12 +2050,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get serverRequiresAuth => 'Serwer wymaga uwierzytelnienia';
 
   @override
-  String get authModeApiKey => 'Klucz API (zalecane)';
-
-  @override
-  String get authModeLogin => 'Login i hasło';
-
-  @override
   String get apiKeyExplain =>
       'Klucz API nie wygasa i ma ograniczone uprawnienia — utwórz go na serwerze: Settings → API Keys.';
 
@@ -10825,113 +10819,51 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get errEdgeAccessRequired => 'Serwer jest za Cloudflare Access';
+  String get errEdgeAccessRequired => 'Serwer jest za bramką logowania';
 
   @override
   String get errEdgeAccessRejected =>
-      'Cloudflare Access nie przyjął zapisanych danych dostępu';
-
-  @override
-  String get edgeAccessTitle => 'Cloudflare Access';
+      'Bramka logowania odrzuciła zapisane logowanie lub stałe dane';
 
   @override
   String get edgeAccessSetUp => 'Skonfiguruj';
-
-  @override
-  String get edgeAccessServiceToken => 'Token usługi';
-
-  @override
-  String get edgeAccessServiceTokenHint =>
-      'Działa w tle, więc powiadomienia i zegarek nadal działają.';
-
-  @override
-  String get edgeAccessClientId => 'Identyfikator klienta';
-
-  @override
-  String get edgeAccessClientSecret => 'Sekret klienta';
-
-  @override
-  String edgeAccessFor(String host) {
-    return 'Dla $host';
-  }
-
-  @override
-  String edgeAccessConfigured(String host) {
-    return 'Token usługi dla $host';
-  }
-
-  @override
-  String get edgeAccessSave => 'Zapisz';
-
-  @override
-  String get edgeAccessRemove => 'Usuń';
-
-  @override
-  String get edgeAccessRemoveTitle => 'Usunąć Cloudflare Access?';
 
   @override
   String get edgeAccessRemoveMessage =>
       'Aplikacja nie połączy się z tym serwerem, dopóki nie skonfigurujesz go ponownie.';
 
   @override
-  String get edgeAccessRecommended => 'Zalecane';
-
-  @override
-  String get edgeAccessBrowser => 'Logowanie w przeglądarce';
-
-  @override
-  String get edgeAccessBrowserHint => 'Wygasa. Logujesz się ponownie ręcznie.';
-
-  @override
   String get edgeAccessSignIn => 'Zaloguj';
-
-  @override
-  String get edgeAccessWarnTitle => 'Logowanie w przeglądarce wygasa';
-
-  @override
-  String get edgeAccessWarnMessage =>
-      'Gdy sesja Cloudflare się skończy, powiadomienia, stałe powiadomienie, widżety i zegarek przestaną działać do ponownego zalogowania. Token usługi nie wymaga logowania. Niektórzy dostawcy, w tym Google, odmawiają logowania w osadzonej przeglądarce; wtedy użyj tokenu usługi.';
-
-  @override
-  String get edgeAccessWarnConfirm => 'Kontynuuj mimo to';
-
-  @override
-  String get edgeAccessWarnUseToken => 'Użyj tokenu usługi';
 
   @override
   String get edgeAccessSignInFailed => 'Strona się nie załadowała.';
 
   @override
-  String edgeAccessConfiguredBrowser(String host) {
-    return 'Logowanie w przeglądarce dla $host';
-  }
-
-  @override
-  String get notifEdgeSessionTitle => 'Sesja Cloudflare wygasła';
+  String get notifEdgeSessionTitle => 'Logowanie w bramce wygasło';
 
   @override
   String get notifEdgeSessionBody =>
       'Powiadomienia są wyłączone. Zaloguj się ponownie, aby je włączyć.';
 
   @override
-  String get notifEvtEdgeSession => 'Cloudflare Access';
+  String get notifEvtEdgeSession => 'Bramka logowania';
 
   @override
   String get notifEvtEdgeSessionDesc =>
-      'Gdy Cloudflare przestanie przyjmować logowanie lub token usługi aplikacji i powiadomienia ustaną';
+      'Gdy bramka logowania przestanie przyjmować logowanie lub stałe dane aplikacji i powiadomienia ustaną';
 
   @override
-  String get edgeSessionBanner => 'Sesja Cloudflare wygasła';
+  String get edgeSessionBanner => 'Logowanie w bramce wygasło';
 
   @override
-  String get notifEdgeTokenTitle => 'Cloudflare odrzucił token usługi';
+  String get notifEdgeTokenTitle => 'Bramka odrzuciła stałe dane';
 
   @override
   String get notifEdgeTokenBody =>
-      'Powiadomienia są wyłączone. Wymień token usługi, aby je włączyć.';
+      'Powiadomienia są wyłączone. Wymień stałe dane, aby je włączyć.';
 
   @override
-  String get edgeTokenBanner => 'Cloudflare odrzucił token usługi';
+  String get edgeTokenBanner => 'Bramka odrzuciła stałe dane';
 
   @override
   String get amsUnloadAll => 'Wyładuj wszystko';
@@ -12383,70 +12315,21 @@ class AppLocalizationsPl extends AppLocalizations {
   String get newsPostGone => 'Ten wpis nie jest już dostępny.';
 
   @override
-  String get usageSectionTitle => 'Statystyki użycia';
-
-  @override
-  String get usageSwitchTitle => 'Anonimowe statystyki użycia';
-
-  @override
   String get usageSwitchDesc =>
       'Raz dziennie: których ekranów i przycisków używasz. Bez nazw drukarek, plików i haseł. Wyłączone: nic nie jest wysyłane.';
-
-  @override
-  String get usageDetailsTitle => 'Co jest wysyłane';
-
-  @override
-  String get usageDetailsSubtitle => 'Lista i przykład';
-
-  @override
-  String get usagePromptTitle => 'Pomóc rozwijać aplikację?';
 
   @override
   String get usagePromptBody =>
       'Raz dziennie wyślemy anonimowy zapis, z których ekranów i przycisków korzystasz. Bez nazw drukarek, plików i haseł.';
 
   @override
-  String get usagePromptDetails => 'Co dokładnie jest wysyłane';
-
-  @override
-  String get usagePromptAllow => 'Zgadzam się';
-
-  @override
-  String get usagePromptDecline => 'Nie, dziękuję';
-
-  @override
-  String get usageSentHeader => 'Wysyłamy';
-
-  @override
-  String get usageSentScreens => 'Otwarte ekrany';
-
-  @override
   String get usageSentScreensEx => 'np. Kolejka';
-
-  @override
-  String get usageSentTaps => 'Naciśnięte przyciski';
 
   @override
   String get usageSentTapsEx => 'np. Dodaj do kolejki';
 
   @override
-  String get usageSentWrites => 'Zapisy przyjęte przez serwer';
-
-  @override
   String get usageSentWritesEx => 'np. Start wydruku';
-
-  @override
-  String get usageSentSystem => 'Wersja aplikacji i Androida, język';
-
-  @override
-  String get usageSentNote =>
-      'Najwyżej raz dziennie, bez liczby i godziny użycia.';
-
-  @override
-  String get usageExampleHeader => 'Przykład: jeden dzień';
-
-  @override
-  String get usageNotSentHeader => 'Nie wysyłamy';
 
   @override
   String get usageNotSentNames => 'Nazw drukarek, plików i filamentów';
@@ -12455,14 +12338,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get usageNotSentSecrets => 'Adresu serwera, haseł i kluczy';
 
   @override
-  String get usageNotSentDevice => 'Modelu telefonu';
-
-  @override
   String get usageSentServer => 'Wersja serwera bambuddy, same liczby';
-
-  @override
-  String get usageServerNote =>
-      'Liczymy to w Aptabase, otwartym oprogramowaniu, na serwerze dewelopera.';
 
   @override
   String get addPrinterType => 'Typ drukarki';
@@ -13618,4 +13494,126 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get widgetSettingsSave => 'Zapisz';
+
+  @override
+  String get gatewayTitle => 'Bramka logowania';
+
+  @override
+  String get gatewayBehindTitle => 'Ten serwer jest za bramką logowania';
+
+  @override
+  String get gatewayRefusedTitle => 'Bramka odrzuciła zapisane dane';
+
+  @override
+  String get gatewaySignIn => 'Zaloguj się';
+
+  @override
+  String get gatewaySignInAgain => 'Zaloguj się ponownie';
+
+  @override
+  String get gatewayUseFixed => 'Użyj stałych danych';
+
+  @override
+  String get gatewayExpiryNote =>
+      'Gdy logowanie wygaśnie, powiadomienia i widżety staną do ponownego zalogowania. Stałe dane tego nie wymagają.';
+
+  @override
+  String get gatewayKeyTitle => 'Bambuddy wymaga jeszcze klucza API';
+
+  @override
+  String gatewayKeyExplain(String explain) {
+    return 'Stałe dane otwierają tylko bramkę. $explain';
+  }
+
+  @override
+  String gatewayFixedFor(String host) {
+    return 'Stałe dane dla $host';
+  }
+
+  @override
+  String gatewaySignedInBy(String host) {
+    return 'Zalogowano przez $host';
+  }
+
+  @override
+  String get gatewayRemove => 'Usuń logowanie';
+
+  @override
+  String get gatewayRemoveTitle => 'Usunąć logowanie?';
+
+  @override
+  String get gatewayWindowFailedCertificate =>
+      'Strona się nie załadowała. To okno nie używa zaimportowanych certyfikatów, więc zaloguj się w inny sposób.';
+
+  @override
+  String get gatewayWindowSecure => 'Bezpieczne połączenie';
+
+  @override
+  String get gatewayWindowNotSecure => 'Połączenie nie jest bezpieczne';
+
+  @override
+  String oidcSignIn(String provider) {
+    return 'Zaloguj się przez $provider';
+  }
+
+  @override
+  String get setupOr => 'albo';
+
+  @override
+  String get oidcNoAccountTitle => 'Nie masz konta w bambuddy';
+
+  @override
+  String oidcNoAccountBody(String provider) {
+    return '$provider Cię zalogował, ale administrator bambuddy musi dodać Ci konto.';
+  }
+
+  @override
+  String get oidcFailed => 'Logowanie się nie powiodło. Spróbuj ponownie.';
+
+  @override
+  String get oidcNoExternalUrl =>
+      'Bambuddy nie zna swojego adresu. Administrator musi podać zewnętrzny adres URL w ustawieniach bambuddy.';
+
+  @override
+  String get serverPageTitle => 'Serwer';
+
+  @override
+  String get addressOwnCertificate => 'Własny certyfikat';
+
+  @override
+  String get addressNothingSet => 'Brak';
+
+  @override
+  String get serverKeptNote => 'Drukarki, wydruki i pliki zostają na serwerze.';
+
+  @override
+  String get homeWifiFeatures =>
+      'powiadomienia o wydrukach, widżety na ekranie głównym i zegarek';
+
+  @override
+  String get homeNetworkNotOnWifi => 'Telefon nie jest połączony z Wi-Fi.';
+
+  @override
+  String get homeNetworkUnreadable =>
+      'Nie udało się odczytać nazwy sieci. Wpisz ją ręcznie.';
+
+  @override
+  String serverNowOn(String name) {
+    return 'Wybrany serwer: $name';
+  }
+
+  @override
+  String get serverAlreadyAdded => 'Ten serwer jest już dodany';
+
+  @override
+  String get serverOpenSaved => 'Otwórz';
+
+  @override
+  String get serverAlertsDesc => 'Alerty z tego serwera';
+
+  @override
+  String get inventoryGroupSpools => 'Grupuj identyczne szpule';
+
+  @override
+  String get inventoryStockByColour => 'Stan wg koloru';
 }

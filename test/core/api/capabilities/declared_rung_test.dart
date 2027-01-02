@@ -471,8 +471,8 @@ void main() {
         identity.complete(whoever());
         await pumpEventQueue();
 
-        expect(repository.addresses, [
-          'http://b',
+        expect(repository.servers, [
+          serverTag('http://b'),
         ], reason: 'never the address it began with');
       },
     );
@@ -481,16 +481,16 @@ void main() {
 
 class _CountingRepository implements ServerManifestRepository {
   int loads = 0;
-  final addresses = <String>[];
+  final servers = <String>[];
 
   @override
   Future<ServerManifest?> load({
-    required String baseUrl,
+    required String serverId,
     required ServerFlavor flavor,
     ServerIdentity? identity,
   }) async {
     loads++;
-    addresses.add(baseUrl);
+    servers.add(serverId);
     return null;
   }
 

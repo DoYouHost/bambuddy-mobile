@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app_util/app_util.dart';
 import 'package:dio/dio.dart';
 
@@ -5,10 +7,12 @@ import '../api/api_exceptions.dart';
 import '../api/capabilities/server_flavor.dart';
 import '../api/capabilities/server_identity.dart';
 import '../api/endpoints.dart';
+import '../api/gateway_check.dart';
 import '../diagnostics/auth_probe.dart';
 import '../models/current_user.dart';
 import '../settings/sign_in_reason.dart';
 import 'credentials_store.dart';
+import 'oidc.dart';
 import 'two_factor.dart';
 
 /// [baseUrl] is the URL actually *reached*, which differs from what the user
@@ -61,22 +65,72 @@ class LoginNeedsTwoFactor extends LoginResult {
   final TwoFactorChallenge challenge;
 }
 
+/// The answer to a silent re-login came after its server was removed.
+class _ServerLeft implements Exception {
+  const _ServerLeft();
+}
+
 /// JWT login and auth mode detection. Uses bare Dio: login by definition goes
 /// without headers, which is also what breaks the AuthService ↔ ApiClient
 /// cycle.
 class AuthService {
   AuthService({
     required Dio bareDio,
-    required this._credentials,
+    required CredentialsVault credentials,
     this.onSignInRequired,
-  }) : _dio = bareDio;
+    this.isSaved,
+  }) : _dio = bareDio,
+       _vault = credentials;
 
   final Dio _dio;
-  final CredentialsStore _credentials;
+  final CredentialsVault _vault;
 
   /// Called once when the remembered login can no longer restore a session on
   /// its own, so the app can tell the user why. See [_doSilentReLogin].
-  final Future<void> Function(SignInReason)? onSignInRequired;
+  final Future<void> Function(String serverId, SignInReason reason)?
+  onSignInRequired;
+
+  /// Whether this server is still a saved one, selected or not. Asked around a
+  /// silent re-login, which may outlive its removal, and this service too.
+  final Future<bool> Function(String serverId)? isSaved;
+
+  /// Counts the sign-ins the user made. One ends every silent re-login under
+  /// way, from before its first write: a store holds the new token for a moment
+  /// beside the old login.
+  int _signIns = 0;
+
+  void _signingIn() {
+    _signIns++;
+    _pendingSilentReLogins.clear();
+  }
+
+  /// Whether what a re-login to [serverId] with [sent] learnt may still be
+  /// stored. The login is compared too: the user may have signed out, or in
+  /// under another account through another instance of this service.
+  Future<bool> _stillWanted(
+    String serverId,
+    ({String username, String password}) sent,
+    int signIns,
+  ) async =>
+      (await isSaved?.call(serverId) ?? true) &&
+      await _vault.forServer(serverId).readRememberedLogin() == sent &&
+      signIns == _signIns;
+
+  /// Forgets a login the server will not renew, and says so unless the user has
+  /// signed in again or left meanwhile: the warning is not tied to a login.
+  Future<void> _giveUpLogin(
+    String serverId,
+    ({String username, String password}) sent,
+    int signIns,
+    SignInReason reason,
+  ) async {
+    if (!await _stillWanted(serverId, sent, signIns)) return;
+    await _vault.forServer(serverId).clearRememberedLogin();
+    if (signIns != _signIns || !(await isSaved?.call(serverId) ?? true)) {
+      return;
+    }
+    await onSignInRequired?.call(serverId, reason);
+  }
 
   /// `GET /auth/status`, falling back for servers old enough to 404 it: an
   /// unauthenticated `GET /printers` answering 200 means auth is disabled.
@@ -154,8 +208,10 @@ class AuthService {
   ///
   /// Only a 200 is a verdict. A 404 is a build before 2025-12-01, which is a
   /// Bambuddy; any other status (a proxy gating the route) says nothing and
-  /// leaves the decision to the probe. No answer at all is thrown here, so an
-  /// unreachable host does not time out twice.
+  /// leaves the decision to the probe, a gateway's refusal included: a proxy may
+  /// guard this route alone, and one that guards them all refuses the probe too.
+  /// No answer at all is thrown here, so an unreachable host does not time out
+  /// twice.
   Future<_Identified> _readIdentity(String baseUrl) async {
     final Object? body;
     try {
@@ -167,7 +223,9 @@ class AuthService {
       if (status == 404) {
         return const _Identified(ServerFlavor.bambuddy, confirmed: false);
       }
-      if (e.response != null) return const _Identified(null, confirmed: false);
+      if (e.response != null || e.error is EdgeAccessException) {
+        return const _Identified(null, confirmed: false);
+      }
       throw mapDioException(e);
     }
     final identity = ServerIdentity.tryParse(body);
@@ -184,36 +242,74 @@ class AuthService {
   /// or another server, and silent re-login would replay it there. A
   /// `requires_2fa` answer stores nothing and comes back as
   /// [LoginNeedsTwoFactor].
+  ///
+  /// The secrets are stored under [serverId], here as in every other sign-in:
+  /// the app may still be on another server, whose client must not read them.
   Future<LoginResult> login({
+    required String serverId,
     required String baseUrl,
     required String username,
     required String password,
     bool remember = false,
-  }) => _login(baseUrl, username, password, remember: remember);
+  }) => _login(serverId, baseUrl, username, password, remember: remember);
 
   /// [remember] `null` leaves the saved pair as it is — the silent renewal,
   /// which runs on that very pair and would otherwise rewrite the keystore on
   /// every expiry.
   Future<LoginResult> _login(
+    String serverId,
     String baseUrl,
     String username,
     String password, {
     required bool? remember,
   }) async {
-    final Response<Map<String, dynamic>> res;
+    final signIns = _signIns;
+    final Response<Object?> res;
     try {
-      res = await _dio.post<Map<String, dynamic>>(
+      res = await _dio.post<Object?>(
         '$baseUrl${Endpoints.authLogin}',
         data: {'username': username, 'password': password},
       );
     } on DioException catch (e) {
-      if (e.response?.statusCode == 401) {
+      // Only in bambuddy's own words: this code wipes the saved password, and a
+      // gateway that guards the login alone passes for the server elsewhere.
+      // What it was judged to be outranks how it is worded.
+      if (e.error is! AppApiException &&
+          e.response?.statusCode == 401 &&
+          isServerAnswer(e.response?.data)) {
         throw const AuthException(AppErrorCode.invalidCredentials);
       }
       throw mapDioException(e);
     }
 
-    final body = res.data ?? const {};
+    if (remember == null &&
+        !await _stillWanted(serverId, (
+          username: username,
+          password: password,
+        ), signIns)) {
+      throw const _ServerLeft();
+    }
+    return _completeLogin(
+      serverId,
+      res,
+      remember: remember,
+      username: username,
+      password: password,
+    );
+  }
+
+  /// What `POST /auth/login` and `/auth/oidc/exchange` answer alike.
+  Future<LoginResult> _completeLogin(
+    String serverId,
+    Response<Object?> res, {
+    required bool? remember,
+    String? username,
+    String? password,
+  }) async {
+    final body = res.data;
+    if (body is! Map<String, dynamic>) {
+      throw const ApiException(AppErrorCode.malformedResponse);
+    }
     if (body['requires_2fa'] == true) {
       // Checked before `access_token`: a server that sent both has not
       // completed a login, whatever the token looks like.
@@ -233,14 +329,20 @@ class AuthService {
       throw const ApiException(AppErrorCode.malformedResponse);
     }
 
-    await _credentials.writeJwt(token);
+    if (remember != null) _signingIn();
+    final credentials = _vault.forServer(serverId);
+    await credentials.writeJwt(token);
     switch (remember) {
       case true:
-        await _credentials.writeRememberedLogin(username, password);
+        await credentials.writeRememberedLogin(username!, password!);
       case false:
-        await _credentials.clearRememberedLogin();
+        await credentials.clearRememberedLogin();
       case null:
-        break;
+        // Removed between the question and the write.
+        if (!(await isSaved?.call(serverId) ?? true)) {
+          await credentials.clearAll();
+          throw const _ServerLeft();
+        }
     }
     return LoginCompleted(token, user: _userOrNull(body['user']));
   }
@@ -285,6 +387,7 @@ class AuthService {
   /// session on its own, and a stored secret that buys nothing is pure
   /// liability.
   Future<LoginCompleted> verifyTwoFactor({
+    required String serverId,
     required String baseUrl,
     required TwoFactorChallenge challenge,
     required TwoFactorMethod method,
@@ -317,10 +420,12 @@ class AuthService {
       throw const ApiException(AppErrorCode.malformedResponse);
     }
     AuthProbe.twoFactorVerified(method);
-    await _credentials.writeJwt(token);
+    _signingIn();
+    final credentials = _vault.forServer(serverId);
+    await credentials.writeJwt(token);
     // Same reason as a login without "remember me": an older pair would be
     // replayed against this session.
-    await _credentials.clearRememberedLogin();
+    await credentials.clearRememberedLogin();
     // `TwoFAVerifyResponse` carries the same `user` as the one-step login
     // (`backend/app/schemas/auth.py::TwoFAVerifyRequest`), so this costs no
     // `GET /auth/me`.
@@ -386,6 +491,7 @@ class AuthService {
   /// Proves the key on a `GET /printers` before storing it, so a typo surfaces
   /// in the form rather than as a dead app.
   Future<void> verifyAndStoreApiKey({
+    required String serverId,
     required String baseUrl,
     required String apiKey,
   }) async {
@@ -405,11 +511,82 @@ class AuthService {
       }
       throw mapDioException(e);
     }
-    await _credentials.writeApiKey(apiKey);
-    await _credentials.clearRememberedLogin();
+    _signingIn();
+    final credentials = _vault.forServer(serverId);
+    await credentials.writeApiKey(apiKey);
+    await credentials.clearRememberedLogin();
   }
 
-  Future<String?>? _pendingSilentReLogin;
+  /// The providers to offer. Empty for a server without OIDC: the route is
+  /// public, so there a 404, or bambuddy's own 401 from the auth middleware,
+  /// means it does not exist.
+  Future<List<OidcProvider>> oidcProviders(String baseUrl) async {
+    final Object? body;
+    try {
+      body = (await _dio.get<Object?>('$baseUrl$oidcProvidersPath')).data;
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      if (e.error is! AppApiException &&
+          (status == 404 ||
+              status == 401 && isServerAnswer(e.response?.data))) {
+        return const [];
+      }
+      throw mapDioException(e);
+    }
+    return [
+      if (body is List)
+        for (final entry in body) ?OidcProvider.tryParse(entry),
+    ];
+  }
+
+  /// Where to send the browser to sign in with [providerId]. A server on https
+  /// has its provider there too: the password is typed at that address.
+  Future<Uri> oidcAuthorizeUrl(String baseUrl, int providerId) async {
+    final path = oidcAuthorizePath(providerId);
+    final Object? body;
+    try {
+      body = (await _dio.get<Object?>('$baseUrl$path')).data;
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+    final raw = body is Map ? body['auth_url'] : null;
+    final url = raw is String ? Uri.tryParse(raw) : null;
+    if (url == null ||
+        !(url.isScheme('https') ||
+            url.isScheme('http') && Uri.parse(baseUrl).isScheme('http')) ||
+        url.host.isEmpty) {
+      throw ApiException(
+        AppErrorCode.malformedResponse,
+        method: 'GET',
+        path: path,
+      );
+    }
+    return url;
+  }
+
+  /// Trades the code of an [OidcReturnCode] for a session, as [login] does but
+  /// with no password to keep: a saved one belongs to an earlier sign-in, and
+  /// silent re-login would replay it under this identity. A 401 (code used or
+  /// expired) is [AppErrorCode.unauthorized].
+  Future<LoginResult> exchangeOidcCode(
+    String baseUrl,
+    String code, {
+    required String serverId,
+  }) async {
+    final Response<Object?> res;
+    try {
+      res = await _dio.post<Object?>(
+        '$baseUrl$oidcExchangePath',
+        data: {'oidc_token': code},
+      );
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+    return _completeLogin(serverId, res, remember: false);
+  }
+
+  /// The attempt in flight, by server: a token is good on the one it came from.
+  final _pendingSilentReLogins = <String, Future<String?>>{};
 
   /// `null` when nothing was saved or the login failed; the UI then routes to
   /// settings rather than crashing.
@@ -420,8 +597,8 @@ class AuthService {
   /// invalidates the previous JWT on each one turns the retried request's
   /// second 401 into a spurious logout. Cleared once the attempt settles, so
   /// the next expiry still gets a fresh login.
-  Future<String?> silentReLogin(String baseUrl) {
-    final pending = _pendingSilentReLogin;
+  Future<String?> silentReLogin(String baseUrl, {required String serverId}) {
+    final pending = _pendingSilentReLogins[serverId];
     if (pending != null) return pending;
     late final Future<String?> attempt;
     // The latch is cleared inside the attempt, in a `finally`, rather than by a
@@ -431,24 +608,28 @@ class AuthService {
     // caller that never awaits it would no longer see the error at all.
     Future<String?> run() async {
       try {
-        return await _doSilentReLogin(baseUrl);
+        return await _doSilentReLogin(serverId, baseUrl);
       } finally {
-        if (identical(_pendingSilentReLogin, attempt)) {
-          _pendingSilentReLogin = null;
+        if (identical(_pendingSilentReLogins[serverId], attempt)) {
+          unawaited(_pendingSilentReLogins.remove(serverId));
         }
       }
     }
 
     attempt = run();
-    _pendingSilentReLogin = attempt;
+    _pendingSilentReLogins[serverId] = attempt;
     return attempt;
   }
 
-  Future<String?> _doSilentReLogin(String baseUrl) async {
-    final saved = await _credentials.readRememberedLogin();
-    if (saved == null) return null;
+  Future<String?> _doSilentReLogin(String serverId, String baseUrl) async {
+    final signIns = _signIns;
+    final saved = await _vault.forServer(serverId).readRememberedLogin();
+    if (saved == null || !await _stillWanted(serverId, saved, signIns)) {
+      return null;
+    }
     try {
       final result = await _login(
+        serverId,
         baseUrl,
         saved.username,
         saved.password,
@@ -463,12 +644,18 @@ class AuthService {
           // rejected password for the same reason: every later 401 would repeat
           // a login that cannot finish, against the budget quoted below.
           AuthProbe.twoFactorBlockedSilentLogin();
-          await _credentials.clearRememberedLogin();
-          await onSignInRequired?.call(SignInReason.twoFactorRequired);
+          await _giveUpLogin(
+            serverId,
+            saved,
+            signIns,
+            SignInReason.twoFactorRequired,
+          );
           return null;
       }
+    } on _ServerLeft {
+      return null;
     } on EdgeAccessException {
-      // Cloudflare answered, not bambuddy: it says nothing about the password,
+      // The login gateway answered, not bambuddy: it says nothing about the password,
       // and a caller that is told "no token" without why reports the server as
       // unreachable. Let out; every caller already treats a throw here as "no
       // token, nothing learned about the credentials".
@@ -481,8 +668,12 @@ class AuthService {
       // one phone with a stale password can lock the whole install out.
       // Anything else (429, 5xx, no network) says nothing about the password.
       if (e.code == AppErrorCode.invalidCredentials) {
-        await _credentials.clearRememberedLogin();
-        await onSignInRequired?.call(SignInReason.credentialsRejected);
+        await _giveUpLogin(
+          serverId,
+          saved,
+          signIns,
+          SignInReason.credentialsRejected,
+        );
       }
       return null;
     }

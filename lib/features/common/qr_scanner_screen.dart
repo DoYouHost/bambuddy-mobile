@@ -7,10 +7,10 @@ import 'package:app_diagnostics/app_diagnostics.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 
-/// Fixed dark tokens regardless of system theme: this screen is a full-screen
-/// camera overlay (always black chrome + light text for contrast on the live
-/// preview), so it doesn't follow light/dark system theme like other screens.
-const kScanTokens = DashTokens.dark(bambuddyBrand);
+/// The inks drawn over the camera picture: always the dark theme's, which read
+/// on it, in the accent the user picked.
+DashTokens cameraTokens(BuildContext context) =>
+    DashTokens.dark(DashTokens.of(context).brand);
 
 /// Full-screen code scanner (QR unless [formats] says otherwise), reusable
 /// across features. [extract] turns a raw
@@ -43,7 +43,7 @@ class QrScannerScreen<T extends Object> extends StatefulWidget {
   /// Parses a scanned barcode into the value to return, or null to keep scanning.
   final T? Function(String raw) extract;
 
-  /// Shown under the app bar, over the preview: a caller that offers another
+  /// Shown under the app bar, above the preview: a caller that offers another
   /// way to scan puts its switch here.
   final Widget? header;
 
@@ -140,7 +140,7 @@ class _QrScannerScreenState<T extends Object>
         // The colour is the button's, not the icon's own: an icon that sets
         // its own would not dim when the button is off.
         style: IconButton.styleFrom(
-          foregroundColor: on ? t.accentGreen : t.textPrimary,
+          foregroundColor: on ? t.accentGreenInk : t.textPrimary,
           disabledForegroundColor: t.textSecondary,
         ),
         icon: Icon(on ? Icons.flash_on : Icons.flash_off),
@@ -151,97 +151,92 @@ class _QrScannerScreenState<T extends Object>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = kScanTokens;
-    return Scaffold(
-      backgroundColor: Colors.black,
-      extendBodyBehindAppBar: true,
-      appBar: loggedAppBar(
-        AppBar(
-          backgroundColor: Colors.transparent,
-          // Not `foregroundColor`: the theme's icon colour wins over it. This
-          // replaces the theme's whole, so it asks for text scaling again.
-          iconTheme: IconThemeData(
-            color: t.textPrimary,
-            applyTextScaling: true,
+    final overCamera = cameraTokens(context);
+    return DashBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: loggedAppBar(
+          AppBar(
+            title: Text(widget.title),
+            // With a header the torch sits under it instead, so the bar is the
+            // same on every side of the scanner and the header does not move.
+            actions: [
+              if (widget.header == null) _torch(DashTokens.of(context)),
+            ],
           ),
-          elevation: 0,
-          title: Text(
-            widget.title,
-            style: t.display.copyWith(letterSpacing: DashTracking.tight),
-          ),
-          // With a header the torch sits under it instead, so the bar is the
-          // same on every side of the scanner and the header does not move.
-          actions: [if (widget.header == null) _torch(t)],
         ),
-      ),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // The camera's failure is drawn by this screen, not by the preview, so
-          // that it takes the room under the header and nothing is drawn over it.
-          MobileScanner(
-            controller: _controller,
-            onDetect: _onDetect,
-            errorBuilder: (context, error) => const SizedBox.shrink(),
-          ),
-          // The body runs behind the bar, and the safe area of a body there
-          // already starts below it: no bar height of our own on top. What the
-          // header and the torch leave is the viewfinder's, which shrinks into
-          // it, so nothing overlaps at a large text or in landscape.
-          Positioned.fill(
-            child: SafeArea(
-              child: Column(
+        body: Column(
+          children: [
+            ?widget.header,
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
                 children: [
-                  if (widget.header case final header?) ...[
-                    SizedBox(width: double.infinity, child: header),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: DashSpace.sm,
-                        ),
-                        child: _torch(t),
-                      ),
-                    ),
-                  ],
-                  Expanded(
-                    child: ValueListenableBuilder<MobileScannerState>(
-                      valueListenable: _controller,
-                      builder: (context, state, _) {
-                        final error = state.error;
-                        // Not before the camera is up (a permission prompt may
-                        // be open): a frame that flashed up and went would
-                        // promise a camera that is not coming.
-                        if (error == null && !state.isInitialized) {
-                          return const SizedBox.shrink();
-                        }
-                        if (error != null) {
-                          return _ScannerError(
-                            error: error,
-                            title: widget.title,
-                            l10n: l10n,
-                          );
-                        }
-                        return LayoutBuilder(
-                          builder: (context, box) => FittedBox(
-                            // Down only: a frame is 240 dp, not whatever is left.
-                            fit: BoxFit.scaleDown,
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: box.maxWidth,
+                  // The camera's failure is drawn by this screen, not by the
+                  // preview, so that nothing is drawn over it.
+                  MobileScanner(
+                    controller: _controller,
+                    onDetect: _onDetect,
+                    errorBuilder: (context, error) => const SizedBox.shrink(),
+                  ),
+                  // What the torch leaves is the viewfinder's, which shrinks
+                  // into it, so nothing overlaps at a large text or in landscape.
+                  SafeArea(
+                    top: false,
+                    child: Column(
+                      children: [
+                        if (widget.header != null)
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: DashSpace.sm,
                               ),
-                              child: _viewfinder(t),
+                              child: _torch(overCamera),
                             ),
                           ),
-                        );
-                      },
+                        Expanded(
+                          child: ValueListenableBuilder<MobileScannerState>(
+                            valueListenable: _controller,
+                            builder: (context, state, _) {
+                              final error = state.error;
+                              // Not before the camera is up (a permission prompt
+                              // may be open): a frame that flashed up and went
+                              // would promise a camera that is not coming.
+                              if (error == null && !state.isInitialized) {
+                                return const SizedBox.shrink();
+                              }
+                              if (error != null) {
+                                return _ScannerError(
+                                  error: error,
+                                  title: widget.title,
+                                  l10n: l10n,
+                                );
+                              }
+                              return LayoutBuilder(
+                                builder: (context, box) => FittedBox(
+                                  // Down only: a frame is 240 dp, not whatever
+                                  // is left.
+                                  fit: BoxFit.scaleDown,
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxWidth: box.maxWidth,
+                                    ),
+                                    child: _viewfinder(overCamera),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -262,7 +257,7 @@ class _ScannerError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = kScanTokens;
+    final t = DashTokens.of(context);
     final denied = error.errorCode == MobileScannerErrorCode.permissionDenied;
     return Center(
       // Scrolls: in landscape at a large text this is taller than the screen.

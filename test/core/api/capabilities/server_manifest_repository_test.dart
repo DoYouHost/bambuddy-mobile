@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/api/capabilities/capability_specs.dart';
 import 'package:bambuddy_mobile/core/api/capabilities/server_flavor.dart';
 import 'package:bambuddy_mobile/core/api/capabilities/server_identity.dart';
@@ -90,7 +91,11 @@ void main() {
     ServerFlavor flavor = ServerFlavor.printbuddy,
   }) => withClock(
     Clock.fixed(now),
-    () => repository.load(baseUrl: base, flavor: flavor, identity: who),
+    () => repository.load(
+      serverId: serverTag(base),
+      flavor: flavor,
+      identity: who,
+    ),
   );
 
   setUp(() {
@@ -148,6 +153,17 @@ void main() {
     await load(who: identity());
 
     expect(server.asked, 2);
+  });
+
+  test('one stored under the address, before ids, still answers', () async {
+    await load(who: identity());
+    final json = jsonDecode(store.value!) as Map<String, dynamic>;
+    expect(json.remove('server'), serverTag(url));
+    store.value = jsonEncode({...json, 'baseUrl': url});
+
+    expect(await load(), isNotNull);
+    store.value = jsonEncode({...json, 'baseUrl': 'http://other'});
+    expect(await load(), isNull);
   });
 
   test('a new build id invalidates it', () async {
@@ -382,7 +398,7 @@ void main() {
       );
 
       await viaApp.load(
-        baseUrl: url,
+        serverId: serverTag(url),
         flavor: ServerFlavor.printbuddy,
         identity: identity(),
       );
@@ -395,7 +411,7 @@ void main() {
     final real = ServerManifestRepository(server.dio(), _MemoryStore());
 
     final manifest = await real.load(
-      baseUrl: url,
+      serverId: serverTag(url),
       flavor: ServerFlavor.printbuddy,
       identity: identity(),
     );

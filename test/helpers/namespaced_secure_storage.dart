@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 
 /// In-memory secure storage that keeps each `storageNamespace` in a map of its
@@ -16,6 +17,9 @@ class NamespacedSecureStorage extends FlutterSecureStoragePlatform {
 
   final namespaces = <String, Map<String, String>>{};
 
+  /// A Keystore that removes nothing.
+  bool refusesDelete = false;
+
   Map<String, String> _of(Map<String, String> options) =>
       namespaces.putIfAbsent(options['storageNamespace'] ?? '', () => {});
 
@@ -29,7 +33,10 @@ class NamespacedSecureStorage extends FlutterSecureStoragePlatform {
   Future<void> delete({
     required String key,
     required Map<String, String> options,
-  }) async => _of(options).remove(key);
+  }) async {
+    if (refusesDelete) throw PlatformException(code: 'keystore');
+    _of(options).remove(key);
+  }
 
   @override
   Future<void> deleteAll({required Map<String, String> options}) async =>

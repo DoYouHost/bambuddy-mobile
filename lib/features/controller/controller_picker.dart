@@ -5,31 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/app_context.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../data/printers_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../dashboard/widgets/printer_state_pill.dart';
 import '../wall/wall_providers.dart';
-
-const _controllerPrefix = '/controller/';
-
-String controllerPath(int printerId) => '$_controllerPrefix$printerId';
-
-/// Opens [printerId]'s controller over whatever is on screen, so Back returns
-/// there; another printer's controller is swapped for it. One already on top is
-/// left alone: a cold start hears of the same widget tap twice.
-void showController(GoRouter router, int printerId) {
-  if (isSigningIn(router)) return;
-  final path = controllerPath(printerId);
-  final open = openPath(router);
-  if (open == path) return;
-  if (open != null && open.startsWith(_controllerPrefix)) {
-    router.pushReplacement(path);
-  } else {
-    unawaited(router.push(path));
-  }
-}
 
 /// Opens the controller: for the only printer there is, straight away, and
 /// otherwise after the user picks one. [replace] swaps the controller that is
@@ -51,7 +31,7 @@ Future<void> openController(
           builder: (_) => _PickerDialog(printers: printers),
         );
   if (id == null || !context.mounted) return;
-  final path = controllerPath(id);
+  final path = '/controller/$id';
   if (replace) {
     context.pushReplacement(path);
   } else {

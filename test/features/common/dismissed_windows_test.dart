@@ -8,6 +8,7 @@ import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/queue_item.dart';
 import 'package:bambuddy_mobile/core/models/trash_file.dart';
 import 'package:bambuddy_mobile/core/settings/appearance_prefs.dart';
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/pipelines_repository.dart';
 import 'package:bambuddy_mobile/features/admin/api_key_form_screen.dart';
 import 'package:bambuddy_mobile/features/admin/group_detail_screen.dart';
@@ -39,6 +40,7 @@ import 'package:bambuddy_mobile/features/print_log/print_log_screen.dart';
 import 'package:bambuddy_mobile/features/projects/project_detail_screen.dart';
 import 'package:bambuddy_mobile/features/queue/queue_bulk_edit_screen.dart';
 import 'package:bambuddy_mobile/features/queue/queue_edit_screen.dart';
+import 'package:bambuddy_mobile/features/settings/server_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:dio/dio.dart';
@@ -50,6 +52,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../a11y/a11y_harness.dart';
 import '../../helpers.dart';
+import '../../helpers/server_page_rig.dart';
+import '../../helpers/two_addresses.dart';
 
 /// A window that sends a write and closes itself on the answer.
 class _Window {
@@ -681,5 +685,97 @@ void main() {
         );
       }
     });
+  }
+
+  // These write to the phone, not to the server: the store is what is held.
+  for (final (name, ids) in [
+    ('server address', ['server.address_default', 'server.address_save']),
+    (
+      'server address, remove',
+      ['server.address_local', 'server.address_remove'],
+    ),
+  ]) {
+    testWidgets('$name: dragged away mid-write, the page under it stays', (
+      tester,
+    ) async {
+      final rig = ServerPageRig();
+      final store = _HeldNetworks();
+      await rig.pump(
+        tester,
+        localUrl: pageLocalUrl,
+        home: ['Home'],
+        extra: [homeNetworksStoreProvider.overrideWithValue(store)],
+      );
+      await rig.tap(tester, ids.first);
+      await tester.tap(byLogId(ids.last));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(store.gate.isCompleted, isFalse);
+
+      // Back waits for the write; a drag does not.
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(byLogId(ids.last), findsOneWidget);
+      await tester.fling(
+        find.text(
+          ids.last.endsWith('remove')
+              ? serverPl.serverLocalTitle
+              : serverPl.serverDefaultTitle,
+        ),
+        const Offset(0, 600),
+        2000,
+      );
+      await tester.pump();
+      store.gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(byLogId(ids.last), findsNothing);
+      expect(find.byType(ServerScreen), findsOneWidget);
+      expect(
+        rig.profile!.localUrl,
+        ids.last.endsWith('remove') ? isNull : pageLocalUrl,
+      );
+    });
+  }
+
+  testWidgets('server removal: left before it is done, the screen under it '
+      'stays', (tester) async {
+    final rig = ServerPageRig();
+    final store = _HeldNetworks();
+    await rig.pump(
+      tester,
+      others: const [
+        ServerProfile(
+          id: 'two',
+          baseUrl: 'https://two.example.com',
+          authMode: AuthMode.none,
+        ),
+      ],
+      page: 'two',
+      extra: [homeNetworksStoreProvider.overrideWithValue(store)],
+    );
+    await rig.tap(tester, 'server.sign_out_remove');
+    await rig.tap(tester, 'server.remove_confirm.confirm');
+    await tester.binding.handlePopRoute();
+    // Still sliding away.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    store.gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(ServerScreen), findsNothing);
+    expect(find.text('UNDER'), findsOneWidget);
+    expect(rig.container.read(serversProvider).map((s) => s.id), ['srv']);
+  });
+}
+
+class _HeldNetworks extends FakeHomeNetworks {
+  final gate = Completer<void>();
+
+  @override
+  Future<void> write(String serverId, List<String> ssids) async {
+    await gate.future;
+    await super.write(serverId, ssids);
   }
 }

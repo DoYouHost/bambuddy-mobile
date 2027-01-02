@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:app_util/app_util.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,10 +10,12 @@ import 'package:go_router/go_router.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/api/endpoints.dart';
+import '../../core/format/duration_format.dart';
 import '../../core/models/cost_center.dart';
 import '../../core/models/current_user.dart';
 import '../../core/models/library_file.dart';
 import '../../core/models/library_folder.dart';
+import '../../core/same_server.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/server_refusal.dart';
@@ -623,7 +626,9 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
             if (file.isPrintable) ...[
               ListTile(
                 leading: const Icon(Icons.print_outlined),
-                title: Text(l10n.fmPrint),
+                title: (file.printTimeSeconds ?? 0) > 0
+                    ? _PrintWithTime(file)
+                    : Text(l10n.fmPrint),
                 onTap: () {
                   Navigator.pop(ctx);
                   _printFile(file);
@@ -1020,6 +1025,7 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
   }) async {
     // Taken before the first await: the gates below are read after it.
     final providers = ProviderScope.containerOf(context, listen: false);
+    final queue = ref.read(queueRepositoryProvider);
     try {
       final group = await ref
           .read(libraryRepositoryProvider)
@@ -1035,7 +1041,7 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
         centerId = await _askCostCenter(1);
         if (centerId == null) return false;
       }
-      await providers.read(queueRepositoryProvider).addCrossModel(
+      await queue.addCrossModel(
         [for (final m in group.members) m.libraryFileId],
         options: QueueCreateOptions(
           confirmOutcome: await _confirmOutcomeDefault(providers),
@@ -1113,13 +1119,17 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
       if (added && mounted) notifier.clearSelection();
       return;
     }
+    final sameServer = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).sameServer();
     // One cost center for everything, asked once.
     final billing = await _billingOn();
     if (!mounted) return;
     final centerId = billing
         ? await _askCostCenter(jobs.length + loose.length)
         : null;
-    if ((billing && centerId == null) || !mounted) return;
+    if ((billing && centerId == null) || !mounted || !sameServer()) return;
     // The files first: backing out of their target sheet queues nothing.
     if (loose.isNotEmpty) {
       final added = await _queueFiles(
@@ -1128,7 +1138,7 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
         slicedFor: slicedFor,
         centerId: centerId,
       );
-      if (!added || !mounted) return;
+      if (!added || !mounted || !sameServer()) return;
       notifier.deselect(loose);
     }
     for (final row in jobs) {
@@ -1137,7 +1147,7 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
         'files.add_to_queue',
         centerId: centerId,
       );
-      if (!added || !mounted) return;
+      if (!added || !mounted || !sameServer()) return;
       notifier.deselect([for (final f in row.members) f.id]);
     }
   }
@@ -1840,16 +1850,29 @@ class _FileTile extends StatelessWidget {
   /// Folder label, shown in global search results.
   final String? folderLabel;
 
+  /// The print time, for the place of a type the name already ends with. Without
+  /// the no-break spaces Czech writes, to fit in more rows.
+  String? _timeOverType(AppLocalizations l10n) {
+    final seconds = file.printTimeSeconds ?? 0;
+    final typeInName = file.displayName.toLowerCase().endsWith(
+      '.${file.fileType.toLowerCase()}',
+    );
+    if (seconds <= 0 || !typeInName) return null;
+    return formatSeconds(l10n, seconds).replaceAll('\u00a0', '');
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
-    final meta = <String>[
+    final time = _timeOverType(AppLocalizations.of(context));
+    List<String> facts(String first) => [
       ?folderLabel,
-      file.fileType.toUpperCase(),
+      first,
       formatBytes(file.fileSize),
       if (file.slicedForModel != null) file.slicedForModel!,
       if (file.createdByUsername != null) file.createdByUsername!,
     ];
+    final type = file.fileType.toUpperCase();
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         DashSpace.gutter,
@@ -1887,7 +1910,11 @@ class _FileTile extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        FileCardTitle(file.displayName, facts: meta),
+                        FileCardTitle(
+                          file.displayName,
+                          facts: facts(type),
+                          factsIfNoCost: time == null ? null : facts(time),
+                        ),
                         // Marks a file that is one of several alternatives, so
                         // the grouping is visible without opening the sheet.
                         if (file.hasVariants) ...[
@@ -1935,6 +1962,54 @@ class _FileTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The Print action with how long the form will say [file] takes when it opens:
+/// it starts on plate 1, while the file's own time is every plate's. The time
+/// arrives with the plates, in a tile that does not move for it.
+class _PrintWithTime extends ConsumerWidget {
+  const _PrintWithTime(this.file);
+
+  final LibraryFile file;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final seconds = ref
+        .watch(plateListProvider((false, file.id)))
+        .value
+        ?.estimateFor(1, fileSeconds: file.printTimeSeconds)
+        .seconds;
+    final label = Text(l10n.fmPrint);
+    if (seconds == null) return label;
+    final time = formatSeconds(l10n, seconds);
+    final style = DashTokens.of(context).monoLabel;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final room =
+            box.maxWidth - drawnWidth(context, l10n.fmPrint) - DashSpace.md;
+        // The time may shrink to its size at 100 % text; below that it goes.
+        final size = style.fontSize!;
+        final scale = MediaQuery.textScalerOf(context).scale(size) / size;
+        final smallest = drawnWidth(context, time, style) / math.max(1, scale);
+        if (room < smallest) return label;
+        // Not a `trailing`: that takes its width from the label first.
+        return Row(
+          children: [
+            label,
+            const SizedBox(width: DashSpace.md),
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerEnd,
+                child: Text(time, style: style),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

@@ -34,6 +34,38 @@ The watch's own poll is in [30-wear-fleet-poll.md](30-wear-fleet-poll.md).
   as an answer: its decoders match on the kind and drop everything else, so an ack
   is silently ignored there and the request keeps the deadline it always had.
 
+### Which server a request is for (`server`)
+
+The watch may stay on a server the phone has left ("Not now" on the phone's
+offer), and printer 1 there is not printer 1 here. So a watch with a profile sends
+the id of its server (`ServerProfile.id`) with every request, and a phone on another one answers
+`other-server` without touching anything; the watch reads that as unreachable and
+uses its own connection, for a command too, because nothing ran. An older watch
+sends no id and is answered as before; an older phone ignores it.
+
+The phone pushes the id with the server's config (`serverId`), and the watch keeps
+it. `WatchConfig.isSameServerAs` compares ids where both sides have one, so a server
+whose address changed is adopted without asking; a config from an older phone is
+compared by address, and the watch keeps the id it has. Adopting another server
+writes in this order: the new server's certificates are stored, its old secrets go, the
+profile moves, the new secrets are stored, and the server left is removed: the watch
+holds one server, whichever the phone has selected when it is offered. A process killed in between finds the config still latched, and
+adopts it without asking because the server is then the same.
+
+**The watch knows the default address only.** A local address and the home networks are
+never pushed: the watch has no location permission to read a network's name with.
+Through the phone it uses whichever address the phone is on.
+
+**Signing out on the phone signs the watch out of that server**, selected on the phone
+or not (`BackgroundHandover` pushes when another one is removed). Every push carries
+`signedOut`, the ids of the servers the phone has signed out of, until the next
+sign-in there; a phone with no server left pushes only that, which also takes the
+latched secrets off the Data Layer. It is a state and not an event because the watch
+may sleep through both: after a sign-out and a new sign-in it must see neither. The
+watch clears that server with everything the phone gave it and withdraws an offer of
+it, without asking. An older watch reads a push without an address as no config; an
+older phone never sends the key. The demo is left out, as a watch starts its own.
+
 ### The plate-clear setting (`getFleet`'s `plateGate`)
 
 The "Clear plate" button needs the server's `require_plate_clear`. It travels
@@ -100,6 +132,9 @@ Constructor arguments, and why each exists:
   printer never seen); the handler then falls back to a REST status fetch for that
   printer. Live frames are served only while the socket is up: after a disconnect
   the cache may be stale.
+- The service answers for the **selected** server only, though it watches the others
+  too. With that one muted it does not listen at all: the app keeps its own relay when it
+  goes to the background, and a dead process is woken, as with monitoring off.
 - **`claim`** tells the native listener service that this process is answering.
   Null where there is nothing to coordinate with: tests, and the woken engine
   itself, which never listens (the service hands it each request).

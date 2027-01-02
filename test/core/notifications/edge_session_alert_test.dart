@@ -1,6 +1,6 @@
+import 'package:app_gateway/app_gateway.dart';
 import 'dart:async';
 
-import 'package:bambuddy_mobile/core/api/edge_access_probe.dart';
 import 'package:bambuddy_mobile/core/notifications/edge_session_alert.dart';
 import 'package:bambuddy_mobile/core/notifications/notification_prefs.dart';
 import 'package:bambuddy_mobile/core/notifications/notification_service.dart';
@@ -33,8 +33,8 @@ void main() {
   });
 
   tearDown(() {
-    EdgeSessionSignal.listener = null;
-    EdgeSessionSignal.acceptedListener = null;
+    GatewaySessionSignal.listener = null;
+    GatewaySessionSignal.acceptedListener = null;
   });
 
   EdgeSessionAlert alert({bool canPost = true}) => EdgeSessionAlert(
@@ -49,16 +49,18 @@ void main() {
   test('writes the mark and tells the user, once', () async {
     await alert().ended('printers.example.com');
 
-    expect(
-      SettingsRepository(prefs).loadEdgeSessionEnded(),
+    expect(SettingsRepository(prefs).loadEdgeSessionsEnded(), {
       'printers.example.com',
-    );
+    });
     final posted = notifications.alerts.single;
     expect(posted['event'], NotifEvent.edgeSessionEnded);
     expect(posted['id'], edgeSessionAlertId);
     expect(posted['title'], en.notifEdgeSessionTitle);
     expect(posted['body'], en.notifEdgeSessionBody);
-    expect(posted['payload'], 'edge_session');
+    expect(
+      posted['payload'],
+      'edge_session:${serverTag('https://printers.example.com')}',
+    );
   });
 
   test('a refused service token is told as one, with its own words', () async {
@@ -72,7 +74,7 @@ void main() {
 
   test('the probe tells which kind it was', () async {
     alert().listen();
-    EdgeSessionSignal.ended('printers.example.com', token: true);
+    GatewaySessionSignal.ended('printers.example.com', token: true);
     await Future<void>.delayed(Duration.zero);
     await Future<void>.delayed(Duration.zero);
     expect(notifications.alerts.single['title'], en.notifEdgeTokenTitle);
@@ -85,7 +87,7 @@ void main() {
     await alert().ended('printers.example.com', token: true);
 
     expect(notifications.alerts, isEmpty);
-    expect(SettingsRepository(prefs).loadEdgeSessionEnded(), isNull);
+    expect(SettingsRepository(prefs).loadEdgeSessionsEnded(), isEmpty);
   });
 
   test('every request that met the ending reports it, and one posts', () async {
@@ -130,7 +132,9 @@ void main() {
     () async {
       final handler = alert();
       await handler.ended('printers.example.com');
-      await SettingsRepository(prefs).saveEdgeSessionEnded(null);
+      await SettingsRepository(
+        prefs,
+      ).clearEdgeSessionEnded('printers.example.com');
       await handler.ended('printers.example.com');
       expect(notifications.alerts, hasLength(2));
     },
@@ -138,10 +142,9 @@ void main() {
 
   test('where nothing can be posted, the mark is still written', () async {
     await alert(canPost: false).ended('printers.example.com');
-    expect(
-      SettingsRepository(prefs).loadEdgeSessionEnded(),
+    expect(SettingsRepository(prefs).loadEdgeSessionsEnded(), {
       'printers.example.com',
-    );
+    });
     expect(notifications.alerts, isEmpty);
   });
 
@@ -151,11 +154,9 @@ void main() {
     );
     await alert().ended('printers.example.com');
     expect(notifications.alerts, isEmpty);
-    expect(
-      SettingsRepository(prefs).loadEdgeSessionEnded(),
+    expect(SettingsRepository(prefs).loadEdgeSessionsEnded(), {
       'printers.example.com',
-      reason: 'the banner still says it',
-    );
+    }, reason: 'the banner still says it');
   });
 
   test('so does every alert being off', () async {
@@ -166,7 +167,7 @@ void main() {
 
   test('is what the probe reaches once the isolate listens', () async {
     alert().listen();
-    EdgeSessionSignal.ended('printers.example.com');
+    GatewaySessionSignal.ended('printers.example.com');
     await Future<void>.delayed(Duration.zero);
     await Future<void>.delayed(Duration.zero);
     expect(notifications.alerts, hasLength(1));
@@ -197,8 +198,8 @@ void main() {
         await Future<void>.delayed(Duration.zero);
 
         final store = SettingsRepository(prefs);
-        expect(store.loadEdgeSessionEnded(), isNull);
-        expect(store.loadEdgeSessionNotified(), isNull);
+        expect(store.loadEdgeSessionsEnded(), isEmpty);
+        expect(store.loadEdgeSessionsNotified(), isEmpty);
         expect(recovered, [host]);
       });
     });
@@ -236,7 +237,7 @@ void main() {
         advance(edgeAcceptedCheckEvery);
         await handler.accepted(host);
 
-        expect(SettingsRepository(prefs).loadEdgeSessionEnded(), isNull);
+        expect(SettingsRepository(prefs).loadEdgeSessionsEnded(), isEmpty);
       });
     });
 
@@ -248,7 +249,7 @@ void main() {
         await handler.ended(host);
         advance(const Duration(seconds: 5));
         await handler.accepted(host);
-        expect(SettingsRepository(prefs).loadEdgeSessionEnded(), host);
+        expect(SettingsRepository(prefs).loadEdgeSessionsEnded(), {host});
       });
     });
 
@@ -260,11 +261,11 @@ void main() {
 
         advance(const Duration(seconds: 30));
         await handler.accepted(host);
-        expect(SettingsRepository(prefs).loadEdgeSessionEnded(), host);
+        expect(SettingsRepository(prefs).loadEdgeSessionsEnded(), {host});
 
         advance(const Duration(seconds: 31));
         await handler.accepted(host);
-        expect(SettingsRepository(prefs).loadEdgeSessionEnded(), isNull);
+        expect(SettingsRepository(prefs).loadEdgeSessionsEnded(), isEmpty);
       });
     });
 
@@ -275,11 +276,11 @@ void main() {
         await alert().ended(host);
         advance(const Duration(seconds: 10));
         await alert().accepted(host);
-        expect(SettingsRepository(prefs).loadEdgeSessionEnded(), host);
+        expect(SettingsRepository(prefs).loadEdgeSessionsEnded(), {host});
 
         advance(edgeAcceptedCheckEvery);
         await alert().accepted(host);
-        expect(SettingsRepository(prefs).loadEdgeSessionEnded(), isNull);
+        expect(SettingsRepository(prefs).loadEdgeSessionsEnded(), isEmpty);
       });
     });
 
@@ -304,7 +305,7 @@ void main() {
         gate.complete();
         await looking;
 
-        expect(SettingsRepository(prefs).loadEdgeSessionEnded(), host);
+        expect(SettingsRepository(prefs).loadEdgeSessionsEnded(), {host});
       });
     });
 
@@ -346,7 +347,7 @@ void main() {
         final handler = alert();
         await handler.ended(host);
         // Cleared behind the app's back, as another isolate would have.
-        await SettingsRepository(prefs).saveEdgeSessionEnded(null);
+        await SettingsRepository(prefs).clearEdgeSessionEnded(host);
 
         final recovered = <String>[];
         final sub = edgeSessionRecoveries.listen(recovered.add);
@@ -357,8 +358,33 @@ void main() {
       });
     });
 
+    test('is judged by its own ending, not by another host\'s later '
+        'one', () async {
+      await timed((advance) async {
+        final settings = SettingsRepository(prefs);
+        await settings.saveProfile(
+          const ServerProfile(
+            baseUrl: 'https://other.example.com',
+            authMode: AuthMode.none,
+          ),
+        );
+        final handler = alert();
+        await handler.ended(host);
+        advance(edgeAcceptedCheckEvery);
+        await handler.ended('other.example.com');
+        await handler.accepted(host);
+        expect(settings.loadEdgeSessionsEnded(), {'other.example.com'});
+      });
+    });
+
     test('leaves another host\'s mark alone', () async {
       await timed((advance) async {
+        await SettingsRepository(prefs).saveProfile(
+          const ServerProfile(
+            baseUrl: 'https://other.example.com',
+            authMode: AuthMode.none,
+          ),
+        );
         final handler = alert();
         await handler.ended('other.example.com');
         final recovered = <String>[];
@@ -367,14 +393,13 @@ void main() {
         advance(edgeAcceptedCheckEvery);
         await handler.accepted(host);
         await Future<void>.delayed(Duration.zero);
-        expect(
-          SettingsRepository(prefs).loadEdgeSessionEnded(),
+        expect(SettingsRepository(prefs).loadEdgeSessionsEnded(), {
           'other.example.com',
-        );
+        });
         expect(
           recovered,
-          isEmpty,
-          reason: 'nothing of this host\'s to take down',
+          isNot(contains('other.example.com')),
+          reason: 'its banner stays',
         );
       });
     });
@@ -408,10 +433,10 @@ void main() {
       await timed((advance) async {
         alert().listen();
         await SettingsRepository(prefs).saveEdgeSessionEnded(host);
-        EdgeSessionSignal.accepted(host);
+        GatewaySessionSignal.accepted(host);
         await Future<void>.delayed(Duration.zero);
         await Future<void>.delayed(Duration.zero);
-        expect(SettingsRepository(prefs).loadEdgeSessionEnded(), isNull);
+        expect(SettingsRepository(prefs).loadEdgeSessionsEnded(), isEmpty);
       });
     });
   });
@@ -422,16 +447,15 @@ void main() {
       alert().ended('printers.example.com'),
       throwsA(isA<StateError>()),
     );
-    expect(SettingsRepository(prefs).loadEdgeSessionNotified(), isNull);
+    expect(SettingsRepository(prefs).loadEdgeSessionsNotified(), isEmpty);
 
     notifications.failWith = null;
     await alert().ended('printers.example.com');
     // The refused attempt is recorded by the fake too.
     expect(notifications.alerts, hasLength(2));
-    expect(
-      SettingsRepository(prefs).loadEdgeSessionNotified(),
+    expect(SettingsRepository(prefs).loadEdgeSessionsNotified(), {
       'printers.example.com',
-    );
+    });
   });
 
   test('the post is claimed before it is made', () async {
@@ -466,10 +490,9 @@ void main() {
       NotificationPrefs.defaults.withEvent(NotifEvent.edgeSessionEnded, false),
     );
     await alert().ended('printers.example.com');
-    expect(
-      SettingsRepository(prefs).loadEdgeSessionNotified(),
+    expect(SettingsRepository(prefs).loadEdgeSessionsNotified(), {
       'printers.example.com',
-    );
+    });
   });
 }
 
@@ -493,7 +516,7 @@ class _Watching extends RecordingNotifications {
     bool quiet = false,
     bool silent = false,
   }) {
-    seen = SettingsRepository(_prefs).loadEdgeSessionNotified();
+    seen = SettingsRepository(_prefs).loadEdgeSessionsNotified().firstOrNull;
     return super.showAlert(
       event: event,
       printerId: printerId,

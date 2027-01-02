@@ -1920,12 +1920,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serverRequiresAuth => '该服务器需要身份验证';
 
   @override
-  String get authModeApiKey => 'API 密钥（推荐）';
-
-  @override
-  String get authModeLogin => '用户名与密码';
-
-  @override
   String get apiKeyExplain => 'API 密钥不会过期且权限受限。请在服务器上创建：设置 → API 密钥。';
 
   @override
@@ -10195,107 +10189,46 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get errEdgeAccessRequired => '服务器位于 Cloudflare Access 之后';
+  String get errEdgeAccessRequired => '服务器位于登录网关之后';
 
   @override
-  String get errEdgeAccessRejected => 'Cloudflare Access 未接受已保存的凭据';
-
-  @override
-  String get edgeAccessTitle => 'Cloudflare Access';
+  String get errEdgeAccessRejected => '登录网关拒绝了已保存的登录或凭据';
 
   @override
   String get edgeAccessSetUp => '设置';
 
   @override
-  String get edgeAccessServiceToken => '服务令牌';
-
-  @override
-  String get edgeAccessServiceTokenHint => '可在后台运行，因此提醒和手表照常工作。';
-
-  @override
-  String get edgeAccessClientId => '客户端 ID';
-
-  @override
-  String get edgeAccessClientSecret => '客户端密钥';
-
-  @override
-  String edgeAccessFor(String host) {
-    return '用于 $host';
-  }
-
-  @override
-  String edgeAccessConfigured(String host) {
-    return '$host 的服务令牌';
-  }
-
-  @override
-  String get edgeAccessSave => '保存';
-
-  @override
-  String get edgeAccessRemove => '移除';
-
-  @override
-  String get edgeAccessRemoveTitle => '移除 Cloudflare Access？';
-
-  @override
   String get edgeAccessRemoveMessage => '重新设置之前，应用无法连接此服务器。';
-
-  @override
-  String get edgeAccessRecommended => '推荐';
-
-  @override
-  String get edgeAccessBrowser => '浏览器登录';
-
-  @override
-  String get edgeAccessBrowserHint => '会过期，需要手动重新登录。';
 
   @override
   String get edgeAccessSignIn => '登录';
 
   @override
-  String get edgeAccessWarnTitle => '浏览器登录会过期';
-
-  @override
-  String get edgeAccessWarnMessage =>
-      'Cloudflare 会话结束后，提醒、常驻通知、小组件和手表将停止工作，直到重新登录。服务令牌无需登录。部分提供商（包括 Google）拒绝在内嵌浏览器中登录；此时请改用服务令牌。';
-
-  @override
-  String get edgeAccessWarnConfirm => '仍然继续';
-
-  @override
-  String get edgeAccessWarnUseToken => '使用服务令牌';
-
-  @override
   String get edgeAccessSignInFailed => '页面未能加载。';
 
   @override
-  String edgeAccessConfiguredBrowser(String host) {
-    return '$host 的浏览器登录';
-  }
-
-  @override
-  String get notifEdgeSessionTitle => 'Cloudflare 会话已过期';
+  String get notifEdgeSessionTitle => '网关登录已过期';
 
   @override
   String get notifEdgeSessionBody => '提醒已关闭。请重新登录以恢复。';
 
   @override
-  String get notifEvtEdgeSession => 'Cloudflare Access';
+  String get notifEvtEdgeSession => '登录网关';
 
   @override
-  String get notifEvtEdgeSessionDesc => 'Cloudflare 不再接受应用的登录或服务令牌、提醒停止时';
+  String get notifEvtEdgeSessionDesc => '登录网关不再接受应用的登录或固定凭据、提醒停止时';
 
   @override
-  String get edgeSessionBanner => 'Cloudflare 会话已过期';
+  String get edgeSessionBanner => '网关登录已过期';
 
   @override
-  String get notifEdgeTokenTitle => 'Cloudflare 拒绝了服务令牌';
+  String get notifEdgeTokenTitle => '网关拒绝了固定凭据';
 
   @override
-  String get notifEdgeTokenBody => '提醒已关闭。请更换服务令牌以恢复。';
+  String get notifEdgeTokenBody => '提醒已关闭。请更换固定凭据以恢复。';
 
   @override
-  String get edgeTokenBanner => 'Cloudflare 拒绝了服务令牌';
+  String get edgeTokenBanner => '网关拒绝了固定凭据';
 
   @override
   String get amsUnloadAll => '全部卸载';
@@ -11632,67 +11565,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get newsPostGone => '这篇文章已不可用。';
 
   @override
-  String get usageSectionTitle => '使用统计';
-
-  @override
-  String get usageSwitchTitle => '匿名使用统计';
-
-  @override
   String get usageSwitchDesc => '每天一次：使用了哪些界面和按钮。不含打印机名称、文件或密码。关闭后不会发送任何内容。';
-
-  @override
-  String get usageDetailsTitle => '发送的内容';
-
-  @override
-  String get usageDetailsSubtitle => '清单和示例';
-
-  @override
-  String get usagePromptTitle => '帮助改进应用？';
 
   @override
   String get usagePromptBody => '我们每天发送一次匿名记录，说明使用了哪些界面和按钮。不含打印机名称、文件或密码。';
 
   @override
-  String get usagePromptDetails => '具体发送哪些内容';
-
-  @override
-  String get usagePromptAllow => '同意';
-
-  @override
-  String get usagePromptDecline => '不用了';
-
-  @override
-  String get usageSentHeader => '发送';
-
-  @override
-  String get usageSentScreens => '打开过的界面';
-
-  @override
   String get usageSentScreensEx => '例如：队列';
-
-  @override
-  String get usageSentTaps => '按下过的按钮';
 
   @override
   String get usageSentTapsEx => '例如：添加到队列';
 
   @override
-  String get usageSentWrites => '服务器接受的写入操作';
-
-  @override
   String get usageSentWritesEx => '例如：开始打印';
-
-  @override
-  String get usageSentSystem => '应用和 Android 版本、语言';
-
-  @override
-  String get usageSentNote => '每天最多一次，不含次数和使用时间。';
-
-  @override
-  String get usageExampleHeader => '示例：一天';
-
-  @override
-  String get usageNotSentHeader => '不发送';
 
   @override
   String get usageNotSentNames => '打印机、文件和耗材的名称';
@@ -11701,13 +11586,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get usageNotSentSecrets => '服务器地址、密码和密钥';
 
   @override
-  String get usageNotSentDevice => '手机型号';
-
-  @override
   String get usageSentServer => 'bambuddy 服务器版本，仅数字';
-
-  @override
-  String get usageServerNote => '使用开源软件 Aptabase 统计，数据保存在开发者自己的服务器上。';
 
   @override
   String get addPrinterType => '打印机类型';
@@ -12808,4 +12687,121 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get widgetSettingsSave => '保存';
+
+  @override
+  String get gatewayTitle => '登录网关';
+
+  @override
+  String get gatewayBehindTitle => '此服务器位于登录网关之后';
+
+  @override
+  String get gatewayRefusedTitle => '网关拒绝了已保存的凭据';
+
+  @override
+  String get gatewaySignIn => '登录';
+
+  @override
+  String get gatewaySignInAgain => '重新登录';
+
+  @override
+  String get gatewayUseFixed => '使用固定凭据';
+
+  @override
+  String get gatewayExpiryNote => '登录过期后，通知和小组件会暂停，直到重新登录。固定凭据无需登录。';
+
+  @override
+  String get gatewayKeyTitle => 'Bambuddy 还需要 API 密钥';
+
+  @override
+  String gatewayKeyExplain(String explain) {
+    return '固定凭据只能通过网关。$explain';
+  }
+
+  @override
+  String gatewayFixedFor(String host) {
+    return '$host 的固定凭据';
+  }
+
+  @override
+  String gatewaySignedInBy(String host) {
+    return '已通过 $host 登录';
+  }
+
+  @override
+  String get gatewayRemove => '移除登录';
+
+  @override
+  String get gatewayRemoveTitle => '要移除登录吗？';
+
+  @override
+  String get gatewayWindowFailedCertificate => '页面未能加载。此窗口不使用你导入的证书，请改用其他方式登录。';
+
+  @override
+  String get gatewayWindowSecure => '连接安全';
+
+  @override
+  String get gatewayWindowNotSecure => '连接不安全';
+
+  @override
+  String oidcSignIn(String provider) {
+    return '使用 $provider 登录';
+  }
+
+  @override
+  String get setupOr => '或';
+
+  @override
+  String get oidcNoAccountTitle => '你没有 bambuddy 帐户';
+
+  @override
+  String oidcNoAccountBody(String provider) {
+    return '$provider 已让你登录，但需要 bambuddy 管理员为你添加帐户。';
+  }
+
+  @override
+  String get oidcFailed => '登录未成功，请重试。';
+
+  @override
+  String get oidcNoExternalUrl => 'bambuddy 不知道自己的地址。管理员需要在其设置中填写外部 URL。';
+
+  @override
+  String get serverPageTitle => '服务器';
+
+  @override
+  String get addressOwnCertificate => '自有证书';
+
+  @override
+  String get addressNothingSet => '无';
+
+  @override
+  String get serverKeptNote => '打印机、打印记录和文件会保留在服务器上。';
+
+  @override
+  String get homeWifiFeatures => '打印提醒、主屏幕小组件和你的手表';
+
+  @override
+  String get homeNetworkNotOnWifi => '手机未连接 Wi-Fi。';
+
+  @override
+  String get homeNetworkUnreadable => '无法读取 Wi-Fi 名称，请手动输入。';
+
+  @override
+  String serverNowOn(String name) {
+    return '当前服务器：$name';
+  }
+
+  @override
+  String get serverAlreadyAdded => '此服务器已添加';
+
+  @override
+  String get serverOpenSaved => '打开';
+
+  @override
+  String get serverAlertsDesc => '来自此服务器的提醒';
+
+  @override
+  String get inventoryGroupSpools => '合并相同料盘';
+
+  @override
+  String get inventoryStockByColour => '按颜色查看库存';
 }

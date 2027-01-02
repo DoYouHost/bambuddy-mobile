@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:app_server/app_server.dart';
+import 'package:bambuddy_mobile/core/api/tls_overrides.dart';
 import 'package:app_util/app_util.dart' show DemoHttpClientAdapter;
 import 'package:bambuddy_mobile/core/diagnostics/report_config.dart';
 import 'package:bambuddy_mobile/core/format/datetime_format.dart';
@@ -14,6 +17,7 @@ import 'package:bambuddy_mobile/core/notifications/background_sync.dart';
 import 'package:bambuddy_mobile/core/notifications/notification_prefs.dart';
 import 'package:bambuddy_mobile/core/models/printer_provider.dart';
 import 'package:bambuddy_mobile/core/notifications/print_monitor_task_handler.dart';
+import 'package:bambuddy_mobile/core/notifications/server_watch.dart';
 import 'package:bambuddy_mobile/core/widget/widget_publisher.dart';
 import 'package:bambuddy_mobile/core/widget/widget_store.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
@@ -28,6 +32,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers.dart';
+import '../../helpers/two_addresses.dart';
 
 /// Stands in for the plugin's platform channel, which a test has no engine for.
 ///
@@ -99,6 +104,95 @@ void main() {
       expect(printersGone({1}, {1, 9}), isEmpty);
       expect(printersGone(<int>{}, {1}), isEmpty);
     });
+  });
+
+  test(
+    'the service changes address on its own, and hears of an edit',
+    () async {
+      final mocked = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = mocked);
+      addTearDown(() => useTls(null, null));
+      final remote = await HeardServer.start();
+      final home = await HeardServer.start();
+      final network = FakeNetwork(const NotOnWifi());
+      final networks = FakeHomeNetworks();
+      Future<void> store({String? localUrl}) async =>
+          (await SharedPreferences.getInstance()).setString(
+            'server_profile',
+            jsonEncode(
+              ServerProfile(
+                id: 'srv',
+                baseUrl: remote.url,
+                localUrl: localUrl,
+                authMode: AuthMode.none,
+              ).toJson(),
+            ),
+          );
+      SharedPreferences.setMockInitialValues({});
+      await store();
+      final handler = PrintMonitorTaskHandler(
+        homeNetworks: networks,
+        network: network,
+      );
+      addTearDown(() => handler.onDestroy(DateTime.now(), false));
+      await handler.onStart(DateTime.now(), TaskStarter.developer);
+      await until(() => remote.hasSocket, 'the socket');
+      expect((network.reads, networks.reads), (0, 0), reason: 'one address');
+
+      // The app, in its own isolate.
+      networks.saved = {
+        'srv': ['Home'],
+      };
+      await store(localUrl: home.url);
+      handler.onReceiveData(BackgroundSync.servers.message);
+      await until(() => network.reads > 0, 'the network');
+      expect(home.asked, isEmpty);
+
+      network.move(homeWifi);
+      await until(() => home.hasSocket, 'the socket at home');
+      await until(() => !remote.hasSocket, 'the old one closed');
+
+      network.move(const NotOnWifi());
+      await until(() => remote.hasSocket, 'the socket away from home');
+    },
+  );
+
+  test('an edit made while the service starts is not lost', () async {
+    final mocked = HttpOverrides.current;
+    HttpOverrides.global = null;
+    addTearDown(() => HttpOverrides.global = mocked);
+    addTearDown(() => useTls(null, null));
+    final remote = await HeardServer.start();
+    final home = await HeardServer.start();
+    SharedPreferences.setMockInitialValues({
+      'server_profile': jsonEncode(
+        ServerProfile(
+          id: 'srv',
+          baseUrl: remote.url,
+          localUrl: home.url,
+          authMode: AuthMode.none,
+        ).toJson(),
+      ),
+    });
+    final networks = _SlowNetworks();
+    final handler = PrintMonitorTaskHandler(
+      homeNetworks: networks,
+      network: FakeNetwork(homeWifi),
+    );
+    addTearDown(() => handler.onDestroy(DateTime.now(), false));
+    final started = handler.onStart(DateTime.now(), TaskStarter.developer);
+    await until(() => networks.reads > 0, 'the service reading the networks');
+
+    networks.saved = {
+      'srv': ['Home'],
+    };
+    handler.onReceiveData(BackgroundSync.servers.message);
+    await pumpEventQueue();
+    networks.gate.complete();
+    await started;
+
+    await until(() => home.hasSocket, 'the socket at home');
   });
 
   // The wiring itself, on the demo: its server lives in the process, so the
@@ -236,7 +330,10 @@ void main() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(widgets, (call) async {
               final args = call.arguments;
-              if (args is Map && args['id'] == 'fleet') {
+              // The publisher reads the same key, for the covers now drawn.
+              if (call.method == 'saveWidgetData' &&
+                  args is Map &&
+                  args['id'] == 'fleet') {
                 asked++;
                 if (refuse) throw PlatformException(code: 'x');
                 writes++;
@@ -713,4 +810,16 @@ void main() {
       expect(records.last['native'], false);
     });
   });
+}
+
+/// Answers its first read late, with what was stored when it was asked.
+class _SlowNetworks extends FakeHomeNetworks {
+  final gate = Completer<void>();
+
+  @override
+  Future<List<String>> read(String serverId) async {
+    final stored = await super.read(serverId);
+    await gate.future;
+    return stored;
+  }
 }

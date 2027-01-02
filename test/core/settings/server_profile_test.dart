@@ -96,10 +96,11 @@ void main() {
       expect(profile.flavor, isNull);
       expect(profile.effectiveFlavor, ServerFlavor.bambuddy);
       expect(profile.toJson(), {
+        'id': serverTag('http://h'),
         'baseUrl': 'http://h',
         'authMode': 'jwt',
         'label': 'Workshop',
-      }, reason: 'an unflavored profile writes no key a downgrade must read');
+      }, reason: 'a downgrade reads past the id it does not know');
     });
 
     test('round-trips, and an id from a newer build is `other`', () {

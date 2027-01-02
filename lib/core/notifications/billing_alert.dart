@@ -4,6 +4,7 @@ import '../../l10n/app_localizations.dart';
 import '../api/ws_messages.dart';
 import '../app_context.dart';
 import '../diagnostics/notif_probe.dart';
+import 'background_api.dart' show taggedPayload;
 import 'notification_prefs.dart';
 import 'notification_service.dart';
 import 'ongoing_text.dart';
@@ -36,6 +37,7 @@ StreamSubscription<WsBillingAlert> listenForBillingAlerts(
   Stream<WsBillingAlert> alerts, {
   required NotificationService notifications,
   required NotificationPrefs prefs,
+  required String serverId,
   AppLocalizations Function() l10n = systemAppLocalizations,
 }) => alerts.listen((alert) {
   if (!prefs.isOn(NotifEvent.billingAlert)) {
@@ -61,7 +63,7 @@ StreamSubscription<WsBillingAlert> listenForBillingAlerts(
       body: killed
           ? l.notifBillingKillBody(printer, file)
           : l.notifBillingChargeBody(printer, file),
-      payload: 'printer:${alert.printerId}',
+      payload: taggedPayload('printer', [alert.printerId], serverId: serverId),
     ),
   );
 });

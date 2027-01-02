@@ -36,6 +36,26 @@ void main() {
     expect(f.app, '0.11.6+1106');
   });
 
+  test('both addresses are cut from the log', () async {
+    final secrets = await sessionSecrets(
+      servers: [
+        profile.withAddresses(
+          baseUrl: profile.baseUrl,
+          localUrl: 'http://10.0.0.2:8000',
+        ),
+        const ServerProfile(
+          baseUrl: 'https://other.lan',
+          authMode: AuthMode.none,
+        ),
+      ],
+      credentials: InMemoryCredentialsStore(),
+    );
+    expect(
+      secrets.keys,
+      containsAll(['bambuddy.local', '10.0.0.2', 'other.lan']),
+    );
+  });
+
   test('the log header carries it along', () async {
     final f = await facts(readServerVersion: () async => '0.2.4.9');
     final header = f.toHeader(ts: DateTime(2026, 7, 30), session: 'abc');

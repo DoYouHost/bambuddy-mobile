@@ -95,7 +95,7 @@ class ScanStartWeightNotifier extends Notifier<Map<String, ScanWeightEdit>> {
 
   @override
   Map<String, ScanWeightEdit> build() {
-    ref.watch(serverProfileProvider.select((p) => (p?.baseUrl, p?.authMode)));
+    ref.watch(serverProfileProvider.select((p) => (p?.id, p?.authMode)));
     ref.onDispose(() {
       _timers.cancelAll();
       _saves.clear();

@@ -112,9 +112,9 @@ save one. An emulator that was already hung before `emu-boot` ran is not found b
 
 ## On-device tests
 
-`just test-device` runs `integration_test/` and `just test` adds the watch tests
-under `patrol_test/` when `adb` and the emulator exist (and says so when it skips
-them; the watch ones need `dart pub global activate patrol_cli`). They exist because
+`just test-device` runs `integration_test/` and the phone's `patrol_test/`, and `just
+test` adds the watch's when `adb` and the emulator exist (and says so when it skips
+them; `patrol_test/` needs `dart pub global activate patrol_cli`). They exist because
 a host `flutter test` cannot see a socket: its binding replaces the HTTP client, so
 a server and a client in one test exchange status and headers and no body.
 The traps that shaped them are written next to the code they bit:

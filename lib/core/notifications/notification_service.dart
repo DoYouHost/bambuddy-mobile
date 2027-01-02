@@ -59,7 +59,7 @@ abstract class NotificationService {
 
   /// Shows/updates ONE ongoing print notification with a progress bar. A null
   /// [progress] draws the indeterminate bar (running, position unknown); that is not
-  /// [clearOngoing]. The record is written by `PrintMonitor._updateOngoing`, not here
+  /// [clearOngoing]. The record is written by `OngoingPrints.update`, not here
   /// (docs/10-notification-delivery.md, "The alert contract").
   Future<void> showOngoing({
     required String title,
@@ -92,7 +92,7 @@ abstract class NotificationService {
   });
 
   /// Takes the notification [id] off the screen, when what it said is no longer
-  /// true (the Cloudflare session it reported ended has recovered). A no-op for
+  /// true (the gateway session it reported ended has recovered). A no-op for
   /// one that is not there, or already swiped away.
   Future<void> cancelAlert(int id);
 

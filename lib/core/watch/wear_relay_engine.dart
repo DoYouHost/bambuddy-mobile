@@ -54,7 +54,7 @@ class WearRelayEngine {
   WearRelayHandler? _handler;
   Dio? _dio;
   bool _dioOpened = false;
-  AuthMode? _authMode;
+  ServerProfile? _profile;
 
   /// True until the first request is handled — that one, and only that one, is
   /// the request that woke this process.
@@ -95,16 +95,17 @@ class WearRelayEngine {
       if (!_dioOpened) {
         _dioOpened = true;
         _dio = await _openDio();
-        _authMode = _dio == null
+        _profile = _dio == null
             ? null
             : SettingsRepository(
                 await SharedPreferences.getInstance(),
-              ).loadProfile()?.authMode;
+              ).loadProfile();
       }
       final handler = _handler ??= WearRelayHandler(
         watch: _watch,
         dio: () => _dio,
-        authMode: () => _authMode,
+        authMode: () => _profile?.authMode,
+        serverId: () => _profile?.id,
       );
       await handler.handle(req);
       return true;

@@ -3327,18 +3327,6 @@ abstract class AppLocalizations {
   /// **'The server requires authentication'**
   String get serverRequiresAuth;
 
-  /// No description provided for @authModeApiKey.
-  ///
-  /// In en, this message translates to:
-  /// **'API key (recommended)'**
-  String get authModeApiKey;
-
-  /// No description provided for @authModeLogin.
-  ///
-  /// In en, this message translates to:
-  /// **'Username & password'**
-  String get authModeLogin;
-
   /// No description provided for @apiKeyExplain.
   ///
   /// In en, this message translates to:
@@ -17677,20 +17665,14 @@ abstract class AppLocalizations {
   /// No description provided for @errEdgeAccessRequired.
   ///
   /// In en, this message translates to:
-  /// **'The server is behind Cloudflare Access'**
+  /// **'The server is behind a login gateway'**
   String get errEdgeAccessRequired;
 
   /// No description provided for @errEdgeAccessRejected.
   ///
   /// In en, this message translates to:
-  /// **'Cloudflare Access did not accept the saved credential'**
+  /// **'The login gateway refused the saved sign-in or credentials'**
   String get errEdgeAccessRejected;
-
-  /// No description provided for @edgeAccessTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Cloudflare Access'**
-  String get edgeAccessTitle;
 
   /// No description provided for @edgeAccessSetUp.
   ///
@@ -17698,83 +17680,11 @@ abstract class AppLocalizations {
   /// **'Set up'**
   String get edgeAccessSetUp;
 
-  /// No description provided for @edgeAccessServiceToken.
-  ///
-  /// In en, this message translates to:
-  /// **'Service token'**
-  String get edgeAccessServiceToken;
-
-  /// No description provided for @edgeAccessServiceTokenHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Works in the background, so alerts and the watch keep working.'**
-  String get edgeAccessServiceTokenHint;
-
-  /// No description provided for @edgeAccessClientId.
-  ///
-  /// In en, this message translates to:
-  /// **'Client ID'**
-  String get edgeAccessClientId;
-
-  /// No description provided for @edgeAccessClientSecret.
-  ///
-  /// In en, this message translates to:
-  /// **'Client secret'**
-  String get edgeAccessClientSecret;
-
-  /// No description provided for @edgeAccessFor.
-  ///
-  /// In en, this message translates to:
-  /// **'For {host}'**
-  String edgeAccessFor(String host);
-
-  /// No description provided for @edgeAccessConfigured.
-  ///
-  /// In en, this message translates to:
-  /// **'Service token for {host}'**
-  String edgeAccessConfigured(String host);
-
-  /// No description provided for @edgeAccessSave.
-  ///
-  /// In en, this message translates to:
-  /// **'Save'**
-  String get edgeAccessSave;
-
-  /// No description provided for @edgeAccessRemove.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove'**
-  String get edgeAccessRemove;
-
-  /// No description provided for @edgeAccessRemoveTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove Cloudflare Access?'**
-  String get edgeAccessRemoveTitle;
-
   /// No description provided for @edgeAccessRemoveMessage.
   ///
   /// In en, this message translates to:
   /// **'The app cannot reach this server until you set it up again.'**
   String get edgeAccessRemoveMessage;
-
-  /// No description provided for @edgeAccessRecommended.
-  ///
-  /// In en, this message translates to:
-  /// **'Recommended'**
-  String get edgeAccessRecommended;
-
-  /// No description provided for @edgeAccessBrowser.
-  ///
-  /// In en, this message translates to:
-  /// **'Browser sign-in'**
-  String get edgeAccessBrowser;
-
-  /// No description provided for @edgeAccessBrowserHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Expires. You sign in again by hand.'**
-  String get edgeAccessBrowserHint;
 
   /// No description provided for @edgeAccessSignIn.
   ///
@@ -17782,46 +17692,16 @@ abstract class AppLocalizations {
   /// **'Sign in'**
   String get edgeAccessSignIn;
 
-  /// No description provided for @edgeAccessWarnTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Browser sign-in expires'**
-  String get edgeAccessWarnTitle;
-
-  /// No description provided for @edgeAccessWarnMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'When the Cloudflare session ends, alerts, the ongoing notification, widgets and the watch stop working until you sign in again. A service token needs no sign-in. Some providers, Google among them, refuse sign-in in an embedded browser; use a service token then.'**
-  String get edgeAccessWarnMessage;
-
-  /// No description provided for @edgeAccessWarnConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'Continue anyway'**
-  String get edgeAccessWarnConfirm;
-
-  /// No description provided for @edgeAccessWarnUseToken.
-  ///
-  /// In en, this message translates to:
-  /// **'Use service token'**
-  String get edgeAccessWarnUseToken;
-
   /// No description provided for @edgeAccessSignInFailed.
   ///
   /// In en, this message translates to:
   /// **'The page did not load.'**
   String get edgeAccessSignInFailed;
 
-  /// No description provided for @edgeAccessConfiguredBrowser.
-  ///
-  /// In en, this message translates to:
-  /// **'Browser sign-in for {host}'**
-  String edgeAccessConfiguredBrowser(String host);
-
   /// No description provided for @notifEdgeSessionTitle.
   ///
   /// In en, this message translates to:
-  /// **'Cloudflare session expired'**
+  /// **'Gateway sign-in expired'**
   String get notifEdgeSessionTitle;
 
   /// No description provided for @notifEdgeSessionBody.
@@ -17833,37 +17713,37 @@ abstract class AppLocalizations {
   /// No description provided for @notifEvtEdgeSession.
   ///
   /// In en, this message translates to:
-  /// **'Cloudflare Access'**
+  /// **'Login gateway'**
   String get notifEvtEdgeSession;
 
   /// No description provided for @notifEvtEdgeSessionDesc.
   ///
   /// In en, this message translates to:
-  /// **'When Cloudflare stops accepting the app\'s sign-in or service token and alerts stop'**
+  /// **'When the login gateway stops accepting the app\'s sign-in or fixed credentials and alerts stop'**
   String get notifEvtEdgeSessionDesc;
 
   /// No description provided for @edgeSessionBanner.
   ///
   /// In en, this message translates to:
-  /// **'Cloudflare session expired'**
+  /// **'Gateway sign-in expired'**
   String get edgeSessionBanner;
 
   /// No description provided for @notifEdgeTokenTitle.
   ///
   /// In en, this message translates to:
-  /// **'Cloudflare refused the service token'**
+  /// **'Gateway refused the credentials'**
   String get notifEdgeTokenTitle;
 
   /// No description provided for @notifEdgeTokenBody.
   ///
   /// In en, this message translates to:
-  /// **'Alerts are off. Replace the service token to turn them back on.'**
+  /// **'Alerts are off. Replace the fixed credentials to turn them back on.'**
   String get notifEdgeTokenBody;
 
   /// No description provided for @edgeTokenBanner.
   ///
   /// In en, this message translates to:
-  /// **'Cloudflare refused the service token'**
+  /// **'Gateway refused the credentials'**
   String get edgeTokenBanner;
 
   /// No description provided for @amsUnloadAll.
@@ -20014,41 +19894,11 @@ abstract class AppLocalizations {
   /// **'This post is no longer available.'**
   String get newsPostGone;
 
-  /// No description provided for @usageSectionTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Usage statistics'**
-  String get usageSectionTitle;
-
-  /// No description provided for @usageSwitchTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Anonymous usage statistics'**
-  String get usageSwitchTitle;
-
   /// No description provided for @usageSwitchDesc.
   ///
   /// In en, this message translates to:
   /// **'Once a day: which screens and buttons you use. No printer names, files or passwords. Off: nothing is sent.'**
   String get usageSwitchDesc;
-
-  /// No description provided for @usageDetailsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'What is sent'**
-  String get usageDetailsTitle;
-
-  /// No description provided for @usageDetailsSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'The list and an example'**
-  String get usageDetailsSubtitle;
-
-  /// No description provided for @usagePromptTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Help improve the app?'**
-  String get usagePromptTitle;
 
   /// No description provided for @usagePromptBody.
   ///
@@ -20056,47 +19906,11 @@ abstract class AppLocalizations {
   /// **'Once a day we send an anonymous record of the screens and buttons that are used. No printer names, files or passwords.'**
   String get usagePromptBody;
 
-  /// No description provided for @usagePromptDetails.
-  ///
-  /// In en, this message translates to:
-  /// **'What exactly is sent'**
-  String get usagePromptDetails;
-
-  /// No description provided for @usagePromptAllow.
-  ///
-  /// In en, this message translates to:
-  /// **'I agree'**
-  String get usagePromptAllow;
-
-  /// No description provided for @usagePromptDecline.
-  ///
-  /// In en, this message translates to:
-  /// **'No, thanks'**
-  String get usagePromptDecline;
-
-  /// No description provided for @usageSentHeader.
-  ///
-  /// In en, this message translates to:
-  /// **'Sent'**
-  String get usageSentHeader;
-
-  /// No description provided for @usageSentScreens.
-  ///
-  /// In en, this message translates to:
-  /// **'Opened screens'**
-  String get usageSentScreens;
-
   /// No description provided for @usageSentScreensEx.
   ///
   /// In en, this message translates to:
   /// **'e.g., Queue'**
   String get usageSentScreensEx;
-
-  /// No description provided for @usageSentTaps.
-  ///
-  /// In en, this message translates to:
-  /// **'Pressed buttons'**
-  String get usageSentTaps;
 
   /// No description provided for @usageSentTapsEx.
   ///
@@ -20104,41 +19918,11 @@ abstract class AppLocalizations {
   /// **'e.g., Add to queue'**
   String get usageSentTapsEx;
 
-  /// No description provided for @usageSentWrites.
-  ///
-  /// In en, this message translates to:
-  /// **'Writes the server accepted'**
-  String get usageSentWrites;
-
   /// No description provided for @usageSentWritesEx.
   ///
   /// In en, this message translates to:
   /// **'e.g., Start print'**
   String get usageSentWritesEx;
-
-  /// No description provided for @usageSentSystem.
-  ///
-  /// In en, this message translates to:
-  /// **'App and Android version, language'**
-  String get usageSentSystem;
-
-  /// No description provided for @usageSentNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Once a day at most, with no count or time of use.'**
-  String get usageSentNote;
-
-  /// No description provided for @usageExampleHeader.
-  ///
-  /// In en, this message translates to:
-  /// **'Example: one day'**
-  String get usageExampleHeader;
-
-  /// No description provided for @usageNotSentHeader.
-  ///
-  /// In en, this message translates to:
-  /// **'Not sent'**
-  String get usageNotSentHeader;
 
   /// No description provided for @usageNotSentNames.
   ///
@@ -20152,23 +19936,11 @@ abstract class AppLocalizations {
   /// **'Server address, passwords and keys'**
   String get usageNotSentSecrets;
 
-  /// No description provided for @usageNotSentDevice.
-  ///
-  /// In en, this message translates to:
-  /// **'Phone model'**
-  String get usageNotSentDevice;
-
   /// No description provided for @usageSentServer.
   ///
   /// In en, this message translates to:
   /// **'Version of your bambuddy server, numbers only'**
   String get usageSentServer;
-
-  /// No description provided for @usageServerNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Counted with Aptabase, open-source software, on the developer\'s own server.'**
-  String get usageServerNote;
 
   /// No description provided for @addPrinterType.
   ///
@@ -21895,6 +21667,216 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save'**
   String get widgetSettingsSave;
+
+  /// No description provided for @gatewayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Login gateway'**
+  String get gatewayTitle;
+
+  /// No description provided for @gatewayBehindTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This server is behind a login gateway'**
+  String get gatewayBehindTitle;
+
+  /// No description provided for @gatewayRefusedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The gateway refused the saved credentials'**
+  String get gatewayRefusedTitle;
+
+  /// No description provided for @gatewaySignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get gatewaySignIn;
+
+  /// No description provided for @gatewaySignInAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again'**
+  String get gatewaySignInAgain;
+
+  /// No description provided for @gatewayUseFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Use fixed credentials'**
+  String get gatewayUseFixed;
+
+  /// No description provided for @gatewayExpiryNote.
+  ///
+  /// In en, this message translates to:
+  /// **'When the sign-in expires, alerts and widgets stop until you sign in again. Fixed credentials need no sign-in.'**
+  String get gatewayExpiryNote;
+
+  /// No description provided for @gatewayKeyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bambuddy also needs an API key'**
+  String get gatewayKeyTitle;
+
+  /// No description provided for @gatewayKeyExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed credentials only open the gateway. {explain}'**
+  String gatewayKeyExplain(String explain);
+
+  /// No description provided for @gatewayFixedFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed credentials for {host}'**
+  String gatewayFixedFor(String host);
+
+  /// No description provided for @gatewaySignedInBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in through {host}'**
+  String gatewaySignedInBy(String host);
+
+  /// No description provided for @gatewayRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove sign-in'**
+  String get gatewayRemove;
+
+  /// No description provided for @gatewayRemoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove sign-in?'**
+  String get gatewayRemoveTitle;
+
+  /// In the sign-in window, when the page did not load and the app has an imported certificate.
+  ///
+  /// In en, this message translates to:
+  /// **'The page did not load. This window does not use your imported certificates; sign in another way.'**
+  String get gatewayWindowFailedCertificate;
+
+  /// Read out for the closed lock next to the address in the sign-in window.
+  ///
+  /// In en, this message translates to:
+  /// **'Secure connection'**
+  String get gatewayWindowSecure;
+
+  /// Read out for the open lock next to the address in the sign-in window, on plain http.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection is not secure'**
+  String get gatewayWindowNotSecure;
+
+  /// Button that signs in through the server's own identity provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with {provider}'**
+  String oidcSignIn(String provider);
+
+  /// Between the provider button and the API key form on the sign-in screen.
+  ///
+  /// In en, this message translates to:
+  /// **'or'**
+  String get setupOr;
+
+  /// The identity provider let the person in, bambuddy knows no such account.
+  ///
+  /// In en, this message translates to:
+  /// **'You have no bambuddy account'**
+  String get oidcNoAccountTitle;
+
+  /// Under oidcNoAccountTitle: who can help.
+  ///
+  /// In en, this message translates to:
+  /// **'{provider} signed you in, but a bambuddy administrator has to add your account.'**
+  String oidcNoAccountBody(String provider);
+
+  /// The sign-in through the identity provider ended with an error or its code was no longer good.
+  ///
+  /// In en, this message translates to:
+  /// **'The sign-in did not go through. Try again.'**
+  String get oidcFailed;
+
+  /// The server would send the person back to localhost, because its external address is not set.
+  ///
+  /// In en, this message translates to:
+  /// **'bambuddy does not know its own address. An administrator has to set the external URL in its settings.'**
+  String get oidcNoExternalUrl;
+
+  /// Title of the page with a server's addresses, and of the settings entry that opens it.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get serverPageTitle;
+
+  /// Under a server address: a certificate was imported for it.
+  ///
+  /// In en, this message translates to:
+  /// **'Own certificate'**
+  String get addressOwnCertificate;
+
+  /// Under 'Certificates' and under 'Login gateway' of a server address when nothing is set.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get addressNothingSet;
+
+  /// No description provided for @serverKeptNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Printers, prints and files stay on the server.'**
+  String get serverKeptNote;
+
+  /// Completes the location disclosure, 'Location access in the background lets … use the home address'. The same words as in docs/90-play-store-listing.md.
+  ///
+  /// In en, this message translates to:
+  /// **'print alerts, home-screen widgets and your watch'**
+  String get homeWifiFeatures;
+
+  /// No description provided for @homeNetworkNotOnWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone is not on Wi-Fi.'**
+  String get homeNetworkNotOnWifi;
+
+  /// No description provided for @homeNetworkUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'The Wi-Fi name could not be read. Type it instead.'**
+  String get homeNetworkUnreadable;
+
+  /// Snack after the app moved to another saved server. name is the server's own name or host.
+  ///
+  /// In en, this message translates to:
+  /// **'Now on {name}'**
+  String serverNowOn(String name);
+
+  /// Banner when the address typed while adding a server is that of a saved one; its button opens that server.
+  ///
+  /// In en, this message translates to:
+  /// **'This server is already added'**
+  String get serverAlreadyAdded;
+
+  /// Button of the serverAlreadyAdded banner: selects that saved server.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get serverOpenSaved;
+
+  /// Under the "Notifications" switch on a server's page: whether this phone announces what happens on that server.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts from this server'**
+  String get serverAlertsDesc;
+
+  /// No description provided for @inventoryGroupSpools.
+  ///
+  /// In en, this message translates to:
+  /// **'Group identical spools'**
+  String get inventoryGroupSpools;
+
+  /// No description provided for @inventoryStockByColour.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock by color'**
+  String get inventoryStockByColour;
 }
 
 class _AppLocalizationsDelegate

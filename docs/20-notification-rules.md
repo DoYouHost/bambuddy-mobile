@@ -214,6 +214,10 @@ faking an end.
   "in X", and carries the date when the print runs past midnight. The system
   24-hour switch is read per notification, because the user can flip it while
   the service runs.
+- **Over every server the service watches** (`OngoingPrints`, the one place that
+  decides): all printing machines are counted together, and the one that finishes first
+  leads whichever server has it; on a tie, the server that reported first. The
+  notification does not name the server.
 - **One printer**: the title is the job (the machine needs no saying). **Several**:
   the title is how many are running; the bar, the line and the ETA belong to the
   one that finishes first, prefixed with the dashboard's own label so both
@@ -229,7 +233,7 @@ faking an end.
   *before* averaging. The mean is not part of the re-post key: it used to be,
   and keeping it would re-post a notification whose every visible field is
   unchanged.
-- Recorded in the monitor, not the notification decorator (why:
+- Recorded in `OngoingPrints`, not the notification decorator (why:
   [10-notification-delivery.md](10-notification-delivery.md), `showOngoing`).
 - **At most three action buttons** (`_maxAlertActions`): Android's shade lays
   out three and drops what follows without a word.
@@ -238,11 +242,12 @@ faking an end.
 
 - **The master switch gates inside `NotificationPrefs.isOn()`**
   (`alertsEnabled && enabled.contains(e)`), so every consumer honours it without
-  asking. `_updateOngoing` does not call `isOn()`: the ongoing foreground-service
+  asking. `OngoingPrints` does not call `isOn()`: the ongoing foreground-service
   notification stays up with alerts muted. A missing key in the stored JSON reads as
   `true`, so older installs keep their alerts.
-- **Preferences are read once, when the foreground service starts.** A change in the
-  UI applies from the next entry into the background. There is one HIGH-importance
+- **Preferences are read once, when a server's watch starts.** A change in the
+  UI applies from the next entry into the background, where a watch that began with
+  other ones starts again (`ServerWatch.isStale`). There is one HIGH-importance
   channel, `print_alerts`, and deliberately no separate silent one.
 - The event list and its defaults live in `NotifEvent` / `notification_prefs.dart`;
   the numeric defaults there (bed cooled 35 °C, AMS humidity 60%, and 10% for low

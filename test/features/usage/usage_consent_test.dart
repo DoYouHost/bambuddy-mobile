@@ -1,10 +1,9 @@
 import 'package:app_usage/app_usage.dart';
+import 'package:app_usage_ui/app_usage_ui.dart';
 import 'package:bambuddy_mobile/core/app_context.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
-import 'package:bambuddy_mobile/core/usage/usage_providers.dart';
-import 'package:bambuddy_mobile/features/usage/usage_details_screen.dart';
-import 'package:bambuddy_mobile/features/usage/usage_prompt.dart';
 import 'package:bambuddy_mobile/providers.dart';
+import 'package:bambuddy_mobile/features/usage/usage_wiring.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,12 +34,9 @@ void main() {
     bool available = true,
     bool demo = false,
     UsageConsent? consent,
-    bool signInRequired = false,
   }) async {
     useLogicalWindow(tester, const Size(390, 844));
-    SharedPreferences.setMockInitialValues({
-      if (signInRequired) 'sign_in_required': true,
-    });
+    SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     await reporter.load();
     if (consent != null) await reporter.setConsent(consent);
@@ -50,6 +46,7 @@ void main() {
         sharedPreferencesProvider.overrideWithValue(prefs),
         usageReporterProvider.overrideWithValue(reporter),
         usageAvailableProvider.overrideWithValue(available),
+        usageBindingsOverride,
         serverIdentityProvider.overrideWith((ref) async => null),
         serverProfileOverride(
           ServerProfile(
@@ -106,7 +103,7 @@ void main() {
 
       await ask(tester);
 
-      expect(find.text(pl.usagePromptTitle), findsOneWidget);
+      expect(find.text(usagePl.usagePromptTitle), findsOneWidget);
       expect(find.text(pl.usagePromptBody), findsOneWidget);
       await closeApp(tester);
     });
@@ -117,9 +114,9 @@ void main() {
       await pumpApp(tester);
       await ask(tester);
 
-      await tapLabel(tester, pl.usagePromptAllow);
+      await tapLabel(tester, usagePl.usagePromptAllow);
 
-      expect(find.text(pl.usagePromptTitle), findsNothing);
+      expect(find.text(usagePl.usagePromptTitle), findsNothing);
       expect(reporter.consent, UsageConsent.granted);
       expect(container.read(usageControllerProvider), UsageConsent.granted);
       expect(storage.value, contains('"consent":"granted"'));
@@ -132,11 +129,11 @@ void main() {
       await pumpApp(tester);
       await ask(tester);
 
-      await tapLabel(tester, pl.usagePromptDecline);
+      await tapLabel(tester, usagePl.usagePromptDecline);
       await ask(tester);
 
       expect(reporter.consent, UsageConsent.denied);
-      expect(find.text(pl.usagePromptTitle), findsNothing);
+      expect(find.text(usagePl.usagePromptTitle), findsNothing);
       await closeApp(tester);
     });
 
@@ -151,7 +148,7 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
-      expect(find.text(pl.usagePromptTitle), findsOneWidget);
+      expect(find.text(usagePl.usagePromptTitle), findsOneWidget);
       expect(reporter.consent, UsageConsent.unknown);
       expect(storage.value, isNull);
       await closeApp(tester);
@@ -163,14 +160,17 @@ void main() {
       await pumpApp(tester);
       await ask(tester);
 
-      await tapLabel(tester, pl.usagePromptDetails);
-      expect(find.text(pl.usageDetailsTitle), findsWidgets);
-      expect(find.text(pl.usageNotSentHeader.toUpperCase()), findsOneWidget);
+      await tapLabel(tester, usagePl.usagePromptDetails);
+      expect(find.text(usagePl.usageDetailsTitle), findsWidgets);
+      expect(
+        find.text(usagePl.usageNotSentHeader.toUpperCase()),
+        findsOneWidget,
+      );
       // The system back: the details are the page on top of the dialog.
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
-      expect(find.text(pl.usagePromptTitle), findsOneWidget);
+      expect(find.text(usagePl.usagePromptTitle), findsOneWidget);
       expect(reporter.consent, UsageConsent.unknown);
       await closeApp(tester);
     });
@@ -188,19 +188,10 @@ void main() {
 
         await ask(tester);
 
-        expect(find.text(pl.usagePromptTitle), findsNothing);
+        expect(find.text(usagePl.usagePromptTitle), findsNothing);
         await closeApp(tester);
       });
     }
-
-    testWidgets('is not asked while the sign-in is rejected', (tester) async {
-      await pumpApp(tester, signInRequired: true);
-
-      await ask(tester);
-
-      expect(find.text(pl.usagePromptTitle), findsNothing);
-      await closeApp(tester);
-    });
 
     for (final answered in [UsageConsent.granted, UsageConsent.denied]) {
       testWidgets('is not asked again after $answered', (tester) async {
@@ -208,7 +199,7 @@ void main() {
 
         await ask(tester);
 
-        expect(find.text(pl.usagePromptTitle), findsNothing);
+        expect(find.text(usagePl.usagePromptTitle), findsNothing);
         await closeApp(tester);
       });
     }
@@ -221,7 +212,10 @@ void main() {
         await ask(tester);
 
         expect(tester.takeException(), isNull);
-        for (final label in [pl.usagePromptDecline, pl.usagePromptAllow]) {
+        for (final label in [
+          usagePl.usagePromptDecline,
+          usagePl.usagePromptAllow,
+        ]) {
           await tester.ensureVisible(find.text(label));
           final box = tester.getRect(find.text(label));
           expect(
@@ -230,7 +224,7 @@ void main() {
             reason: '$label at $box',
           );
         }
-        await tapLabel(tester, pl.usagePromptAllow);
+        await tapLabel(tester, usagePl.usagePromptAllow);
         expect(reporter.consent, UsageConsent.granted);
         await closeApp(tester);
       });
@@ -243,7 +237,7 @@ void main() {
       return pumpPushed(
         tester,
         const UsageDetailsScreen(),
-        overrides: [noServerProfileOverride],
+        overrides: [noServerProfileOverride, usageBindingsOverride],
         textScale: scale,
       );
     }
@@ -256,12 +250,12 @@ void main() {
 
         expect(tester.takeException(), isNull);
         final header = tester.getRect(
-          find.text(pl.usageNotSentHeader.toUpperCase()),
+          find.text(usagePl.usageNotSentHeader.toUpperCase()),
         );
         expect(header.bottom <= 844, isTrue, reason: '$header');
         // Below the fold the list has not built the example at all, which is
         // the point of putting it last.
-        final example = find.text(pl.usageExampleHeader.toUpperCase());
+        final example = find.text(usagePl.usageExampleHeader.toUpperCase());
         if (example.evaluate().isNotEmpty) {
           expect(
             tester.getRect(example).top > header.top,
@@ -277,15 +271,18 @@ void main() {
     ) async {
       await pumpDetails(tester, 1);
       await tester.ensureVisible(
-        find.text(pl.usageExampleHeader.toUpperCase()),
+        find.text(usagePl.usageExampleHeader.toUpperCase()),
       );
 
       expect(find.text(pl.usageSentServer), findsOneWidget);
-      for (final id in usageExampleIds) {
+      final ids = ProviderScope.containerOf(
+        tester.element(find.byType(UsageDetailsScreen)),
+      ).read(usageBindingsProvider).exampleIds;
+      for (final id in ids) {
         expect(find.text(id), findsOneWidget);
         expect(UsageLedger.isValidId(id), isTrue, reason: id);
       }
-      expect(usageExampleIds.map((id) => id.split(':').first).toSet(), {
+      expect(ids.map((id) => id.split(':').first).toSet(), {
         'screen',
         'tap',
         'action',
@@ -311,31 +308,13 @@ void main() {
     await pumpPushed(
       tester,
       const UsageDetailsScreen(),
-      overrides: [noServerProfileOverride],
+      overrides: [noServerProfileOverride, usageBindingsOverride],
     );
 
-    final note = find.text(pl.usageServerNote);
+    final note = find.text(usagePl.usageServerNote);
     await tester.scrollUntilVisible(note, 200);
     expect(note, findsOneWidget);
-    for (final l in [pl, en]) {
-      expect(l.usageServerNote, contains('Aptabase'));
-    }
-  });
-
-  test('every line of the details has a translation', () {
-    for (final l in [pl, en]) {
-      for (final s in [
-        l.usageSentHeader,
-        l.usageSentNote,
-        l.usageNotSentNames,
-        l.usageNotSentSecrets,
-        l.usageNotSentDevice,
-        l.usageServerNote,
-        l.usageExampleHeader,
-      ]) {
-        expect(s, isNotEmpty);
-      }
-    }
+    expect(usagePl.usageServerNote, contains('Aptabase'));
   });
 
   // Keeps the import of the semantics library honest: the consent holds a
@@ -343,7 +322,7 @@ void main() {
   testWidgets('a withdrawn consent lets the semantics tree go', (tester) async {
     await pumpApp(tester);
     await ask(tester);
-    await tapLabel(tester, pl.usagePromptAllow);
+    await tapLabel(tester, usagePl.usagePromptAllow);
     expect(SemanticsBinding.instance.semanticsEnabled, isTrue);
 
     await container

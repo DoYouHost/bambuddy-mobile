@@ -64,7 +64,7 @@ the real one. This file keeps the reasons; the code keeps one line each.
   key, and the auth interceptors differ.
 - **The inert overrides** (`inertFirmwareOverride`, `inertAnnouncementsOverride`,
   `inertExternalLinksOverride`, `inertTotalPrintHoursOverride`, `inertChamberMaxOverride`,
-  `inertCompactAmsOverride`, `inertFilamentNamesOverride`, `inertHistorySupportOverrides`, `inertSmartPlugsOverride`,
+  `inertCompactAmsOverride`, `inertFilamentNamesOverride`, `inertGroupSpoolsOverride`, `inertHistorySupportOverrides`, `inertSmartPlugsOverride`,
   `inertStatusesOverride`) keep a provider the screen reads while it renders off
   the network. `inertCompactAmsOverrides` holds the AMS view (the list) and the printer card
   layout (the standard card); a test asks for another with `amsViewOverride(AmsView.short)`

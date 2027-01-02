@@ -1,20 +1,19 @@
+import 'package:app_gateway/app_gateway.dart';
 import 'dart:io';
 
 import 'package:app_util/app_util.dart' show CustomCa;
 import 'package:bambuddy_mobile/core/api/client_cert.dart';
-import 'package:bambuddy_mobile/core/api/edge_access.dart';
 import 'package:bambuddy_mobile/core/api/media_auth.dart';
 import 'package:bambuddy_mobile/core/api/tls_overrides.dart';
-import 'package:bambuddy_mobile/core/auth/credentials_store.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/features/archive/timelapse_url.dart';
 import 'package:bambuddy_mobile/features/gcode/gcode_viewer_screen.dart';
 import 'package:bambuddy_mobile/features/gcode/web_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// Cloudflare Access (#72) for the two stacks that are not `dart:io`: the video
-// player and the G-code viewer's WebView, which never meet the HTTP client that
-// adds the credential to everything else.
+// The two stacks that are not `dart:io`, the video player and a page's WebView,
+// never meet the HTTP client that adds a gateway's credential (#72, #92) to
+// everything else, so what they need it for is fetched through the app.
 
 final _token = ServiceToken(
   host: 'printers.example.com',
@@ -28,68 +27,51 @@ final _session = BrowserSession(
   expiresAt: DateTime.utc(2030),
 );
 
-const _tokenHeaders = {
-  'CF-Access-Client-Id': 'abc.access',
-  'CF-Access-Client-Secret': 's3cret',
-};
-
 void main() {
   tearDown(() => useTls(null, null));
 
-  group('edgeHeadersFor', () {
-    Map<String, String> of(String url) => edgeHeadersFor(Uri.parse(url));
-
-    test('is empty while nothing is presented', () {
-      expect(of('https://printers.example.com/x'), isEmpty);
-    });
-
-    test('is the token for its own host, over https', () {
-      useTls(null, null, _token);
-      expect(of('https://printers.example.com/x'), _tokenHeaders);
-      expect(of('https://PRINTERS.example.com:8443/x'), _tokenHeaders);
-    });
-
-    test('is empty for another host, and for plain http', () {
-      useTls(null, null, _token);
-      expect(of('https://other.example.com/x'), isEmpty);
-      expect(of('http://printers.example.com/x'), isEmpty);
-    });
-
-    test('is the cookie for a browser session', () {
-      useTls(null, null, _session);
-      expect(of('https://printers.example.com/x'), {
-        'Cookie': 'CF_Authorization=eyJ.jwt',
-      });
-    });
-  });
-
   group('the timelapse player', () {
-    TimelapseSource source() => (
-      url: 'https://printers.example.com/api/v1/archives/1/timelapse?token=t',
-      auth: const MediaAuth(headers: {'X-API-Key': 'bb_key'}),
-    );
+    TimelapseSource source({
+      String url =
+          'https://printers.example.com/api/v1/archives/1/timelapse?token=t',
+      Map<String, String> headers = const {},
+    }) => (url: url, auth: MediaAuth(headers: headers));
 
-    test('keeps the session credential and adds Cloudflare\'s', () async {
-      useTls(null, null, _token);
-      expect((await timelapsePlayer(source())).httpHeaders, {
-        'X-API-Key': 'bb_key',
-        ..._tokenHeaders,
-      });
+    Future<Uri> playedFrom(TimelapseSource source) async {
+      final player = await timelapsePlayer(source);
+      addTearDown(player.dispose);
+      // Whatever ExoPlayer is given it takes along on a redirect.
+      expect(player.httpHeaders, isEmpty);
+      return Uri.parse(player.dataSource);
+    }
+
+    test('goes to the server itself with nothing to protect', () async {
+      expect((await playedFrom(source())).host, 'printers.example.com');
     });
 
-    test('adds nothing when nothing is presented', () async {
-      expect((await timelapsePlayer(source())).httpHeaders, {
-        'X-API-Key': 'bb_key',
-      });
+    test('is bridged for a gateway credential', () async {
+      for (final credential in [_token, _session]) {
+        useTls(null, null, credential);
+        expect((await playedFrom(source())).host, '127.0.0.1');
+      }
     });
 
-    test('adds nothing for a video on another host', () async {
+    test('is bridged for an API key, over plain http too', () async {
+      for (final scheme in ['https', 'http']) {
+        final bridged = await playedFrom(
+          source(
+            url: '$scheme://printers.example.com/api/v1/archives/1/timelapse',
+            headers: {'X-API-Key': 'bb_key'},
+          ),
+        );
+        expect(bridged.host, '127.0.0.1', reason: scheme);
+      }
+    });
+
+    test("is not bridged for another host's video", () async {
       useTls(null, null, _token);
-      final other = (
-        url: 'https://cdn.example.net/v.mp4',
-        auth: const MediaAuth(),
-      );
-      expect((await timelapsePlayer(other)).httpHeaders, isEmpty);
+      final other = source(url: 'https://cdn.example.net/v.mp4');
+      expect((await playedFrom(other)).host, 'cdn.example.net');
     });
   });
 
@@ -142,63 +124,50 @@ void main() {
       );
     });
 
-    test('is not used for a server that needs none of it', () async {
-      final player = await timelapsePlayer(source());
-      expect(Uri.parse(player.dataSource).host, 'printers.example.com');
-    });
-
-    test('nor for plain http, which a native stack reaches as it is', () async {
-      useTls(ca, null);
-      final player = await timelapsePlayer((
-        url: 'http://printers.example.com/api/v1/archives/1/timelapse',
-        auth: const MediaAuth(),
-      ));
-      expect(Uri.parse(player.dataSource).host, 'printers.example.com');
-    });
+    test(
+      'is not used for plain http, which a native stack reaches as it is',
+      () async {
+        useTls(ca, null);
+        final player = await timelapsePlayer((
+          url: 'http://printers.example.com/api/v1/archives/1/timelapse',
+          auth: const MediaAuth(),
+        ));
+        expect(Uri.parse(player.dataSource).host, 'printers.example.com');
+      },
+    );
   });
 
-  group('the G-code viewer\'s request', () {
+  test('a preview page is bridged for a gateway credential', () async {
     const profile = ServerProfile(
       baseUrl: 'https://printers.example.com',
       authMode: AuthMode.jwt,
     );
+    expect(await leaseForPage(profile.baseUrl), isNull);
 
-    test('carries the login and the token', () async {
-      useTls(null, null, _token);
-      final store = InMemoryCredentialsStore()..jwt = 'jwt-value';
-      expect(await viewerRequestHeaders(profile, store), {
-        'Authorization': 'Bearer jwt-value',
-        ..._tokenHeaders,
-      });
-    });
+    useTls(null, null, _session);
+    final lease = await leaseForPage(profile.baseUrl);
+    addTearDown(lease!.release);
+    final source = viewerSource(
+      serverUrl: profile.baseUrl,
+      path: gcodeSourceUrl(archiveId: 7, libraryFileId: null),
+      headers: const {'Authorization': 'Bearer jwt-value'},
+      lease: lease,
+    );
+    expect(source.headers, isEmpty, reason: 'the bridge has them');
+    expect(source.baseUrl, startsWith('http://127.0.0.1:'));
+  });
 
-    test('leaves out a cookie, which fetch forbids', () async {
-      useTls(null, null, _session);
-      final store = InMemoryCredentialsStore()..jwt = 'jwt-value';
-      expect(await viewerRequestHeaders(profile, store), {
-        'Authorization': 'Bearer jwt-value',
-      });
-    });
-
-    test('the address it fetches is the server\'s own, never another host', () {
-      // The headers are chosen by the server's host, so the URL has to resolve
-      // against it: a path, with no host of its own.
-      for (final url in [
-        gcodeSourceUrl(archiveId: 7, libraryFileId: null),
-        gcodeSourceUrl(archiveId: 7, libraryFileId: null, plate: 2),
-        gcodeSourceUrl(archiveId: null, libraryFileId: 9),
-      ]) {
-        final uri = Uri.parse(url);
-        expect(uri.hasAuthority, isFalse, reason: url);
-        expect(uri.path, startsWith('/'), reason: url);
-      }
-    });
-
-    test('is only the login when nothing is presented', () async {
-      final store = InMemoryCredentialsStore()..jwt = 'jwt-value';
-      expect(await viewerRequestHeaders(profile, store), {
-        'Authorization': 'Bearer jwt-value',
-      });
-    });
+  test('the address a page fetches is a path, never another host', () {
+    // Its headers are chosen by the server's host, so it has to resolve
+    // against it.
+    for (final url in [
+      gcodeSourceUrl(archiveId: 7, libraryFileId: null),
+      gcodeSourceUrl(archiveId: 7, libraryFileId: null, plate: 2),
+      gcodeSourceUrl(archiveId: null, libraryFileId: 9),
+    ]) {
+      final uri = Uri.parse(url);
+      expect(uri.hasAuthority, isFalse, reason: url);
+      expect(uri.path, startsWith('/'), reason: url);
+    }
   });
 }

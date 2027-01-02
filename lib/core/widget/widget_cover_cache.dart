@@ -13,18 +13,21 @@ import '../replace_file.dart';
 ///
 /// Cache state is per-isolate (static): the foreground app and background isolate have
 /// separate instances — each fetches once per `cover_url` change. One file per
-/// printer, overwritten, so they do not pile up.
+/// printer of a server, overwritten, so they do not pile up.
 class WidgetCoverCache {
   WidgetCoverCache._();
 
   /// Counts [resetAll], for a fetch it overtook.
   static int _round = 0;
 
-  static final _last = <int, ({String url, String path})>{};
+  /// By what the cover is, not by where it was fetched from: the server's other
+  /// address has the same one.
+  static final _last = <int, ({String cover, String path})>{};
 
   /// Returns the local cover file path, or `null` (missing/failed). Skips fetching
   /// if `cover_url` hasn't changed since the last call.
   static Future<String?> fetch({
+    required String serverId,
     required int printerId,
     required String baseUrl,
     required String coverPath,
@@ -32,8 +35,9 @@ class WidgetCoverCache {
     required Future<MediaAuth> Function({bool forceRefresh}) auth,
   }) async {
     final url = '$baseUrl$coverPath';
+    final cover = '$serverId $coverPath';
     final last = _last[printerId];
-    if (last != null && last.url == url) return last.path;
+    if (last != null && last.cover == cover) return last.path;
 
     final round = _round;
     try {
@@ -44,10 +48,10 @@ class WidgetCoverCache {
       // may have put a later print's there.
       if (round != _round) return null;
       final path = await replaceFile(
-        '${dir.path}/widget_cover_$printerId.jpg',
+        '${dir.path}/widget_cover_${serverId}_$printerId.jpg',
         bytes,
       );
-      if (round == _round) _last[printerId] = (url: url, path: path);
+      if (round == _round) _last[printerId] = (cover: cover, path: path);
       return path;
     } on Object {
       // Cover fetch failure cannot break widget publication.

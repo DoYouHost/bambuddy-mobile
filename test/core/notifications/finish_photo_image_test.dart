@@ -1,8 +1,11 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:bambuddy_mobile/core/api/media_auth.dart';
 import 'package:bambuddy_mobile/core/notifications/finish_photo_image.dart';
-import 'package:flutter/foundation.dart';
+import 'package:bambuddy_mobile/core/notifications/notification_service.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// PNG 64×32 — large enough to be shrunk, and does not affect other fixtures
@@ -14,6 +17,19 @@ Future<ui.Image> _decode(Uint8List bytes) async {
   return (await codec.getNextFrame()).image;
 }
 
+class _Serving implements HttpClientAdapter {
+  _Serving(this._bytes);
+
+  final Uint8List _bytes;
+
+  @override
+  Future<ResponseBody> fetch(_, _, _) async =>
+      ResponseBody.fromBytes(_bytes, 200);
+
+  @override
+  void close({bool force = false}) {}
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -23,6 +39,38 @@ void main() {
     final image = await _decode(scaled);
     expect(image.width, 32);
     expect(image.height, 16, reason: '64×32 → 32×16');
+  });
+
+  // An alert is posted again later, with its outcome buttons, from the file its
+  // photo was written to.
+  test("another printer's photo does not replace the first one's", () async {
+    const paths = MethodChannel('plugins.flutter.io/path_provider');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final dir = await Directory.systemTemp.createTemp('finish_photo');
+    messenger.setMockMethodCallHandler(paths, (_) async => dir.path);
+    addTearDown(() async {
+      messenger.setMockMethodCallHandler(paths, null);
+      await dir.delete(recursive: true);
+    });
+    final other = await FinishPhotoImage.scaled(_png, 16);
+    Future<AlertPicture?> store(int printerId, Uint8List bytes) =>
+        FinishPhotoImage.store(
+          serverId: 'srv',
+          baseUrl: 'http://a',
+          printerId: printerId,
+          archiveId: printerId,
+          filename: 'finish_1.png',
+          dio: Dio()..httpClientAdapter = _Serving(bytes),
+          auth: ({bool forceRefresh = false}) async => const MediaAuth(),
+        );
+
+    final first = (await store(1, _png))!;
+    final second = (await store(2, other))!;
+
+    expect(File(first.photoPath).readAsBytesSync(), _png);
+    expect(File(second.photoPath).readAsBytesSync(), other);
+    expect(first.thumbnailPath, isNot(second.thumbnailPath));
   });
 
   test('photo narrower than target returns without recoding', () async {

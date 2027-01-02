@@ -4,7 +4,9 @@ import 'package:dio/dio.dart';
 import 'package:bambuddy_mobile/core/ams/color_names.dart';
 import 'package:bambuddy_mobile/core/ams/filament_scope.dart';
 import 'package:bambuddy_mobile/core/ams/job_cost.dart';
+import 'package:bambuddy_mobile/core/format/duration_format.dart';
 import 'package:bambuddy_mobile/core/models/archive.dart';
+import 'package:bambuddy_mobile/features/stats/stats_common.dart';
 import 'package:bambuddy_mobile/core/models/cost_center.dart';
 import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/models/filament_requirement.dart';
@@ -12,6 +14,7 @@ import 'package:bambuddy_mobile/core/models/library_file.dart';
 import 'package:bambuddy_mobile/core/models/plate_list.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
+import 'package:bambuddy_mobile/data/batch_repository.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/controller/controller_print.dart';
 import 'package:bambuddy_mobile/features/controller/scale_to_fit.dart';
@@ -133,7 +136,7 @@ PlateList _platesAt(List<int> indexes) => PlateList.fromJson({
   'plates': [
     for (final i in indexes) {'index': i, 'name': 'P$i', 'object_count': 1},
   ],
-  'is_multi_plate': true,
+  'is_multi_plate': indexes.length > 1,
   'has_gcode': true,
 });
 
@@ -199,6 +202,7 @@ void main() {
         retry: neverRetry,
         overrides: layerOverrides([
           noServerProfileOverride,
+          batchRepositoryProvider.overrideWithValue(BatchRepository(Dio())),
           ...queueFormOverrides(
             triState: triState,
             plates: plates,
@@ -2314,4 +2318,60 @@ void main() {
       }
     }
   });
+
+  testWidgets('the job card gives the time and weight of the picked plate', (
+    tester,
+  ) async {
+    String line(int seconds, double grams) =>
+        '${formatSeconds(pl, seconds)} · ${fmtGrams(grams)}';
+    await pump(
+      tester,
+      plates: PlateList.fromJson({
+        'plates': [
+          {'index': 1, 'print_time_seconds': 7320, 'filament_used_grams': 30},
+          {'index': 2, 'print_time_seconds': 4200, 'filament_used_grams': 15},
+        ],
+      }),
+    );
+    expect(find.text(line(7320, 30)), findsOneWidget);
+
+    await tester.ensureVisible(byLogId('controller.print.plate.more'));
+    await tester.tap(byLogId('controller.print.plate.more'));
+    await tester.pumpAndSettle();
+    expect(find.text(line(4200, 15)), findsOneWidget);
+    expect(find.text(line(11520, 45)), findsNothing);
+  });
+
+  testWidgets('a file with one plate keeps its own time and weight', (
+    tester,
+  ) async {
+    await pump(tester, plates: _platesAt([1]));
+    expect(
+      find.text('${formatSeconds(pl, 11520)} · ${fmtGrams(45)}'),
+      findsOneWidget,
+    );
+  });
+
+  for (final scale in testTextScales) {
+    testWidgets('the time moves nothing when the plates arrive, text $scale', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final arrived = Completer<PlateList>();
+      await pump(
+        tester,
+        copies: true,
+        extra: [plateListProvider.overrideWith((ref, key) => arrived.future)],
+      );
+      final time = find.textContaining(formatSeconds(pl, 11520));
+      expect(time, findsNothing);
+      final before = tester.getRect(byLogId('controller.print.copies.more'));
+
+      arrived.complete(_platesAt([1]));
+      await tester.pumpAndSettle();
+      expect(time, findsOneWidget);
+      expect(tester.getRect(byLogId('controller.print.copies.more')), before);
+    });
+  }
 }

@@ -25,7 +25,7 @@ class MakerWorldThumbnail extends ConsumerWidget {
     Widget placeholder([IconData icon = Icons.view_in_ar_outlined]) =>
         ThumbnailPlaceholder(size: size, icon: icon);
 
-    final baseUrl = ref.watch(serverProfileProvider)?.baseUrl;
+    final baseUrl = ref.watch(serverUrlProvider);
     final cover = coverUrl;
     if (baseUrl == null || cover == null || cover.isEmpty) {
       return placeholder();

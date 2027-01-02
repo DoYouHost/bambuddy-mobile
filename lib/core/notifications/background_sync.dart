@@ -14,10 +14,18 @@ enum BackgroundSync {
 
   /// How many printers the demo runs a print on. Demo only: on a real server
   /// this isolate is fed by the server, and nothing here reads it.
-  demoPrinters;
+  demoPrinters,
+
+  /// Which servers are saved, selected and muted, and each one's addresses, home
+  /// networks and what it is reached with.
+  servers;
 
   /// The wire shape, kept as `{what: 'sync'}` because that is what shipped.
   Map<String, String> get message => {name: 'sync'};
+
+  /// A message that wants an answer has a number under this; the answer is that
+  /// entry alone.
+  static const ackKey = 'ack';
 
   /// What [message] said, or null for anything else that arrives on the port.
   static BackgroundSync? parse(Object data) {

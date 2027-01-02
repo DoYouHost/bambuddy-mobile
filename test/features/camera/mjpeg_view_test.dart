@@ -99,6 +99,23 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets('a camera that never answers the request is tried again', (
+    tester,
+  ) async {
+    http.silent = true;
+    await show(tester);
+    expect(http.attempts, hasLength(1));
+
+    // Past the view's idle limit and its first backoff.
+    await tester.pump(const Duration(seconds: 16));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(http.attempts.length, greaterThan(1));
+    await quiesce(tester);
+    // A real socket errors when it is closed; this request only runs out.
+    await tester.pump(const Duration(seconds: 15));
+  });
+
   testWidgets('reconnects after the stream drops, backing off as it goes', (
     tester,
   ) async {

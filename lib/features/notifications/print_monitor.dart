@@ -3,7 +3,6 @@ import 'package:app_util/app_util.dart';
 
 import 'package:clock/clock.dart';
 
-import '../../core/models/value_equality.dart';
 import '../camera/plate_check_text.dart';
 import 'low_stock.dart';
 import '../../core/notifications/notification_service.dart';
@@ -20,6 +19,7 @@ import '../../core/notifications/hms_actions.dart';
 import '../../core/notifications/hms_catalog.dart';
 import '../../core/notifications/alarm_ringer.dart';
 import '../../core/notifications/notification_prefs.dart';
+import '../../core/notifications/ongoing_prints.dart';
 import '../../core/notifications/ongoing_text.dart';
 import '../../core/printers/offline_debounce.dart';
 import '../../core/app_context.dart';
@@ -282,21 +282,6 @@ class _Hold {
 /// that the printer has published something about the print that is running now.
 typedef _JobFrame = ({int? layer, int? progress, String? job});
 
-/// Throttling key for the ongoing notification: one field per thing the
-/// notification actually shows — which printer leads, its whole percent, its ETA
-/// minute and how many are running. Anything else would redraw it on a WS frame
-/// that changes nothing a reader can see.
-class _OngoingKey with ValueEquality {
-  const _OngoingKey(this.printerId, this.percent, this.etaMinutes, this.count);
-  final int printerId;
-  final int percent;
-  final int? etaMinutes;
-  final int count;
-
-  @override
-  List<Object?> get props => [printerId, percent, etaMinutes, count];
-}
-
 /// Notification brain: observes latest printer statuses and controls
 /// [NotificationService] — ongoing notification during printing and event alerts
 /// (start/finish/error/offline/plate/humidity/…). Which events fire is decided by
@@ -305,7 +290,7 @@ class _OngoingKey with ValueEquality {
 class PrintMonitor {
   PrintMonitor(
     this._notifications, {
-    required this._serverUrl,
+    required this._serverId,
     this._prefs = NotificationPrefs.defaults,
     AppLocalizations Function()? l10n,
     DateTimeFormats Function()? formats,
@@ -316,6 +301,7 @@ class PrintMonitor {
     this._alarm,
     this._alarmLocationOf,
     this._providerOf,
+    this._sharedOngoing,
   }) : _pauseLeadMinutes =
            pauseLeadMinutes ??
            (() => QueueSetting.pauseWarningMinutes.serverDefault),
@@ -329,7 +315,7 @@ class PrintMonitor {
 
   /// The server these printers belong to, tagged into the HMS payload so a
   /// button tapped after a switch is not sent to another server's printer.
-  final String _serverUrl;
+  final String _serverId;
   final NotificationPrefs _prefs;
 
   /// Null rings nothing: the UI isolate and most tests have no alarm.
@@ -342,6 +328,12 @@ class PrintMonitor {
   /// Which firmware a printer runs; frames do not carry it either. Null, the
   /// function or its answer, is a Bambu: every printer of a Bambuddy.
   final PrinterProvider? Function(int printerId)? _providerOf;
+
+  /// The service's, where several monitors share its one notification.
+  final OngoingPrints? _sharedOngoing;
+  late final OngoingPrints _ongoing =
+      _sharedOngoing ??
+      OngoingPrints(_notifications, l10n: _l10n, formats: _formats);
 
   PrinterProvider _provider(int id) =>
       _providerOf?.call(id) ?? PrinterProvider.bambu;
@@ -382,7 +374,6 @@ class PrintMonitor {
   /// The frames the last [update] brought: a held fault is judged against the
   /// printer as it is when the hold runs out, not as it was when it started.
   Map<int, PrinterStatus> _latest = const {};
-  _OngoingKey? _lastOngoing;
 
   /// When the last frame arrived, so a gap in the feed itself can be told from
   /// time passing with the feed healthy. Only the second kind may age an HMS code
@@ -503,7 +494,7 @@ class PrintMonitor {
       _memo.remove(id)?.dispose();
     }
 
-    _updateOngoing(statuses);
+    _ongoing.update(_serverId, statuses.values);
   }
 
   /// Holds every remembered HMS code over a break in the feed longer than the grace
@@ -568,7 +559,7 @@ class PrintMonitor {
       for (final e in _latest.entries)
         if (!printerIds.contains(e.key)) e.key: e.value,
     };
-    _updateOngoing(_latest);
+    _ongoing.update(_serverId, _latest.values);
   }
 
   /// Cancels every pending per-printer timer (offline grace, HMS holds), so none
@@ -1362,58 +1353,8 @@ class PrintMonitor {
     }
   }
 
-  /// Ongoing notification for currently printing (one, for earliest ETA).
-  void _updateOngoing(Map<int, PrinterStatus> statuses) {
-    final printing = runningByEta(statuses.values);
-
-    if (printing.isEmpty) {
-      if (_lastOngoing != null) {
-        _lastOngoing = null;
-        NotifProbe.ongoingReset();
-        _notifications.clearOngoing();
-      }
-      return;
-    }
-
-    final lead = printing.first; // Finishes earliest
-    final percent = lead.progressPercent;
-    // The mean over every printing machine, for the log only
-    // (docs/20-notification-rules.md, "The ongoing notification").
-    final reported = [for (final s in printing) ?s.progress?.clamp(0, 100)];
-    final overall = reported.isEmpty
-        ? percent
-        : (reported.reduce((a, b) => a + b) / reported.length).round().clamp(
-            0,
-            100,
-          );
-    // Everything the notification shows, and nothing else. The mean used to be
-    // here because the body printed it; now that it does not, keeping it would
-    // re-post a notification whose every visible field is unchanged.
-    final key = _OngoingKey(
-      lead.id,
-      percent,
-      lead.minutesLeft,
-      printing.length,
-    );
-    if (key == _lastOngoing) return;
-    _lastOngoing = key;
-    // Recorded here, not in the notification decorator, whose title and body carry the
-    // job name that never enters a log.
-    NotifProbe.ongoing(
-      printerId: lead.id,
-      percent: percent,
-      etaMin: lead.remainingTime,
-      active: printing.length,
-      overall: overall,
-    );
-
-    final text = ongoingText(printing, _l10n(), _formats(), clock.now())!;
-    _notifications.showOngoing(
-      title: text.title,
-      body: text.body,
-      progress: text.progress,
-    );
-  }
+  String _payload(int id) =>
+      taggedPayload('printer', [id], serverId: _serverId);
 
   void _alertStarted(int id, PrinterStatus status) {
     final l = _l10n();
@@ -1423,7 +1364,7 @@ class PrintMonitor {
       id: _startedAlertBase + id,
       title: l.notifStartedTitle,
       body: l.notifStartedBody(jobLabel(status, l)),
-      payload: 'printer:$id',
+      payload: _payload(id),
     );
   }
 
@@ -1436,7 +1377,7 @@ class PrintMonitor {
       id: _finishedAlertBase + id,
       title: l.printFinishedTitle,
       body: l.printFinishedBody(jobLabel(status, l)),
-      payload: 'printer:$id',
+      payload: _payload(id),
     );
   }
 
@@ -1449,7 +1390,7 @@ class PrintMonitor {
       id: _failedAlertBase + id,
       title: l.printFailedTitle,
       body: l.printFailedBody(jobLabel(status, l)),
-      payload: 'printer:$id',
+      payload: _payload(id),
     );
   }
 
@@ -1461,7 +1402,7 @@ class PrintMonitor {
       id: _firstLayerAlertBase + id,
       title: l.notifFirstLayerTitle,
       body: l.notifFirstLayerBody(jobLabel(status, l)),
-      payload: 'printer:$id',
+      payload: _payload(id),
     );
   }
 
@@ -1477,7 +1418,7 @@ class PrintMonitor {
         pause.minutes ?? 0,
         pause.layer,
       ),
-      payload: 'printer:$id',
+      payload: _payload(id),
     );
   }
 
@@ -1489,7 +1430,7 @@ class PrintMonitor {
       id: _milestoneAlertBase + id,
       title: l.notifMilestoneTitle(percent),
       body: l.notifMilestoneBody(jobLabel(status, l), percent),
-      payload: 'printer:$id',
+      payload: _payload(id),
     );
   }
 
@@ -1509,7 +1450,7 @@ class PrintMonitor {
         id: _plateAlertBase + id,
         title: title,
         body: body,
-        payload: 'printer:$id',
+        payload: _payload(id),
       );
 
   void _alertOffline(int id, PrinterStatus status) {
@@ -1520,7 +1461,7 @@ class PrintMonitor {
       id: _offlineAlertBase + id,
       title: l.notifOfflineTitle,
       body: l.notifOfflineBody(printerLabel(status, l)),
-      payload: 'printer:$id',
+      payload: _payload(id),
     );
   }
 
@@ -1541,12 +1482,12 @@ class PrintMonitor {
       title: l.notifErrorTitle,
       body: l.notifErrorBody(printerLabel(status, l), detail),
       payload: fullCode == null
-          ? 'printer:$id'
+          ? _payload(id)
           : hmsPayload(
               printerId: id,
               fullCode: fullCode,
               jobId: err.jobId,
-              serverUrl: _serverUrl,
+              serverId: _serverId,
             ),
       actions: fullCode == null ? null : _errorActions(err, l),
     );
@@ -1587,7 +1528,7 @@ class PrintMonitor {
       id: _lowFilamentAlertBase + id,
       title: l.notifLowFilamentTitle,
       body: l.notifLowFilamentBody(printerLabel(status, l), remain),
-      payload: 'printer:$id',
+      payload: _payload(id),
     );
   }
 
@@ -1599,7 +1540,7 @@ class PrintMonitor {
       id: _humidityAlertBase + id,
       title: isHt ? l.notifHumidityHtTitle : l.notifHumidityTitle,
       body: l.notifHumidityBody(printerLabel(status, l), humidity),
-      payload: 'printer:$id',
+      payload: _payload(id),
     );
   }
 
@@ -1611,7 +1552,7 @@ class PrintMonitor {
       id: _bedCooledAlertBase + id,
       title: l.notifBedCooledTitle,
       body: l.notifBedCooledBody(printerLabel(status, l), temp),
-      payload: 'printer:$id',
+      payload: _payload(id),
     );
   }
 

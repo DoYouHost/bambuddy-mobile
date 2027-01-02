@@ -1,13 +1,14 @@
 import 'package:clock/clock.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:app_usage/app_usage.dart';
+import 'package:app_usage_ui/app_usage_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
-import 'core/api/client_cert.dart';
-import 'core/api/edge_access.dart';
+import 'core/api/server_identity_store.dart';
 import 'core/api/tls_overrides.dart';
 import 'core/demo/demo_backend.dart';
 import 'core/theme/appearance_providers.dart';
@@ -16,7 +17,6 @@ import 'core/notifications/alarm_ringer.dart';
 import 'core/notifications/hms_catalog.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/settings/settings_repository.dart';
-import 'core/usage/usage_providers.dart';
 import 'core/usage/usage_stats.dart';
 import 'core/watch/wear_relay_engine.dart';
 import 'core/app_context.dart';
@@ -24,6 +24,7 @@ import 'core/notifications/edge_session_alert.dart';
 import 'providers.dart';
 import 'features/alarm/alarm_screen.dart';
 import 'features/bug_report/report_wiring.dart';
+import 'features/usage/usage_wiring.dart';
 import 'features/widget_settings/widget_settings_screen.dart';
 
 Future<void> main() async {
@@ -33,10 +34,11 @@ Future<void> main() async {
   // in the APK reaches the licence page no other way.
   registerDashFontLicenses();
   final prefs = await SharedPreferences.getInstance();
+  await SettingsRepository(prefs).settleServerIds();
   await SettingsRepository(prefs).settleTourForExistingInstall();
-  final clientCert = await loadClientCert(SettingsRepository(prefs));
-  final edgeAccess = await loadEdgeAccess(SettingsRepository(prefs));
-  useTls(SettingsRepository(prefs).loadCustomCa(), clientCert, edgeAccess);
+  await finishSignOut(SettingsRepository(prefs));
+  final access = await openServerAccess(SettingsRepository(prefs));
+  providersKeepIdentity = true;
   // The demo's printer count, before anything can ask the demo for a status.
   // Read here rather than from the provider that owns the setting: nothing
   // watches that provider until the settings screen is opened, so on a cold
@@ -46,10 +48,12 @@ Future<void> main() async {
     prefs,
   ).loadDemoPrintingCount();
   // The consent as the user left it, before any screen or request can be counted.
-  final usage = await UsageStats.open(prefs);
+  final usage = await UsageStats.open(
+    PrefsUsageStorage(SettingsRepository(prefs)),
+  );
   final notifications = LocalNotificationService();
   await notifications.init();
-  // Told when Cloudflare stops accepting the browser session; the foreground
+  // Told when the gateway stops accepting the browser session; the foreground
   // service and the isolates behind a notification button set their own.
   EdgeSessionAlert(
     settings: SettingsRepository.opened,
@@ -98,11 +102,14 @@ Future<void> main() async {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         initialSystemSchemesProvider.overrideWithValue(systemSchemes),
-        initialClientCertProvider.overrideWithValue(clientCert),
-        initialEdgeAccessProvider.overrideWithValue(edgeAccess),
+        initialClientCertProvider.overrideWithValue(access.identity.cert),
+        initialEdgeAccessProvider.overrideWithValue(access.identity.edge),
+        initialLocalTlsProvider.overrideWithValue(access.local),
+        initialHomeNetworksProvider.overrideWithValue(access.homeNetworks),
         notificationServiceProvider.overrideWithValue(notifications),
         usageReporterProvider.overrideWithValue(usage),
         reportBindingsOverride,
+        usageBindingsOverride,
       ],
       child: const BambuddyApp(),
     ),

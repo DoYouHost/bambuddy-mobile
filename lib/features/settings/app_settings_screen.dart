@@ -2,26 +2,23 @@ import 'dart:math' as math;
 
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_usage/app_usage.dart' show UsageConsent;
+import 'package:app_usage_ui/app_usage_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../news/news_providers.dart';
-import '../usage/usage_details_screen.dart';
 import '../../core/demo/demo_backend.dart';
 import '../../core/settings/appearance_prefs.dart';
 import '../../core/theme/app_brand.dart';
 import '../../core/theme/appearance_providers.dart';
 import '../../core/theme/dash_theme.dart';
-import '../../core/usage/usage_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../dashboard/card_collapse_providers.dart';
 import '../tour/tour_beacon.dart';
 import '../wall/wall_providers.dart';
 import '../label_printer/label_printer_screen.dart';
-import 'certificates_card.dart';
-import 'edge_access_tile.dart';
 import 'ams_view_picker.dart';
 import 'printer_card_layout_picker.dart';
 import 'demo_printers_provider.dart';
@@ -171,10 +168,6 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
         ),
       ],
       const SizedBox(height: DashSpace.xl),
-      SettingsSectionHeader(l10n.certificatesTitle),
-      const CertificatesCard(),
-      const EdgeAccessTile(),
-      const SizedBox(height: DashSpace.xl),
       SettingsSectionHeader(l10n.notifSettingsTitle),
       SettingsEntryTile(
         icon: Icons.tune_rounded,
@@ -199,12 +192,12 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
       // Only a build that has somewhere to send to; see docs/30-usage-stats.md.
       if (ref.watch(usageAvailableProvider)) ...[
         const SizedBox(height: DashSpace.xl),
-        SettingsSectionHeader(l10n.usageSectionTitle),
+        SettingsSectionHeader(UsageLocalizations.of(context).usageSectionTitle),
         SettingsCard(
           rows: [
             SettingsSwitchRow(
               tag: 'app_settings.usage_stats',
-              title: l10n.usageSwitchTitle,
+              title: UsageLocalizations.of(context).usageSwitchTitle,
               subtitle: l10n.usageSwitchDesc,
               value: ref.watch(usageControllerProvider) == UsageConsent.granted,
               onChanged: (on) => ref
@@ -216,8 +209,8 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
         const SizedBox(height: DashSpace.sm),
         SettingsEntryTile(
           icon: Icons.list_alt_rounded,
-          title: l10n.usageDetailsTitle,
-          subtitle: l10n.usageDetailsSubtitle,
+          title: UsageLocalizations.of(context).usageDetailsTitle,
+          subtitle: UsageLocalizations.of(context).usageDetailsSubtitle,
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => const UsageDetailsScreen()),
           ),

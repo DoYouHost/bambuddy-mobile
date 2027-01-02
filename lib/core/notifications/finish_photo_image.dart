@@ -25,10 +25,14 @@ class FinishPhotoImage {
   static const photoWidth = 1024;
   static const thumbnailWidth = 256;
 
-  /// Downloads the photo and writes both sizes; null when anything fails — a
+  /// Downloads the photo and writes both sizes, over the printer's last ones: its
+  /// next alert replaces this one, while another printer's may be posted again
+  /// from its file. Null when anything fails — a
   /// notification without a picture is the working outcome here, never an error.
   static Future<AlertPicture?> store({
     required String baseUrl,
+    required String serverId,
+    required int printerId,
     required int archiveId,
     required String filename,
     required Dio dio,
@@ -45,7 +49,7 @@ class FinishPhotoImage {
       final dir = await getApplicationSupportDirectory();
       final photo = await _write(
         bytes,
-        '${dir.path}/finish_photo.png',
+        '${dir.path}/finish_photo_${serverId}_$printerId.png',
         photoWidth,
       );
       if (photo == null) return null;
@@ -53,7 +57,7 @@ class FinishPhotoImage {
         photoPath: photo,
         thumbnailPath: await _write(
           bytes,
-          '${dir.path}/finish_photo_thumb.png',
+          '${dir.path}/finish_photo_thumb_${serverId}_$printerId.png',
           thumbnailWidth,
         ),
       );

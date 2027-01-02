@@ -19,7 +19,7 @@ void main() {
     'is the server itself, and the headers the page\'s own, without a lease',
     () {
       final source = viewerSource(
-        profile: _profile,
+        serverUrl: _profile.baseUrl,
         path: _path,
         headers: {'X-API-Key': 'bb_key'},
       );
@@ -60,7 +60,7 @@ void main() {
 
     test('the page is the bridge, with no headers of its own', () {
       final source = viewerSource(
-        profile: _profile,
+        serverUrl: _profile.baseUrl,
         path: _path,
         headers: {'X-API-Key': 'bb_key'},
         lease: lease,
@@ -78,7 +78,7 @@ void main() {
         authMode: AuthMode.apiKey,
       );
       final source = viewerSource(
-        profile: profile,
+        serverUrl: profile.baseUrl,
         path: _path,
         headers: {'X-API-Key': 'bb_key'},
         lease: lease,

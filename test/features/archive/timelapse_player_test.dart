@@ -43,9 +43,8 @@ void main() {
     ).readAsStringSync();
 
     expect(helper, contains('VideoPlayerController.networkUrl'));
-    // Both halves reach the player: the session's credential, and Cloudflare
-    // Access's (#72), which ExoPlayer would otherwise never carry.
-    expect(helper, contains('...source.auth.headers'));
-    expect(helper, contains('...edgeHeadersFor(url)'));
+    // The half that is a header goes to the bridge, never to ExoPlayer.
+    expect(helper, contains('headers: source.auth.headers'));
+    expect(helper, isNot(contains('httpHeaders')));
   });
 }

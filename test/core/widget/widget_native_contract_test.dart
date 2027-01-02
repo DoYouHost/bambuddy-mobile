@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/core/widget/widget_config.dart';
 import 'package:bambuddy_mobile/core/widget/widget_snapshot.dart';
@@ -81,6 +82,25 @@ void main() {
     expect(data, contains(r'"widget_config_$widgetId"'));
   });
 
+  // Run against the Dart one by hand when it was written; this notices an edit
+  // of one side.
+  test('a server saved by its address has one id on both sides', () {
+    const url = 'http://192.168.1.10:8000';
+    expect(
+      WidgetConfig.fromJson(const {'printer': 1, 'server': url}).server,
+      '2bd4611c',
+    );
+    expect(serverTag(url), '2bd4611c');
+    expect(data, contains('if (!stored.contains("://")) return stored'));
+    expect(data, contains('0x811c9dc5.toInt()'));
+    expect(data, contains('(hash xor unit.code) * 0x01000193'));
+    expect(
+      RegExp(r'text\("server"\)').allMatches(data).length,
+      'serverIdFromStored(json.text'.allMatches(data).length +
+          'let(::serverIdFromStored)'.allMatches(data).length,
+    );
+  });
+
   test('the class names of placed widgets stay', () {
     for (final provider in [
       WidgetStore.singleProvider,
@@ -101,6 +121,35 @@ void main() {
     expect(base, isNot(contains('@font/')));
     expect(roles(v26), isNotEmpty);
     expect(roles(v26), unorderedEquals(roles(base)));
+  });
+
+  test('both cards hold the same views, which the painter fills alike', () {
+    Set<String> views(String layout) {
+      final xml = read('android/app/src/main/res/layout/$layout.xml');
+      return {
+        for (final m in RegExp(r'@\+id/(\w+)').allMatches(xml)) m[1]!,
+        for (final m in RegExp(r'"@layout/(\w+)"').allMatches(xml))
+          ...views(m[1]!),
+      };
+    }
+
+    expect(views('widget_card'), contains('widget_scan'));
+    expect(views('widget_card_tall'), {
+      ...views('widget_card'),
+      'widget_job_foot',
+    });
+  });
+
+  test('the texts are in the app\'s own Manrope, with every letter it has', () {
+    for (final weight in [400, 600, 700]) {
+      expect(
+        File(
+          'android/app/src/main/res/font/manrope_$weight.ttf',
+        ).readAsBytesSync(),
+        File('assets/fonts/Manrope-$weight.ttf').readAsBytesSync(),
+        reason: 'a copy cut down to Latin-1 has no ł or ń',
+      );
+    }
   });
 
   group('the settings activity', () {

@@ -1,10 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:bambuddy_mobile/core/kept_for_server.dart';
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
+import 'package:app_gateway_ui/app_gateway_ui.dart';
+import 'package:app_server_ui/app_server_ui.dart'
+    show lookupServerLocalizations;
+import 'package:bambuddy_mobile/app.dart' show appLocalizationsDelegates;
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:app_gateway/app_gateway.dart';
 import 'package:app_test_kit/app_test_kit.dart';
-import 'package:app_report_ui/app_report_ui.dart';
+import 'package:app_usage_ui/app_usage_ui.dart';
 import 'package:bambuddy_mobile/core/models/air_purifier.dart';
 import 'package:bambuddy_mobile/core/models/liveview_camera.dart';
 import 'package:bambuddy_mobile/core/models/ai_detection.dart';
@@ -21,7 +27,9 @@ import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/observed_capability.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/core/api/ws_client.dart';
+import 'package:bambuddy_mobile/core/api/gateway_check.dart';
 import 'package:bambuddy_mobile/core/api/media_auth.dart';
+import 'package:bambuddy_mobile/core/api/tls_overrides.dart';
 import 'package:bambuddy_mobile/core/auth/credentials_store.dart';
 import 'package:bambuddy_mobile/core/models/archive.dart';
 import 'package:bambuddy_mobile/core/models/current_user.dart';
@@ -126,6 +134,26 @@ final inertCompactAmsOverrides = [
   printerCardLayoutProvider.overrideWith(_InertPrinterCardLayout.new),
 ];
 
+/// Whether the Filaments list folds identical spools, held in memory: the
+/// screen reads the choice from SharedPreferences while it renders.
+Override groupSpoolsOverride(bool grouped) =>
+    groupSpoolsProvider.overrideWith(() => _InertGroupSpools(grouped));
+
+/// Every spool a row of its own, which is how the list opens on a new install.
+final inertGroupSpoolsOverride = groupSpoolsOverride(false);
+
+class _InertGroupSpools extends GroupSpoolsNotifier {
+  _InertGroupSpools(this._grouped);
+
+  final bool _grouped;
+
+  @override
+  bool build() => _grouped;
+
+  @override
+  Future<void> toggle() async => state = !state;
+}
+
 /// The queue's sort a test asks for, held in memory: the Queue tab reads it
 /// from SharedPreferences, which a test that only draws the list has no use for.
 Override queueOrderOverride(QueuePendingOrder order) =>
@@ -198,6 +226,15 @@ final inertHistorySupportOverrides = [
 /// never from a literal, so a copy change does not touch the tests.
 final pl = lookupAppLocalizations(const Locale('pl'));
 
+/// The login gateway form's words, as [pl] is the app's.
+final gatewayPl = lookupGatewayLocalizations(const Locale('pl'));
+
+/// The server page's.
+final serverPl = lookupServerLocalizations(const Locale('pl'));
+
+/// The same for the consent texts, which `app_usage_ui` carries.
+final usagePl = lookupUsageLocalizations(const Locale('pl'));
+
 /// The English strings, for the code that renders in the server's language or
 /// the system's rather than the app's forced `pl`.
 final en = lookupAppLocalizations(const Locale('en'));
@@ -208,7 +245,7 @@ final en = lookupAppLocalizations(const Locale('en'));
 Widget plApp(Widget child, {TransitionBuilder? builder}) => MaterialApp(
   theme: buildDashThemeData(Brightness.light, brand: bambuddyBrand),
   locale: const Locale('pl'),
-  localizationsDelegates: _plDelegates,
+  localizationsDelegates: appLocalizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   builder: builder,
   home: child,
@@ -220,17 +257,11 @@ Widget plRouterApp(
   TransitionBuilder? builder,
 }) => MaterialApp.router(
   locale: const Locale('pl'),
-  localizationsDelegates: _plDelegates,
+  localizationsDelegates: appLocalizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   builder: builder,
   routerConfig: routerConfig,
 );
-
-final _plDelegates = [
-  AppLocalizations.delegate,
-  ReportLocalizations.delegate,
-  ...GlobalMaterialLocalizations.delegates,
-];
 
 /// The text scales every layout, overflow and tap-target test runs at, besides
 /// the default: the one place they are declared (AGENTS.md: tests pass at more
@@ -552,6 +583,7 @@ class FakeWatchConfigSync extends WatchConfigSync {
     this.failsToApply = false,
     this.applyGate,
     this.pendingGate,
+    this.latchedSignedOut = const {},
   }) : pushes = pushes ?? StreamController<WatchConfig>.broadcast(),
        super(
          watch: WatchConnectivity(),
@@ -575,6 +607,18 @@ class FakeWatchConfigSync extends WatchConfigSync {
   /// When set, [latestPending] does not answer until the test completes it —
   /// the cold-start read still on its way while a live push lands.
   final Completer<void>? pendingGate;
+
+  /// What [latestSignedOut] answers.
+  final Set<String> latchedSignedOut;
+
+  /// Live sign-outs on the phone.
+  final signOuts = StreamController<Set<String>>.broadcast();
+
+  @override
+  Future<Set<String>> latestSignedOut() async => latchedSignedOut;
+
+  @override
+  Stream<Set<String>> signedOutStream() => signOuts.stream;
 
   /// Every config [apply] was asked to persist, in order.
   final applied = <WatchConfig>[];
@@ -635,6 +679,14 @@ Override inventoryRepositoryOf(InventoryBackend backend) =>
 Override serverProfileOverride([ServerProfile? profile]) =>
     serverProfileProvider.overrideWith(() => _FixedServerProfile(profile));
 
+/// Answers [verdict] to "who is there", for a client whose adapter plays an
+/// answer that has to be asked about. The real question opens a socket.
+GatewayCheck fakeGatewayCheck(GatewayVerdict verdict) => GatewayCheck(
+  presented: presentedEdgeAccess,
+  identify: (_, _) async => verdict,
+  isServerAnswer: isServerAnswer,
+);
+
 /// No server configured, so nothing can be fetched. Not optional in a widget test
 /// that renders anything reading the profile; see docs/30-test-harness.md.
 final noServerProfileOverride = serverProfileOverride();
@@ -663,7 +715,10 @@ class _FixedServerSettings extends ServerSettingsNotifier {
   final Map<String, dynamic> _settings;
 
   @override
-  Future<Map<String, dynamic>> build() async => _settings;
+  Future<Map<String, dynamic>> build() async {
+    ref.keepForServer();
+    return _settings;
+  }
 
   @override
   Future<void> refresh() async {}

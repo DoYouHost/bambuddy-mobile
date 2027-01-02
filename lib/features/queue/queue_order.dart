@@ -54,7 +54,7 @@ class QueuePendingOrderNotifier extends Notifier<QueuePendingOrder> {
 /// unless they picked another) and not in the scheduler's. A session that may
 /// not read the settings reads it from the UI flags, as the web does
 /// (`useUiSettings`).
-final queueShortestFirstProvider = Provider<bool>(
+final queueShortestFirstProvider = Provider.autoDispose<bool>(
   (ref) => settingsOrUiFlags(
     ref,
     'queue_shortest_first',

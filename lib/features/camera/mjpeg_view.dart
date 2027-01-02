@@ -320,7 +320,8 @@ class _MjpegViewState extends State<MjpegView> with WidgetsBindingObserver {
     try {
       final response = await client
           .getUrl(Uri.parse(widget.url))
-          .then((request) => request.close());
+          .then((request) => request.close())
+          .timeout(widget.idleTimeout);
       if (!mounted || !identical(_client, client)) {
         client.close(force: true);
         return;

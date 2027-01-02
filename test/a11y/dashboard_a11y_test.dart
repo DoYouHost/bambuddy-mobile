@@ -101,6 +101,28 @@ void main() {
   );
 
   a11ySurface(
+    'dashboard, drawer with the servers open',
+    overrides: [
+      ..._dashboard,
+      serversProvider.overrideWithValue(const [
+        a11yDemoProfile,
+        ServerProfile(
+          id: 'two',
+          baseUrl: 'https://two.example.com',
+          label: 'Workshop on the other side of town',
+          authMode: AuthMode.none,
+        ),
+      ]),
+    ],
+    home: () => const DashboardScreen(),
+    arrange: (tester) async {
+      await _openDrawer(tester);
+      await a11yTap(tester, byLogId('drawer.switcher'));
+    },
+    shows: byLogId('drawer.manage_servers'),
+  );
+
+  a11ySurface(
     'dashboard, app bar menu',
     overrides: _dashboard,
     home: () => const DashboardScreen(),
@@ -171,17 +193,6 @@ void main() {
     home: () => const DashboardScreen(),
     arrange: (tester) => a11yTap(tester, byLogId('dashboard.power')),
     shows: find.text(pl.powerBreakdownTitle),
-  );
-
-  a11ySurface(
-    'dashboard, change server dialog',
-    overrides: _dashboard,
-    home: () => const DashboardScreen(),
-    arrange: (tester) async {
-      await _openDrawer(tester);
-      await a11yTap(tester, byLogId('drawer.change_server'));
-    },
-    shows: find.text(pl.changeServerQuestion),
   );
 
   // The flag is raised on disk, as another isolate raises it, and found by the
@@ -580,7 +591,8 @@ Future<void> _openDrawer(WidgetTester tester) async {
 /// The watch relay without the Data Layer channel underneath; a resume starts
 /// it and a pause stops it.
 class _InertWearRelay extends WearRelayHandler {
-  _InertWearRelay() : super(watch: WatchConnectivity(), dio: () => null);
+  _InertWearRelay()
+    : super(watch: WatchConnectivity(), dio: () => null, serverId: () => null);
 
   @override
   Future<void> start() async {}

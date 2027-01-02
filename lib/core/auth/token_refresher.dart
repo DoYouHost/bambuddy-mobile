@@ -1,12 +1,15 @@
 import 'dart:async';
 
+import 'package:app_server/app_server.dart' show AddressSelector;
+import 'package:app_util/app_util.dart' show jwtExpiry;
 import 'package:clock/clock.dart';
 
 import '../diagnostics/auth_probe.dart';
+import '../network/server_address.dart';
 import '../printers/offline_debounce.dart';
+import '../settings/server_profile.dart';
 import 'auth_service.dart';
 import 'credentials_store.dart';
-import 'jwt.dart';
 
 /// Re-mints a token just *before* it expires, rather than waiting for a 401 —
 /// which kills the request or WS handshake that hit it and shows as a brief
@@ -159,10 +162,13 @@ class ProactiveTokenRefresher {
 ProactiveTokenRefresher jwtTokenRefresher({
   required CredentialsStore credentials,
   required AuthService auth,
-  required String baseUrl,
+  required ServerProfile profile,
+  required AddressSelector selector,
 }) => ProactiveTokenRefresher(
   readExpiry: () async => jwtExpiry(await credentials.readJwt()),
-  refresh: () async => jwtExpiry(await auth.silentReLogin(baseUrl)),
+  refresh: () async => jwtExpiry(
+    await auth.silentReLogin(await selector.settledUrl(), serverId: profile.id),
+  ),
   // `silentReLogin` clears the saved login only when the server rejected it,
   // so an empty store separates that from the network being in the way.
   canRetry: () async => await credentials.readRememberedLogin() != null,

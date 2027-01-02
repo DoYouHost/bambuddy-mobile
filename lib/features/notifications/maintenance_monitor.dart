@@ -29,7 +29,7 @@ class MaintenanceMonitor {
     this._notifications, {
     required this._repo,
     required this._prefs,
-    required this._serverUrl,
+    required this._serverId,
     Set<int>? initialNotified,
     this.persist,
     this.reload,
@@ -42,7 +42,7 @@ class MaintenanceMonitor {
   final NotificationPrefs _prefs;
 
   /// Tagged into the payload, so "Mark Done" is not sent to another server.
-  final String _serverUrl;
+  final String _serverId;
   final Set<int> _notified;
 
   /// Persistence callback for dedup set (e.g., to SharedPreferences). `null` in tests.
@@ -60,6 +60,12 @@ class MaintenanceMonitor {
   final AppLocalizations Function() _l10n;
 
   bool get _enabled => _prefs.isOn(NotifEvent.maintenanceDue);
+
+  bool _stopped = false;
+
+  /// What is still being asked announces nothing any more: the server may have been
+  /// removed or muted, and its alerts taken down.
+  void stop() => _stopped = true;
 
   /// Periodically check all printers. Network/parsing errors are silently skipped
   /// (dedup set not cleared, service not crashed).
@@ -98,6 +104,7 @@ class MaintenanceMonitor {
       for (final item in printer.maintenanceItems) {
         if (!item.enabled || !item.isDue) continue;
         dueNow.add(item.id);
+        if (_stopped) continue;
         if (_notified.add(item.id)) {
           alerted.add(item.id);
           await _alertDue(printer, item);
@@ -144,7 +151,7 @@ class MaintenanceMonitor {
       return;
     }
     final due = printer.dueItems;
-    if (due.isEmpty) return;
+    if (due.isEmpty || _stopped) return;
 
     final l = _l10n();
     // Both notifications this class posts report `maintenanceDue`: the event enum
@@ -159,7 +166,7 @@ class MaintenanceMonitor {
       body: l.maintenanceReminderBody(printer.printerName, due.length),
       payload: maintenancePayload([
         for (final i in due) i.id,
-      ], serverUrl: _serverUrl),
+      ], serverId: _serverId),
       actions: [_resetAction(l)],
     );
   }
@@ -178,7 +185,7 @@ class MaintenanceMonitor {
         item.printerName ?? printer.printerName,
         item.maintenanceTypeName,
       ),
-      payload: maintenancePayload([item.id], serverUrl: _serverUrl),
+      payload: maintenancePayload([item.id], serverId: _serverId),
       actions: [_resetAction(l)],
     );
   }

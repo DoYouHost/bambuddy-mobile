@@ -71,7 +71,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
-    memory = FinishAlertMemory(prefs);
+    memory = FinishAlertMemory(prefs, serverId: 'srv');
     notifications = RecordingNotifications();
     frames = StreamController<WsArchiveUpdated>.broadcast();
     archiveFetches = 0;
@@ -101,7 +101,7 @@ void main() {
         newestFetches++;
         return [if (newest != null) newest!];
       },
-      fetchPicture: (id, filename) async {
+      fetchPicture: (_, id, filename) async {
         pictureFetches++;
         await duringPictureFetch?.call();
         return picture;
@@ -132,7 +132,7 @@ void main() {
         newestFetches++;
         return [if (newest != null) newest!];
       },
-      fetchPicture: (id, filename) async {
+      fetchPicture: (_, id, filename) async {
         pictureFetches++;
         await duringPictureFetch?.call();
         return picture;
@@ -259,7 +259,7 @@ void main() {
       updates: frames.stream,
       fetchArchive: (id) async => archive,
       recentArchives: (printerId) async => [if (newest != null) newest!],
-      fetchPicture: (id, filename) async {
+      fetchPicture: (_, id, filename) async {
         pictureFetches++;
         return picture;
       },
@@ -368,7 +368,7 @@ void main() {
         updates: frames.stream,
         fetchArchive: (id) async => archive,
         recentArchives: (printerId) async => const [],
-        fetchPicture: (id, filename) async => picture,
+        fetchPicture: (_, id, filename) async => picture,
         notifications: slow,
         memory: memory,
         isEnabled: () => enabled,
@@ -418,7 +418,7 @@ void main() {
           updates: frames.stream,
           fetchArchive: (id) async => archive,
           recentArchives: (printerId) async => const [],
-          fetchPicture: (id, filename) async {
+          fetchPicture: (_, id, filename) async {
             await Future<void>.delayed(const Duration(milliseconds: 20));
             return AlertPicture(photoPath: photo.path);
           },
@@ -701,7 +701,7 @@ void main() {
       updates: frames.stream,
       fetchArchive: (id) async => archive,
       recentArchives: (printerId) async => [if (newest != null) newest!],
-      fetchPicture: (id, filename) async => picture,
+      fetchPicture: (_, id, filename) async => picture,
       notifications: notifications,
       memory: memory,
       isEnabled: () {

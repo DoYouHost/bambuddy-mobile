@@ -48,6 +48,7 @@ void main() {
         const InventoryScreen(),
         builder: textScaled(scale),
         overrides: [
+          inertGroupSpoolsOverride,
           inventoryProvider.overrideWith(
             () => FixedInventory(InventoryState(spools: [spool])),
           ),

@@ -5,7 +5,10 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:home_widget/home_widget.dart';
+import 'package:app_gateway_ui/app_gateway_ui.dart';
 import 'package:app_report_ui/app_report_ui.dart';
+import 'package:app_server_ui/app_server_ui.dart' show ServerLocalizations;
+import 'package:app_usage_ui/app_usage_ui.dart';
 
 import 'core/format/system_clock_sync.dart';
 import 'core/notifications/background_api.dart';
@@ -14,13 +17,12 @@ import 'core/notifications/hms_stop_request.dart';
 import 'core/notifications/launch_relay.dart';
 import 'core/app_context.dart';
 import 'core/models/current_user.dart';
+import 'core/same_server.dart';
 import 'core/theme/appearance_providers.dart';
 import 'core/watch/watch_push.dart';
 import 'core/theme/dash_theme.dart';
 import 'core/widget/widget_publisher.dart';
-import 'core/usage/usage_providers.dart';
 import 'features/archive/outcome_sheet.dart';
-import 'features/controller/controller_picker.dart';
 import 'features/dashboard/background_handover.dart';
 import 'features/dashboard/controls_providers.dart';
 import 'features/dashboard/providers.dart';
@@ -38,6 +40,9 @@ import 'router.dart';
 const appLocalizationsDelegates = <LocalizationsDelegate<dynamic>>[
   AppLocalizations.delegate,
   ReportLocalizations.delegate,
+  UsageLocalizations.delegate,
+  GatewayLocalizations.delegate,
+  ServerLocalizations.delegate,
   ...GlobalMaterialLocalizations.delegates,
 ];
 
@@ -76,10 +81,7 @@ class _BambuddyAppState extends ConsumerState<BambuddyApp> {
       fireImmediately: true,
     );
     // The widgets must not go on showing a server the app has left.
-    ref.listenManual(serverProfileProvider.select((p) => p?.baseUrl), (
-      left,
-      _,
-    ) {
+    ref.listenManual(serverProfileProvider.select((p) => p?.id), (left, _) {
       if (left != null) {
         unawaited(WidgetPublisher.clear().catchError((_) {}));
       }
@@ -148,6 +150,10 @@ class _BambuddyAppState extends ConsumerState<BambuddyApp> {
     if (archiveId == null || _outcomeInFlight) return;
     if (ref.read(serverProfileProvider) == null) return;
     _outcomeInFlight = true;
+    final sameServer = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).sameServer();
     unawaited(() async {
       try {
         try {
@@ -155,14 +161,16 @@ class _BambuddyAppState extends ConsumerState<BambuddyApp> {
         } on Object {
           // Presumed, as above.
         }
-        if (!mounted || !_mayRecordVerdict()) return;
+        if (!mounted || !sameServer() || !_mayRecordVerdict()) return;
         // Post-frame for the same reason as the stop request: a cold start
         // gets here before there is a navigator to put a sheet on.
         final shown = Completer<void>();
         WidgetsBinding.instance.addPostFrameCallback((_) async {
           final context = rootNavigatorKey.currentContext;
           try {
-            if (context != null) await showOutcomeSheet(context, archiveId);
+            if (context != null && sameServer()) {
+              await showOutcomeSheet(context, archiveId);
+            }
           } finally {
             shown.complete();
           }
@@ -186,9 +194,13 @@ class _BambuddyAppState extends ConsumerState<BambuddyApp> {
     if (request == null || _hmsStopInFlight) return;
     if (ref.read(serverProfileProvider) == null) return;
     _hmsStopInFlight = true;
+    final sameServer = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).sameServer();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final context = rootNavigatorKey.currentContext;
-      if (context == null) {
+      if (context == null || !sameServer()) {
         _hmsStopInFlight = false;
         return;
       }
@@ -202,7 +214,7 @@ class _BambuddyAppState extends ConsumerState<BambuddyApp> {
           destructive: true,
           id: 'notif.hms_stop_confirm',
         );
-        if (!confirmed || !context.mounted) return;
+        if (!confirmed || !context.mounted || !sameServer()) return;
         final messenger = ScaffoldMessenger.of(context);
         final result = await ref
             .read(controlsProvider.notifier)
@@ -251,18 +263,20 @@ class _BambuddyAppState extends ConsumerState<BambuddyApp> {
     if (uri == null) return;
     if (uri.queryParameters['action'] == 'scan') {
       _triggerSpoolScan();
+    } else {
+      _showPrinters();
     }
-    final printer = int.tryParse(uri.queryParameters['printer'] ?? '');
-    if (printer != null) _showPrinter(printer);
   }
 
-  /// Opens the printer tapped on a widget.
-  void _showPrinter(int id) {
+  void _showPrinters() {
     if (ref.read(serverProfileProvider) == null) return;
     WidgetsBinding.instance
       ..addPostFrameCallback((_) {
         if (!mounted) return;
-        showController(ref.read(routerProvider), id);
+        showPrinters(
+          ref.read(routerProvider),
+          keys: ref.read(appNavigatorKeysProvider),
+        );
       })
       ..ensureVisualUpdate();
   }

@@ -44,6 +44,7 @@ void main() {
       TickerMode(enabled: shown, child: const InventoryScreen()),
       overrides: [
         noServerProfileOverride,
+        inertGroupSpoolsOverride,
         inventoryProvider.overrideWith(_Shelf.new),
         locationClimateProvider.overrideWith((ref) async {
           climateReads++;

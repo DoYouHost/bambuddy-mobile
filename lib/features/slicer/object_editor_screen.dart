@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/slicer/object_transform.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/error_messages.dart';
 import 'object_preview.dart';
 
 /// The preview's share of the screen, and the bounds that keep it usable on a
@@ -145,9 +146,11 @@ class _ObjectEditorScreenState extends ConsumerState<ObjectEditorScreen> {
       appBar: loggedAppBar(AppBar(title: Text(l10n.sliceObjects))),
       body: failure != null
           ? AsyncErrorView(
-              message: failure.status == null
-                  ? l10n.sliceModelError
-                  : l10n.sliceModelHttpError(failure.status!),
+              message:
+                  failure.refused?.localized(l10n) ??
+                  (failure.status == null
+                      ? l10n.sliceModelError
+                      : l10n.sliceModelHttpError(failure.status!)),
               onRetry: () => setState(() {
                 _failure = null;
                 _objects = null;

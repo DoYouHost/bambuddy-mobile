@@ -5,11 +5,13 @@ import 'dart:io';
 import 'package:app_util/app_util.dart' show CustomCa;
 import 'package:bambuddy_mobile/core/api/client_cert.dart';
 import 'package:bambuddy_mobile/core/api/tls_overrides.dart';
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/settings/settings_repository.dart';
 import 'package:bambuddy_mobile/features/setup/certificate_rows.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -111,6 +113,48 @@ void main() {
     expect(find.text(pl.clientCertInUse('tablet.pem')), findsOneWidget);
     expect((await storedCert())?.name, 'tablet.pem');
     expect(storedCa()?.name, 'new-root.crt', reason: 'untouched');
+  });
+
+  testWidgets('of a server being added, next to one with its own', (
+    tester,
+  ) async {
+    final settings = SettingsRepository(prefs);
+    final own = CustomCa.parse(
+      'own.pem',
+      File('test/fixtures/tls/ca.pem').readAsBytesSync(),
+    );
+    final profile = await settings.saveProfile(
+      const ServerProfile(
+        baseUrl: 'https://own.example.com',
+        authMode: AuthMode.none,
+      ),
+    );
+    await settings.saveCustomCa(own, profile.defaultSlot);
+    late ProviderContainer container;
+    await pumpPhone(
+      tester,
+      Consumer(
+        builder: (context, _, _) {
+          container = ProviderScope.containerOf(context);
+          return const Scaffold(body: CertificateRows());
+        },
+      ),
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+    );
+    expect(find.text(pl.customCaTrusted('own.pem')), findsOneWidget);
+
+    await container.read(addingServerProvider.notifier).begin();
+    await tester.pumpAndSettle();
+    expect(find.text(pl.customCaTrusted('own.pem')), findsNothing);
+    picker.answer = _file('ca.der', name: 'new.crt');
+    await import(tester);
+    expect(find.text(pl.customCaTrusted('new.crt')), findsOneWidget);
+    expect(container.read(customCaProvider), own);
+
+    await container.read(addingServerProvider.notifier).cancel();
+    await tester.pumpAndSettle();
+    expect(find.text(pl.customCaTrusted('own.pem')), findsOneWidget);
+    expect(find.text(pl.customCaTrusted('new.crt')), findsNothing);
   });
 
   testWidgets('disabled, nothing can be imported or removed', (tester) async {

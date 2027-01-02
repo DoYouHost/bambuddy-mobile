@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../diagnostics/auth_probe.dart';
+import '../settings/server_keys.dart';
 import '../settings/settings_repository.dart';
 
 /// The certificate and private key the app shows a reverse proxy that asks for
@@ -111,9 +112,9 @@ class ClientCert {
   int get hashCode => Object.hash(name, data, password);
 }
 
-/// Secure storage for the one [ClientCert], in a namespace of its own: signing
-/// out wipes the sign-in secrets with `deleteAll`, and the certificate belongs
-/// to the proxy in front of the server, not to the account, as the CA does.
+/// Secure storage for the [ClientCert] of each address, in a namespace of its
+/// own. An entry's name comes from `SettingsRepository.tlsNames`; without one it
+/// is the bare [key].
 ///
 /// Reads answer null rather than throw and writes throw, as in
 /// `SecureCredentialsStore`.
@@ -128,24 +129,24 @@ class ClientCertStore {
             ),
           );
 
-  static const _key = 'client_cert';
+  static const key = 'client_cert';
 
   final FlutterSecureStorage _storage;
 
-  Future<ClientCert?> read() async {
+  Future<ClientCert?> read([String name = key]) async {
     try {
-      final raw = await _storage.read(key: _key);
+      final raw = await _storage.read(key: name);
       if (raw == null) return null;
       return ClientCert.fromJson(jsonDecode(raw) as Map<String, dynamic>);
     } on Object catch (error) {
-      AuthProbe.credentialUnreadable(_key, error);
+      AuthProbe.credentialUnreadable(key, error);
       return null;
     }
   }
 
-  Future<void> write(ClientCert? cert) => cert == null
-      ? _storage.delete(key: _key)
-      : _storage.write(key: _key, value: jsonEncode(cert.toJson()));
+  Future<void> write(ClientCert? cert, [String name = key]) => cert == null
+      ? _storage.delete(key: name)
+      : _storage.write(key: name, value: jsonEncode(cert.toJson()));
 }
 
 /// The stored certificate, read from secure storage only when preferences say
@@ -154,5 +155,9 @@ class ClientCertStore {
 Future<ClientCert?> loadClientCert(
   SettingsRepository settings, [
   ClientCertStore? store,
-]) async =>
-    settings.loadHasClientCert() ? (store ?? ClientCertStore()).read() : null;
+  TlsSlot? slot,
+]) async => settings.loadHasClientCert(slot)
+    ? (store ?? ClientCertStore()).read(
+        settings.tlsNames(slot ?? settings.defaultTlsSlot)(ClientCertStore.key),
+      )
+    : null;

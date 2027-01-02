@@ -33,7 +33,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
-    memory = FinishAlertMemory(prefs);
+    memory = FinishAlertMemory(prefs, serverId: 'srv');
   });
 
   group('FinishAlertMemory', () {
@@ -79,7 +79,10 @@ void main() {
     test('through separate instances as well', () async {
       await Future.wait([
         memory.remember(_alert(printerId: 1)),
-        FinishAlertMemory(prefs).remember(_alert(printerId: 2)),
+        FinishAlertMemory(
+          prefs,
+          serverId: 'srv',
+        ).remember(_alert(printerId: 2)),
         memory.forget(9),
       ]);
 
@@ -97,9 +100,13 @@ void main() {
       addTearDown(() => FinishAlertMemory.writeTimeout = normal);
       final stuck = _StuckOnce(prefs);
 
-      FinishAlertMemory(stuck).remember(_alert(printerId: 1)).ignore();
+      FinishAlertMemory(
+        stuck,
+        serverId: 'srv',
+      ).remember(_alert(printerId: 1)).ignore();
       await FinishAlertMemory(
         stuck,
+        serverId: 'srv',
       ).remember(_alert(printerId: 2)).timeout(const Duration(seconds: 2));
 
       expect((await memory.recall(2, _now))?.printerId, 2);
@@ -114,10 +121,19 @@ void main() {
       addTearDown(() => FinishAlertMemory.writeTimeout = normal);
       final stuck = _StuckOnce(prefs);
 
-      FinishAlertMemory(stuck).remember(_alert(printerId: 1)).ignore();
+      FinishAlertMemory(
+        stuck,
+        serverId: 'srv',
+      ).remember(_alert(printerId: 1)).ignore();
       await Future.wait([
-        FinishAlertMemory(stuck).remember(_alert(printerId: 2)),
-        FinishAlertMemory(stuck).remember(_alert(printerId: 3)),
+        FinishAlertMemory(
+          stuck,
+          serverId: 'srv',
+        ).remember(_alert(printerId: 2)),
+        FinishAlertMemory(
+          stuck,
+          serverId: 'srv',
+        ).remember(_alert(printerId: 3)),
       ]).timeout(const Duration(seconds: 2));
 
       expect(
@@ -176,22 +192,28 @@ void main() {
 
     test('a corrupted entry in prefs does not crash the read', () async {
       SharedPreferences.setMockInitialValues({
-        'finish_alert_last': 'this is not JSON',
+        'finish_alert_last@srv': 'this is not JSON',
       });
-      final broken = FinishAlertMemory(await SharedPreferences.getInstance());
+      final broken = FinishAlertMemory(
+        await SharedPreferences.getInstance(),
+        serverId: 'srv',
+      );
 
       expect(await broken.recall(3, _now), isNull);
     });
 
     test('an entry with an unknown event is skipped, the rest stays', () async {
       SharedPreferences.setMockInitialValues({
-        'finish_alert_last':
+        'finish_alert_last@srv':
             '{"1":{"event":"newTypeFromTheFuture","printerId":1,"id":1,'
             '"postedAt":1},'
             '"3":{"event":"printFinished","printerId":3,"id":1003,'
             '"title":"t","body":"b","postedAt":${_now.millisecondsSinceEpoch}}}',
       });
-      final mixed = FinishAlertMemory(await SharedPreferences.getInstance());
+      final mixed = FinishAlertMemory(
+        await SharedPreferences.getInstance(),
+        serverId: 'srv',
+      );
 
       expect(await mixed.recall(1, _now), isNull);
       expect((await mixed.recall(3, _now))!.id, 1003);

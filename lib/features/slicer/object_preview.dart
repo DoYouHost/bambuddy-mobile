@@ -12,7 +12,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../core/api/api_exceptions.dart';
 import '../../core/api/loopback_proxy.dart';
+import '../../core/auth/auth_headers.dart';
 import '../../core/demo/demo_model.dart';
 import '../../core/slicer/object_transform.dart';
 import '../../l10n/app_localizations.dart';
@@ -68,10 +70,13 @@ class ObjectMoved extends PreviewEvent {
 }
 
 class PreviewFailed extends PreviewEvent {
-  const PreviewFailed({this.status});
+  const PreviewFailed({this.status, this.refused});
 
   /// The HTTP status, when the server refused the file.
   final int? status;
+
+  /// Set when it was the login gateway that refused it.
+  final EdgeAccessException? refused;
 }
 
 /// Reads a message of the page; null for anything not in the protocol.
@@ -209,19 +214,20 @@ class _ObjectPreviewState extends ConsumerState<_ObjectPreview> {
       // Not from `initState`: the listener rebuilds.
       return Future.microtask(() => _fail(const PreviewFailed()));
     }
-    final headers = await viewerRequestHeaders(
-      profile,
-      ref.read(credentialsStoreProvider),
+    final headers = await authHeaders(
+      profile.authMode,
+      ref.read(credentialsStoreProvider).forServer(profile.id),
     );
     final shell = await rootBundle.loadString(_shellAsset);
     final bundle = await rootBundle.loadString(_bundleAsset);
     if (!mounted) return;
+    final serverUrl = ref.read(serverUrlProvider) ?? profile.baseUrl;
 
-    final lease = await leaseForPage(profile);
+    final lease = await leaseForPage(serverUrl);
     if (!mounted) return lease?.release();
     _lease = lease;
     final source = viewerSource(
-      profile: profile,
+      serverUrl: serverUrl,
       path: widget.source.path,
       headers: headers,
       lease: lease,
@@ -267,7 +273,10 @@ class _ObjectPreviewState extends ConsumerState<_ObjectPreview> {
       lvl: LogLevel.warn,
       fields: {'status': failure.status},
     );
-    widget.onEvent(failure);
+    // The page was only told that the bridge got nothing.
+    widget.onEvent(
+      PreviewFailed(status: failure.status, refused: _lease?.refused),
+    );
   }
 
   void _onMessage(String message) {

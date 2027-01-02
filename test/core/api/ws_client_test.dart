@@ -79,6 +79,159 @@ void main() {
     return (client: client, conns: conns);
   }
 
+  test('a handshake nobody answers is given up and tried again', () {
+    fakeAsync((async) {
+      final (:client, :conns) = build();
+      client.start();
+      async.flushMicrotasks();
+      expect(conns, hasLength(1));
+
+      // The peer took the connection and never said a word.
+      async.elapse(const Duration(minutes: 1));
+
+      expect(conns.first.closed, isTrue);
+      expect(conns.length, greaterThan(1));
+
+      client.dispose();
+      async.flushMicrotasks();
+    });
+  });
+
+  group('moving to the other address', () {
+    final home = Uri.parse('ws://10.0.0.2/api/v1/ws');
+
+    ({WsClient client, List<(Uri, FakeConn)> conns}) moving({
+      void Function(WsClient client, Uri url)? onUnreachable,
+      Future<String?> Function()? queryToken,
+    }) {
+      final conns = <(Uri, FakeConn)>[];
+      late final WsClient client;
+      client = WsClient(
+        url: Uri.parse('wss://example/api/v1/ws'),
+        authHeaders: () async => const {},
+        connect: (url, _) {
+          final conn = FakeConn();
+          conns.add((url, conn));
+          return conn;
+        },
+        backoff: JitterBackoff(random: () => 1.0),
+        queryToken: queryToken,
+        onUnreachable: (url) => onUnreachable?.call(client, url),
+      );
+      addTearDown(client.dispose);
+      return (client: client, conns: conns);
+    }
+
+    test('closes the socket and opens one there, once', () {
+      fakeAsync((async) {
+        final (:client, :conns) = moving();
+        client.start();
+        async.flushMicrotasks();
+        conns.single.$2.connectOk();
+        async.flushMicrotasks();
+
+        client
+          ..moveTo(home)
+          ..moveTo(home);
+        async.elapse(const Duration(seconds: 1));
+
+        expect(conns.first.$2.closed, isTrue);
+        expect(conns.skip(1).single.$1, home);
+      });
+    });
+
+    test('ends a wait for the next attempt', () {
+      fakeAsync((async) {
+        final (:client, :conns) = moving();
+        client.start();
+        async.flushMicrotasks();
+        conns.single.$2.connectFail();
+        async.flushMicrotasks();
+        expect(client.state, WsConnectionState.waitingRetry);
+
+        client.moveTo(home);
+        async.flushMicrotasks();
+        expect(conns.last.$1, home);
+        conns.last.$2.connectOk();
+        async.elapse(const Duration(minutes: 1));
+        expect(conns, hasLength(2), reason: 'the old wait is over');
+      });
+    });
+
+    test('in the background is only remembered', () {
+      fakeAsync((async) {
+        final (:client, :conns) = moving();
+        client
+          ..start()
+          ..suspend()
+          ..moveTo(home);
+        async.flushMicrotasks();
+        expect(conns, isEmpty);
+        client.resume();
+        async.flushMicrotasks();
+        expect(conns.single.$1, home);
+      });
+    });
+
+    test('an address that gives no answer is told, without the token, and a '
+        'move made there replaces the attempt', () {
+      fakeAsync((async) {
+        final told = <Uri>[];
+        final (:client, :conns) = moving(
+          queryToken: () async => 'secret',
+          onUnreachable: (client, url) {
+            told.add(url);
+            client.moveTo(home);
+          },
+        );
+        client.start();
+        async.flushMicrotasks();
+        conns.single.$2.connectFail();
+        async.flushMicrotasks();
+
+        expect(told, [Uri.parse('wss://example/api/v1/ws')]);
+        expect(client.state, WsConnectionState.connecting);
+        conns.last.$2.connectOk();
+        async.elapse(const Duration(minutes: 1));
+        expect(conns, hasLength(2));
+      });
+    });
+
+    test('a refusal is an answer', () {
+      fakeAsync((async) {
+        final told = <Uri>[];
+        final (:client, :conns) = moving(
+          onUnreachable: (_, url) => told.add(url),
+        );
+        client.start();
+        async.flushMicrotasks();
+        conns.single.$2.connectFail(_rejected(403));
+        async.flushMicrotasks();
+        expect(told, isEmpty);
+      });
+    });
+  });
+
+  test('going to the background ends a handshake still under way', () {
+    fakeAsync((async) {
+      final (:client, :conns) = build();
+      client.start();
+      async.flushMicrotasks();
+
+      client.suspend();
+      async.flushMicrotasks();
+      expect(conns.single.closed, isTrue);
+
+      // What closing it does to the handshake is not a failure to retry.
+      conns.single.connectFail();
+      async.elapse(const Duration(minutes: 2));
+      expect(conns, hasLength(1));
+
+      client.dispose();
+      async.flushMicrotasks();
+    });
+  });
+
   test('an inventory frame reaches the stream that re-reads the shelf', () {
     fakeAsync((async) {
       final (:client, :conns) = build();

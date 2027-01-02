@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app.dart' show appLocalizationsDelegates;
+import '../../core/settings/server_profile.dart' show serverIdFromStored;
 import '../../core/settings/settings_repository.dart';
 import '../../core/theme/app_brand.dart';
 import '../../core/theme/appearance_providers.dart' show readSystemSchemes;
@@ -99,7 +100,7 @@ class WidgetSettingsScreen extends StatefulWidget {
 class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
   late final String? _server = widget.fleet == null
       ? widget.initial.server
-      : widget.fleet!['server'] as String?;
+      : serverIdFromStored(widget.fleet!['server']);
   late final List<Map<String, dynamic>> _printers = [
     for (final p in (widget.fleet?['printers'] as List?) ?? const [])
       if (p is Map<String, dynamic>) p,

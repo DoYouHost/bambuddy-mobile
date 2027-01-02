@@ -1,6 +1,6 @@
 # Bambuddy mobile — Privacy Policy
 
-_Last updated: 10 December 2026_
+_Last updated: 1 January 2027_
 
 Bambuddy mobile is an unofficial, open-source Android companion app for a **self-hosted
 bambuddy server** that manages Bambu Lab 3D printers. It is **not affiliated with,
@@ -35,10 +35,17 @@ whole path is described under [Sending a report](#sending-a-report).
 
 ## Who the app talks to
 
-- **Your bambuddy server** — the self-hosted address you enter during setup. While you
-  use the app, this is the only server it talks to, apart from the update check, the
+- **Your bambuddy server** — the self-hosted address you enter during setup, and, if you add
+  one, a local address of the same server that is used only on the home Wi-Fi networks you
+  list. You can add several servers: the app shows one at a time and, while print alerts are on
+  for the others, also keeps a connection to those. While you use the app, your own servers are
+  the only ones it talks to, apart from the update check, the
   DoYouHost news and, if you have agreed to them, the usage statistics below. There is no
-  cloud backend and no advertising SDK, and the only statistics are the ones you opt in to.
+  cloud backend and no advertising SDK, and the only statistics are the ones you opt in to. If a login gateway stands
+  in front of your server and you sign in through the app, or if you sign in through your
+  server's own identity provider, the sign-in window also loads the pages of that gateway and
+  provider; those are handled under their own terms, and the app does not read what you type
+  there.
 - **DoYouHost news (`news.doyouhost.dev`)** — a storage bucket and cache on Cloudflare
   operated by the developer, from which the app reads announcements about itself. The app
   makes ordinary HTTPS requests for files, naming itself only as `bambuddy-mobile` (no
@@ -73,16 +80,28 @@ whole path is described under [Sending a report](#sending-a-report).
 - **Server address and login credentials** (API key or username/password/token for
   your bambuddy server). Credentials are stored in the Android **Keystore-backed
   encrypted storage** on your device and are never sent anywhere except to your own
-  server, over the connection you configure.
+  server, over the connection you configure. If you add several servers, each has its own
+  credentials, and they are sent only to that server.
 - **Certificates you import** for your server. A CA certificate is public and is kept in
   local app storage. A client certificate, with its private key and password, is kept in
   the same Keystore-backed encrypted storage as your credentials and is shown only to a
   server that asks for one when the app connects.
-- **A Cloudflare Access credential**, if your server sits behind Cloudflare Access: a
-  service token you enter, or the sign-in cookie that Cloudflare sets when you sign in
-  through the app. Either is kept in the same Keystore-backed encrypted storage and is
-  sent only to your own server's host.
+- **A login gateway credential**, if your server sits behind a login gateway (such as
+  Cloudflare Access, Authentik, Authelia, Tinyauth, oauth2-proxy or Pangolin): either fixed
+  credentials you enter (a user name and password, a token, or a header name and value) or the
+  sign-in cookies the gateway set when you signed in through the app. It is kept in the same
+  Keystore-backed encrypted storage and is sent only to your own server's host, over HTTPS.
+  Signing out of bambuddy removes the sign-in cookies. Fixed credentials stay, because they
+  belong to the gateway: remove them in the app's settings.
+- **Cookies of the sign-in window**, set by the gateway and the identity provider you signed
+  in with, so that signing in again needs no typing. They stay in the app's private storage,
+  are left out of Android's backup and of the transfer to a new phone, and
+  are cleared when you sign out, when you remove the gateway sign-in or replace it with fixed
+  credentials, and before you sign in at a different server.
 - **App settings and notification preferences**, stored in local app storage.
+- **The names of the home Wi-Fi networks you add**, in local app storage, left out of
+  Android's backup and device transfer. See
+  [Location and home Wi-Fi networks](#location-and-home-wi-fi-networks-optional).
 - **Your answer about usage statistics**, and, once you have agreed, the days whose lists
   have not been sent yet (described below). The statistics library keeps a list it is about
   to send in the same local storage until the server has it.
@@ -97,6 +116,26 @@ whole path is described under [Sending a report](#sending-a-report).
   to do with it.
 
 This data is removed when you uninstall the app or clear its storage.
+
+## Location and home Wi-Fi networks (optional)
+
+Location access is optional. The app asks for it only when you add a home network, because
+Android tells an app the name of the connected Wi-Fi network only with that access. **This
+access is not used to find, store or send your location.**
+
+The name tells the app when to use your server's home address. With "Allow all the time" it
+also works in the background, for print alerts, home-screen widgets and your watch, when the
+app is closed or not in use. The app uses the permission for that name and nothing else: it
+never asks Android for your position and never reads coordinates.
+
+The names of your home networks are stored on your phone, are left out of Android's backup
+and device transfer, are not sent to your server, your watch, the developer or anyone else,
+and never appear in diagnostic logs, reports or usage statistics.
+
+You can refuse either permission, or remove it later in Android settings. Without precise
+location the app uses only your server's default address; without "Allow all the time" the
+home address is used only while the app is open. Removing a network in the app deletes its
+name.
 
 ## Signing in to Bambu Lab cloud (optional)
 
@@ -190,7 +229,7 @@ Such a log describes what the app did: screens you opened, controls you pressed,
 to your server and the status codes that came back, live-view connection events, what the
 background service decided about notifications, where the app was installed from and what
 Google Play answered about updates, and crashes. It never contains your API
-key, your password, or **any text you type into the app**. Your server address is reduced
+key, your password, the name of any Wi-Fi network, or **any text you type into the app**. Your server address is reduced
 to its shape — whether it is http or https, a name or an IP, and the port — file, model
 and spool names are left out, and a control you press is recorded under an internal name
 rather than the label shown on screen.
@@ -281,6 +320,10 @@ can to do that:
 - **Internet / network state** — to reach the bambuddy server you configure, the DoYouHost
   news server, the usage statistics server if you have agreed to it, and the report relay
   if you choose to send a report.
+- **Precise location, and location in the background** (phone only, optional) — used only to
+  read the name of the connected Wi-Fi network, so that the home address of your server can
+  be used. No coordinates are read and nothing is sent anywhere. Asked only when you add a
+  home network.
 - **Wi-Fi multicast** — used **only** when you search for a label printer in Settings →
   Label printer: the app asks the local network, by mDNS, which label print servers are
   there. Nothing leaves your network. If you choose one, the spool labels you print are
@@ -291,17 +334,18 @@ can to do that:
   only to your bambuddy server, and a photo you take is uploaded only to your bambuddy
   server.
 - **Notifications + foreground service (connected device)** — to keep a live connection
-  to your server while a print is running and show print status and alerts. No data
-  leaves your device beyond the connection to your server and, while DoYouHost
+  to your server while a print is running, and to each other server you added with alerts
+  on, and show print status and alerts. No data leaves your device beyond the
+  connection to your servers and, while DoYouHost
   news is on, its hourly check.
 - **Wake lock** — requested by the notification and background-work libraries the app
   uses. The app itself does not keep the device awake during a print.
 
 ## Wear OS companion
 
-If you use Bambuddy mobile on a paired Wear OS watch, your server configuration can be sent
-from the phone to the watch over Google's encrypted **Wear Data Layer** between your
-own paired devices. This transfer happens directly between your phone and your watch;
+If you use Bambuddy mobile on a paired Wear OS watch, your server configuration, with your
+sign-in details, certificates and any login gateway credential, can be sent from the phone to
+the watch over Google's encrypted **Wear Data Layer** between your own paired devices. This transfer happens directly between your phone and your watch;
 the developer has no access to it.
 
 ## Children

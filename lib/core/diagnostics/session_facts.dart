@@ -7,7 +7,8 @@ import 'package:flutter/services.dart' show appFlavor;
 import '../auth/credentials_store.dart';
 import '../settings/server_profile.dart';
 
-/// The exact values a session's redactor must never let through.
+/// The exact values a session's redactor must never let through, of every saved
+/// server: a notification's button may ask one that is not selected.
 ///
 /// Split out of [loadSessionFacts] for the background isolates, which inherit
 /// the UI header off disk and so need none of the facts — but with an empty
@@ -19,24 +20,28 @@ import '../settings/server_profile.dart';
 /// dials its socket, and one platform channel is one more thing that can hang
 /// on the path to monitoring being live.
 Future<Map<String, String>> sessionSecrets({
-  required ServerProfile? profile,
-  required CredentialsStore credentials,
+  required Iterable<ServerProfile> servers,
+  required CredentialsVault credentials,
 }) async {
   final secrets = <String, String>{};
 
-  // Registered as exact values so they are cut even when they surface inside
-  // a message we did not format, e.g. a server error echoing the key back.
-  final apiKey = await _quietly(credentials.readApiKey);
-  final jwt = await _quietly(credentials.readJwt);
-  if (apiKey != null) secrets[apiKey] = '[APIKEY]';
-  if (jwt != null) secrets[jwt] = '[JWT]';
+  for (final profile in servers) {
+    // Registered as exact values so they are cut even when they surface inside
+    // a message we did not format, e.g. a server error echoing the key back.
+    final own = credentials.forServer(profile.id);
+    final apiKey = await _quietly(own.readApiKey);
+    final jwt = await _quietly(own.readJwt);
+    if (apiKey != null) secrets[apiKey] = '[APIKEY]';
+    if (jwt != null) secrets[jwt] = '[JWT]';
 
-  // Not in demo mode: the demo host is a constant shipped in the APK, there is
-  // nothing to protect, and registering it would mask that word everywhere it
-  // legitimately appears — `LogRedactor` replaces a known value as a substring.
-  if (profile != null && !profile.isDemo) {
-    final host = Uri.tryParse(profile.baseUrl)?.host;
-    if (host != null && host.isNotEmpty) secrets[host] = '[HOST]';
+    // Not in demo mode: the demo host is a constant shipped in the APK, there is
+    // nothing to protect, and registering it would mask that word everywhere it
+    // legitimately appears — `LogRedactor` replaces a known value as a substring.
+    if (profile.isDemo) continue;
+    for (final url in [profile.baseUrl, ?profile.localUrl]) {
+      final host = Uri.tryParse(url)?.host;
+      if (host != null && host.isNotEmpty) secrets[host] = '[HOST]';
+    }
   }
 
   return secrets;
@@ -51,12 +56,13 @@ Future<Map<String, String>> sessionSecrets({
 /// must start regardless.
 Future<SessionFacts> loadSessionFacts({
   required ServerProfile? profile,
-  required CredentialsStore credentials,
+  Iterable<ServerProfile> otherServers = const [],
+  required CredentialsVault credentials,
   Future<String?> Function()? readServerVersion,
 }) async {
   final app = await readAppVersion();
   final secrets = await sessionSecrets(
-    profile: profile,
+    servers: {?profile, ...otherServers},
     credentials: credentials,
   );
 

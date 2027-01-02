@@ -81,6 +81,7 @@ void main() {
       const InventoryScreen(),
       overrides: [
         fakeServerProfileOverride(),
+        inertGroupSpoolsOverride,
         inventoryProvider.overrideWith(() => FixedInventory(InventoryState())),
         inventoryRepositoryProvider.overrideWith(
           (ref) =>

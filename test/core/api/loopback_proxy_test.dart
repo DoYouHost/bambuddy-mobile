@@ -1,3 +1,4 @@
+import 'package:app_gateway/app_gateway.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -5,7 +6,6 @@ import 'dart:typed_data';
 
 import 'package:app_util/app_util.dart' show CustomCa;
 import 'package:bambuddy_mobile/core/api/client_cert.dart';
-import 'package:bambuddy_mobile/core/api/edge_access.dart';
 import 'package:bambuddy_mobile/core/api/loopback_proxy.dart';
 import 'package:bambuddy_mobile/core/api/tls_overrides.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,6 +25,9 @@ void main() {
   late HttpServer upstream;
   late HttpOverrides? mocked;
 
+  /// Where `/redirect` points.
+  var elsewhere = '/video';
+
   /// What the upstream heard: path, the headers that matter and the subject of
   /// the client certificate, in order.
   final heard = <Map<String, String>>[];
@@ -34,6 +37,7 @@ void main() {
     mocked = HttpOverrides.current;
     HttpOverrides.global = null;
     heard.clear();
+    elsewhere = '/video';
     final context = SecurityContext()
       ..useCertificateChainBytes(_fixture('server.pem'))
       ..usePrivateKeyBytes(_fixture('server.key'))
@@ -64,7 +68,7 @@ void main() {
       switch (request.uri.path) {
         case '/redirect':
           response.statusCode = 302;
-          response.headers.set('location', '/video');
+          response.headers.set('location', elsewhere);
         case '/gzip':
           final bytes = gzip.encode(_payload);
           response.headers.set('content-encoding', 'gzip');
@@ -148,27 +152,28 @@ void main() {
       },
     );
 
-    test('is wanted only for https with a CA or a client certificate', () {
-      expect(
-        needsLoopbackBridge(
-          Uri.parse('https://h.example.com/x'),
-          presentsTlsIdentity: true,
-        ),
-        isTrue,
+    test('is wanted for https with what only dart:io can present', () {
+      final https = Uri.parse('https://h.example.com/x');
+      final http = Uri.parse('http://h.example.com/x');
+      final gateway = ServiceToken(
+        host: 'h.example.com',
+        clientId: 'a',
+        clientSecret: 'b',
       );
+      expect(needsLoopbackBridge(https), isFalse);
+      for (final install in [
+        () => useTls(ca, null),
+        () => useTls(null, cert),
+        () => useTls(null, null, gateway),
+      ]) {
+        install();
+        expect(needsLoopbackBridge(https), isTrue);
+        expect(needsLoopbackBridge(http), isFalse);
+      }
       expect(
-        needsLoopbackBridge(
-          Uri.parse('https://h.example.com/x'),
-          presentsTlsIdentity: false,
-        ),
+        needsLoopbackBridge(Uri.parse('https://other.example.com/x')),
         isFalse,
-      );
-      expect(
-        needsLoopbackBridge(
-          Uri.parse('http://h.example.com/x'),
-          presentsTlsIdentity: true,
-        ),
-        isFalse,
+        reason: "the credential is not that host's",
       );
     });
 
@@ -300,6 +305,17 @@ void main() {
       },
     );
 
+    test('asks for no encoding it could not read a refusal in', () async {
+      for (final wanted in ['gzip, deflate, br, zstd', 'br', 'gzip;q=0, br']) {
+        await ask(lease.expose(target()), headers: {'Accept-Encoding': wanted});
+      }
+      expect(heard.map((h) => h['accept-encoding']), [
+        'gzip',
+        'identity',
+        'identity',
+      ]);
+    });
+
     test(
       'a header sent on two lines reaches the upstream as one value',
       () async {
@@ -321,7 +337,7 @@ void main() {
 
         expect(text, startsWith('HTTP/1.1 206'));
         expect(heard.single['range'], 'bytes=0-1, bytes=2-3');
-        expect(heard.single['accept-encoding'], 'gzip, identity');
+        expect(heard.single['accept-encoding'], 'gzip');
       },
     );
 
@@ -355,7 +371,20 @@ void main() {
       expect(headers['etag'], '"a"');
     });
 
-    test('hands a redirect back as it is, without following it', () async {
+    test('follows a redirect on the same address with its headers', () async {
+      final (status, _, body) = await ask(
+        lease.expose(
+          target('/redirect'),
+          headers: {'Authorization': 'Bearer s'},
+        ),
+      );
+      expect(status, 200);
+      expect(body, _payload);
+      expect(heard.map((h) => h['authorization']), ['Bearer s', 'Bearer s']);
+    });
+
+    test('hands one to another address back, with nowhere to go', () async {
+      elsewhere = 'https://localhost:${upstream.port}/video';
       final (status, headers, _) = await ask(lease.expose(target('/redirect')));
       expect(status, 302);
       expect(headers, isNot(contains('location')));

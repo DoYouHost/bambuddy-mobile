@@ -512,7 +512,15 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
         ? built
         : built.clearing(
             before,
-            except: {if (!_showsMaterialNumber(ref)) 'material_number'},
+            except: {
+              if (!_showsMaterialNumber(ref)) 'material_number',
+              if (!_showsGradientAndEffect(
+                ref.read(inventoryBackendProvider),
+              )) ...{
+                'extra_colors',
+                'effect_type',
+              },
+            },
           );
     setState(() => _saving = true);
     final notifier = ref.read(inventoryProvider.notifier);
@@ -978,12 +986,16 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
                 ),
               ],
             ),
-            _field(
-              'extraColors',
-              l10n.inventoryFieldExtraColors,
-              hint: l10n.inventoryExtraColorsHint,
-            ),
-            _effectDropdown(l10n),
+            if (_showsGradientAndEffect(
+              ref.watch(inventoryBackendProvider),
+            )) ...[
+              _field(
+                'extraColors',
+                l10n.inventoryFieldExtraColors,
+                hint: l10n.inventoryExtraColorsHint,
+              ),
+              _effectDropdown(l10n),
+            ],
 
             const SizedBox(height: DashSpace.sm),
 
@@ -1750,6 +1762,12 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       ),
     );
   }
+
+  /// The Spoolman routes take neither field (`SpoolmanInventoryCreate` and
+  /// `…Update`), and a save would say it stored them. Hidden too until the
+  /// server has said which backend it runs.
+  static bool _showsGradientAndEffect(AsyncValue<InventoryBackend> backend) =>
+      backend.value == InventoryBackend.native;
 
   /// Spoolman can change a spool's brand and price but not empty them (probed:
   /// the route keeps the old value on null and on an empty string), so a field

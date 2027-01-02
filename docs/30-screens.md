@@ -438,6 +438,68 @@ and starts at the year, the age that takes the least. The CSV is small, so it go
 Recordings: `maintenance_log_cleanup` and `maintenance_log_delete_entry`, replayed by
 `maintenance_log_contract_test.dart`.
 
+## Server page
+
+The drawer's "Server", or the server's row behind its "Servers" when several are saved
+(`ServersScreen`, `lib/features/settings/server_screen.dart`, the widgets from
+`app_server_ui`). Nothing of it is in App settings. It
+takes a server id and edits that one without selecting it. It took over the certificate card, the gateway tile and the
+drawer's "Change server"; the tour does not show it, as signing out would end the
+tour's demo.
+
+- **An address sheet edits a draft** (`AddressDraft`): certificates and gateway
+  credential are written with the address by `ServerAddressesNotifier.saveAddress`,
+  and dropped when the sheet is left. A write that fails puts the stored ones back.
+- **The check presents the draft, not what is in force** (`tryAddress`), sends
+  nothing of the sign-in, and the address it *reached* is the one saved: the
+  selector refuses a local address that redirects. "Save anyway" is there for a
+  server that is off, a certificate and a gateway; never for an address where
+  something else answers, as the sign-in would be sent to it.
+- **Edits are queued and computed from what the one before left**: two networks
+  removed in a row are both gone.
+- **Location is asked for in `HomeNetworkSteps` and nowhere else**: the current
+  network, a typed one, and the page's own "Allow". Sent to the system settings, the
+  person gets the network added on the way back. The page reads the network only
+  with a local address and a home network to use it on.
+- **"In use" and "not a home network" are said of the selected server only.** A
+  missing background permission is said even while the local address is in use, as it
+  then works on screen alone.
+- **The name is saved once it is typed**, not per key: many providers watch the whole
+  profile and would ask the server again.
+- **The demo plays a local address in memory**: any address passes, nothing is sent
+  there, and "in use" follows the phone's real Wi-Fi, which is how a store reviewer
+  sees the feature.
+- **Setup offers the local address and never forces it** (`LocalAddressScreen`), not
+  for the demo and not to a server that has one. What is given there is saved right
+  after the server.
+
+## Several servers
+
+One is selected; `lib/features/servers/` holds the switcher's and the list's side of it.
+
+- **With one server nothing of this shows**: no chip, no list, no name. A server
+  without a name is called by its host; equal hosts are told apart by the port, then
+  the local address, then the whole address (`serverNames`).
+- **The switch is told by the router** (`_BetweenServers`), whatever caused it: the
+  drawer, a notification, a removal, a sign-in. It also clears the snacks, as an
+  "undo" in one would act on the server left.
+- **What is kept per server is dropped there** (`keepForServer`,
+  `lib/core/kept_for_server.dart`): a Riverpod provider that is asked again goes on
+  showing its last value, which would be the other server's. A provider that is not
+  `autoDispose` must not watch one of these; `kept_for_server_test.dart` reads the
+  source for it.
+- **Adding is the setup screen pushed over the app** (`openAddServer`), so Back leaves
+  everything as it was. It works on the draft's certificates
+  (`setupTlsSlotProvider`), never on the selected server's.
+- **A saved address is only opened, never signed in to again**: that server's own
+  certificates win at its address, so what was just given would be ignored. The path
+  counts, as two servers may share an origin: the second one then takes a copy of the
+  first one's certificates and gateway credential, as TLS and a gateway see no path.
+  The address a redirect leads to is checked too.
+- **A session that ended is renewed in the same setup, not in "add" mode**, and the
+  other servers are listed under the form: without them one dead session would lock
+  the person out of all.
+
 ## Statistics
 
 `lib/features/stats/`. Totals come from `GET /archives/stats`; the web's richer widgets (activity

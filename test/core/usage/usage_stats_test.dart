@@ -1,3 +1,5 @@
+import 'package:app_usage/app_usage.dart';
+import 'package:bambuddy_mobile/core/settings/settings_repository.dart';
 import 'package:bambuddy_mobile/core/usage/usage_stats.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,7 +15,9 @@ void main() {
     });
     final prefs = await SharedPreferences.getInstance();
 
-    final reporter = await UsageStats.open(prefs);
+    final reporter = await UsageStats.open(
+      PrefsUsageStorage(SettingsRepository(prefs)),
+    );
 
     expect(reporter.consent.name, 'unknown', reason: 'the answer is not read');
     expect(

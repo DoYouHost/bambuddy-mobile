@@ -105,6 +105,11 @@ object PrintAlarm {
                             printer = call.argument<String>("printer").orEmpty(),
                         )
                     )
+                    // The printer's server was removed.
+                    "stop" -> {
+                        call.argument<Int>("id")?.let { stop(context, it, "removed") }
+                        result.success(null)
+                    }
                     "canFullScreen" -> result.success(canFullScreen(context))
                     "openFullScreenSettings" -> {
                         if (activity == null) result.success(false)
@@ -349,7 +354,8 @@ object PrintAlarm {
 
     /**
      * Stops one alarm; the screen drops it from its list, and closes with the last. [why] goes to
-     * the bug-report log: `screen`, `notification`, `timeout` or `expired`.
+     * the bug-report log: `screen`, `notification`, `timeout`, `expired` or
+     * `removed`.
      */
     fun stop(context: Context, id: Int, why: String) {
         timeouts.remove(id)?.let(main::removeCallbacks)

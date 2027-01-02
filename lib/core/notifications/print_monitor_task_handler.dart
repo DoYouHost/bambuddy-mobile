@@ -1,55 +1,28 @@
 import 'dart:async';
 
-import 'package:dio/dio.dart';
+import 'package:app_news_ui/app_news_ui.dart' show openNewsClient;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:watch_connectivity/watch_connectivity.dart';
 
-import 'package:app_util/app_util.dart';
-import '../../data/maintenance_repository.dart';
-import '../../data/queue_repository.dart';
-import '../../data/server_settings_repository.dart';
-import '../../features/dashboard/ws_providers.dart' show wsUrlFor;
-import '../../features/notifications/filament_wait_monitor.dart';
-import '../../features/notifications/maintenance_monitor.dart';
-import '../../features/notifications/print_monitor.dart';
 import 'low_stock_feed.dart';
 import 'alarm_ringer.dart';
-import 'printer_locations.dart';
-import '../../data/printers_repository.dart';
-import 'background_api.dart';
 import 'background_sync.dart';
-import 'finish_alert_memory.dart';
-import 'finish_photo_image.dart';
-import 'finish_photo_notifier.dart';
 import 'hms_catalog.dart';
 import 'notification_prefs.dart';
-import 'billing_alert.dart';
-import 'outcome_alert.dart';
-import '../../data/archive_repository.dart';
 import '../app_context.dart';
-import '../api/api_exceptions.dart';
-import '../models/printer.dart';
+import '../network/server_address.dart';
 import '../models/printer_provider.dart';
 import '../../l10n/app_localizations.dart';
-import '../api/api_client.dart';
-import '../api/media_auth.dart';
-import '../api/ws_client.dart';
-import '../api/ws_messages.dart';
-import '../api/cached_token_service.dart';
-import '../auth/auth_headers.dart';
-import '../auth/auth_service.dart';
-import '../auth/credentials_store.dart';
-import '../auth/token_refresher.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import '../diagnostics/notif_probe.dart';
 import '../diagnostics/session_facts.dart';
-import '../demo/demo_ws.dart';
 import '../format/datetime_format.dart';
-import '../models/printer_status.dart';
-import '../models/queue_settings.dart';
+import '../serial_queue.dart';
+import '../settings/home_networks.dart';
+import '../api/tls_overrides.dart';
 import '../settings/server_profile.dart';
 import '../settings/appearance_prefs.dart';
 import '../settings/settings_repository.dart';
@@ -58,40 +31,16 @@ import '../theme/appearance_providers.dart' show readSystemSchemes;
 import 'edge_session_alert.dart';
 import '../watch/wear_relay_claim.dart';
 import '../watch/wear_relay_handler.dart';
-import '../widget/widget_cover_cache.dart';
 import '../widget/widget_publisher.dart';
 import 'notification_service.dart';
+import 'ongoing_prints.dart';
+import 'server_watch.dart';
+import 'package:app_server/app_server.dart' show NetworkSource;
 import '../demo/demo_backend.dart';
 import '../news/news_background_refresh.dart';
-import '../news/news_client_factory.dart';
+import '../news/news_config.dart';
 import '../diagnostics/diagnostics_wiring.dart';
 import '../diagnostics/report_config.dart';
-
-/// How often to poll REST for maintenance status. Operating hours only accumulate
-/// during printing, so infrequent checks suffice and don't burden the server.
-const Duration _maintenanceCheckInterval = Duration(minutes: 30);
-
-/// The server announces no job that starts waiting, so the list is polled.
-const Duration _filamentWaitCheckInterval = Duration(minutes: 5);
-
-/// How often the pause warning lead time is read again, and the printer list
-/// checked for deletions. An administrator can change the first on the server
-/// while the service runs.
-const Duration _pauseLeadRefreshInterval = Duration(minutes: 30);
-
-/// The safety net under the inventory frames: a socket that was down for a while
-/// missed them, and a spool used up by a print the server logged afterwards says
-/// nothing until something asks.
-const Duration _lowStockRefreshInterval = Duration(minutes: 5);
-
-/// The printers in [known] that are not on [roster]. The socket never says a
-/// printer was deleted, so the roster the server lists is the only thing that
-/// can end one here (the UI isolate trims by the same list,
-/// `PrinterStatusesNotifier.ingestPoll`).
-Set<int> printersGone(Iterable<int> known, Set<int> roster) => {
-  for (final id in known)
-    if (!roster.contains(id)) id,
-};
 
 /// Entry point for the background isolate. Must be top-level and marked
 /// with `@pragma('vm:entry-point')` — flutter_foreground_task launches it
@@ -103,14 +52,23 @@ void startCallback() {
 
 /// The brain of background monitoring: lives in the foreground service isolate,
 /// independent from the UI (survives activity swiping from recents). Rebuilds
-/// everything from scratch here: profile from SharedPreferences, secrets from Keystore,
-/// own [WsClient] and [PrintMonitor]. Shares no memory or providers with the UI isolate.
+/// everything from scratch here: profiles from SharedPreferences, secrets from Keystore,
+/// a [ServerWatch] for every saved server that is not muted. Shares no memory or
+/// providers with the UI isolate.
+///
+/// The servers know nothing of each other. What the phone has one of is here: the
+/// service's own notification, the widgets, the watch relay, the recording.
 class PrintMonitorTaskHandler extends TaskHandler {
   /// [serverRefreshEvery] is for tests: the real interval is half an hour.
   PrintMonitorTaskHandler({
-    this.serverRefreshEvery = _pauseLeadRefreshInterval,
-    this.lowStockRefreshEvery = _lowStockRefreshInterval,
+    this.serverRefreshEvery = pauseLeadRefreshInterval,
+    this.lowStockRefreshEvery = lowStockRefreshInterval,
+    this.homeNetworks = const PrefsHomeNetworks(),
+    this.network = const PhoneNetwork(),
   });
+
+  final HomeNetworks homeNetworks;
+  final NetworkSource network;
 
   /// How often the server's pause warning lead time and printer list are read.
   final Duration serverRefreshEvery;
@@ -119,62 +77,49 @@ class PrintMonitorTaskHandler extends TaskHandler {
   /// socket frames that announce a change. [lowStockRefreshEvery] is for tests.
   final Duration lowStockRefreshEvery;
 
-  WsClient? _ws;
-  StreamSubscription<WsPrinterStatus>? _sub;
-  StreamSubscription<WsPlateNotEmpty>? _plateSub;
-  StreamSubscription<WsPlateCheckFailed>? _plateFailedSub;
-  StreamSubscription<WsPrintConfirmRequest>? _outcomeSub;
-  StreamSubscription<WsBillingAlert>? _billingSub;
-  PrintMonitor? _monitor;
-  FinishPhotoNotifier? _finishPhoto;
   FgsNotificationService? _fgs;
-  MaintenanceMonitor? _maintenance;
-  Timer? _maintenanceTimer;
-  Timer? _filamentWaitTimer;
-  FilamentWaitMonitor? _filamentWait;
-
-  /// How many minutes before a slicer pause the monitor warns: the server's
-  /// `pause_warning_minutes`, read at start and again every
-  /// [_pauseLeadRefreshInterval], and the server's own default until it answers.
-  var _pauseLeadMinutes = QueueSetting.pauseWarningMinutes.serverDefault;
-  Timer? _pauseLeadTimer;
-  Timer? _lowStockTimer;
   NewsBackgroundRefresh? _news;
-  LowStockFeed? _lowStockFeed;
 
-  /// The service's feed, for the teardown test.
+  /// Every server watched, by id.
+  final _watches = <String, ServerWatch>{};
+
+  /// Makes the watch of a server. Set once the service's own half is up.
+  late final ServerWatch Function(ServerProfile server) _watchFor;
+  late final OngoingPrints _ongoing;
+  late final void Function() _drawWidgets;
+  String? _selected;
+
+  /// The watch of the selected server, null while that one is muted or the app in
+  /// front sees to it. What there is
+  /// one of on the phone, the widgets and the watch relay, follows it.
+  ServerWatch? get _front => _watches[_selected];
+
+  /// One at a time: of two quick changes the older must not be applied last.
+  final _changes = SerialQueue();
+
+  /// Done once [_changes] has the first look at the saved servers in it. A change
+  /// that comes earlier waits, so that the look with what was read before it is not
+  /// the last one.
+  final _ready = Completer<void>();
+
+  /// A server could not be watched, which is tried again with the half-hourly tick.
+  var _incomplete = false;
+
+  /// The selected server's feed, for the teardown test.
   @visibleForTesting
-  LowStockFeed? get lowStockFeed => _lowStockFeed;
-  StreamSubscription<WsInventoryChanged>? _inventorySub;
-  StreamSubscription<WsConnectionState>? _lowStockConnSub;
+  LowStockFeed? get lowStockFeed => _front?.lowStockFeed;
 
-  /// Publishes the current statuses to the widgets. Set once the socket is
-  /// wired and cleared in [onDestroy], which is also what tells a roster check
-  /// still waiting on the server that the service is gone.
-  void Function()? _publishWidgets;
+  @visibleForTesting
+  Map<int, PrinterProvider> get providers => _front?.providers ?? const {};
+
   Timer? _coverRetryTimer;
 
   /// Set once the service is winding down.
   bool _ended = false;
-  ProactiveTokenRefresher? _tokenRefresher;
-  final Map<int, PrinterStatus> _statuses = {};
-
-  /// Each listed printer's firmware, which its status frames do not say.
-  final Map<int, PrinterProvider> _providers = {};
-
-  @visibleForTesting
-  Map<int, PrinterProvider> get providers => _providers;
   // Watch relay (plan 05 M-R4): while the app is backgrounded/swiped away this
   // isolate is the phone-side responder. Raw WS frames are cached so getFleet
   // answers from memory (server JSON pass-through) instead of a REST fan-out.
   WearRelayHandler? _wearRelay;
-  StreamSubscription<WsConnectionState>? _connSub;
-  final Map<int, Map<String, dynamic>> _rawStatuses = {};
-  var _wsUp = false;
-  // HMS catalog + cover fetch path for widget (separate from UI isolate).
-  HmsCatalog? _hmsCatalog;
-  MediaAuthService? _mediaAuth;
-  Dio? _coverDio;
   // This isolate's diagnostic stream, when the user is recording a bug report.
   // Null the rest of the time, which is why every use of it is `?.`.
   BackgroundRecording? _recording;
@@ -219,8 +164,8 @@ class PrintMonitorTaskHandler extends TaskHandler {
       // The header comes off disk, but the secrets cannot: an empty redactor would
       // let the user's own hostname through in the first socket error.
       loadSecrets: () => sessionSecrets(
-        profile: profile,
-        credentials: SecureCredentialsStore(),
+        servers: settings.loadServers(),
+        credentials: settings.credentials,
       ),
     );
     _recording?.store.add(
@@ -250,8 +195,17 @@ class PrintMonitorTaskHandler extends TaskHandler {
       return;
     }
 
+    // Android brought the service back, without the app.
+    if (starter == TaskStarter.system) await settings.saveAppInFront(false);
+
+    if (settings.loadServiceServers().isEmpty) {
+      _recording?.store.add(LogSource.fgs, 'all_muted');
+      await FlutterForegroundTask.stopService();
+      return;
+    }
+
     try {
-      await _startMonitoring(prefs, profile);
+      await _startMonitoring(prefs, settings);
     } catch (error) {
       // A failure anywhere here (keystore access on some OEMs, Dio/client
       // construction, HMS catalog load, ...) would otherwise abort startup
@@ -272,7 +226,7 @@ class PrintMonitorTaskHandler extends TaskHandler {
 
   Future<void> _startMonitoring(
     SharedPreferences prefs,
-    ServerProfile profile,
+    SettingsRepository settings,
   ) async {
     final l10n = systemAppLocalizations();
     final alerts = LocalNotificationService();
@@ -293,12 +247,7 @@ class PrintMonitorTaskHandler extends TaskHandler {
     // platform. Outside `FgsNotificationService`, not inside it — the ongoing
     // notification there does not delegate to [alerts], so a decorator underneath
     // would never see it. `_fgs` itself stays raw for [repost].
-    // Wrapped so a print-ended alert leaves a record the finish photo can find
-    // its way back to — including from the UI isolate, after this one is gone.
-    final notify = RememberingNotifications(
-      LoggingNotifications(fgs),
-      FinishAlertMemory(prefs),
-    );
+    final notify = LoggingNotifications(fgs);
     // The session can end while nobody has the app open: this is the isolate
     // that finds out, and the only one that can say so.
     EdgeSessionAlert(
@@ -309,287 +258,191 @@ class PrintMonitorTaskHandler extends TaskHandler {
     // Load HMS catalog once (assets work in background isolate too).
     final catalog = HmsCatalog();
     await catalog.load(systemLocale());
-    _hmsCatalog = catalog;
-    // One store for this isolate: the REST client, the media credential, the
-    // socket and the proactive refresh all read the same keystore, and two
-    // instances would be two independent reads of it.
-    final creds = SecureCredentialsStore();
-    // One re-login for all of them too. The REST client used to build its own,
-    // so a 401 on a maintenance poll and the socket's rejected handshake could
-    // each log in at once — against the server's failed-attempt budget.
-    final auth = backgroundAuthService(prefs, creds);
-    // Single authenticated client for this isolate's session — shared by the
-    // cover-token mint, the maintenance repo, and the WS handshake token
-    // below, instead of each independently rebuilding Dio + interceptors.
-    final api = await buildBackgroundApiClient(
-      prefs,
-      credentials: creds,
-      auth: auth,
-    );
-    // Print cover fetch for the widget: media credential resolved with the
-    // authenticated Dio, image fetched with bare Dio carrying it explicitly.
-    _mediaAuth = api == null
-        ? null
-        : MediaAuthService.forIsolate(
-            dio: api.dio,
-            authMode: profile.authMode,
-            credentials: creds,
-          );
-    _coverDio = createBareDio();
-    // Load notification preferences once at startup; UI changes take effect
-    // on the next background entry (service restarts from scratch then).
-    final notifPrefs = SettingsRepository(prefs).loadNotificationPrefs();
-
-    // Maintenance: REST monitor (if enabled) + reminder after print.
-    // Set up before [PrintMonitor] to wire the `onPrintEnded` callback.
-    _setUpMaintenance(api, notify, prefs, notifPrefs, profile.baseUrl);
-    _setUpPauseLead(api);
-    _setUpFilamentWait(api, notify, prefs, notifPrefs, profile.baseUrl);
-    if (!profile.isDemo) _setUpNews();
-
-    // Fetched here only when a location is excluded; the 30-minute tick in
-    // [_setUpPauseLead] fetches it as well, to find deleted printers.
-    final alarm = notifPrefs.alarm;
-    final locations =
-        alarm.enabled && alarm.excludedLocations.isNotEmpty && api != null
-        ? PrinterLocations(PrintersRepository(api.dio).fetchPrinters)
-        : null;
-    if (locations != null) unawaited(locations.load());
-
     // The alarm rings from this engine, so its stops are logged here while it lives.
     AlarmRinger.recordReports();
-    _monitor = PrintMonitor(
-      notify,
-      serverUrl: profile.baseUrl,
-      prefs: notifPrefs,
-      hmsDescribe: catalog.describe,
-      pauseLeadMinutes: () => _pauseLeadMinutes,
-      alarm: const AlarmRinger(),
-      alarmLocationOf: locations?.of,
-      providerOf: (id) => _providers[id],
-      // `catchError`, because a throw inside the reminder used to become an
-      // uncaught error in this isolate with nothing to show for it: the repo lets
-      // auth failures out on purpose and nobody is awaiting this.
-      onPrintEnded: (printerId) => unawaited(
-        _maintenance?.remindOnPrintEnd(printerId).catchError((Object error) {
-              NotifProbe.suppressed(
-                NotifSkip.fetchFailed,
-                printerId: printerId,
-                event: NotifEvent.maintenanceDue,
-                fields: {'cause': error.runtimeType.toString()},
-              );
-            }) ??
-            Future.value(),
-      ),
-    );
-
-    // WS handshake token (new server, GHSA-r2qv) minted with authenticated Dio;
-    // null when the server lacks the endpoint → header-only fallback.
-    final wsToken = api != null ? WsTokenService(api.dio) : null;
-    final ws = profile.isDemo
-        // Demo: fake connection fed from DemoBackend (its time-based print
-        // simulation keeps this isolate consistent with the UI isolate).
-        ? WsClient(
-            url: wsUrlFor(profile.baseUrl),
-            authHeaders: () async => const {},
-            connect: demoWsConnector,
-          )
-        : WsClient(
-            url: wsUrlFor(profile.baseUrl),
-            authHeaders: () => authHeaders(profile.authMode, creds),
-            queryToken: wsToken?.token,
-            invalidateQueryToken: wsToken?.invalidate,
-            // Without this a handshake rejected for a lapsed JWT has nothing to
-            // recover with, and the socket retries the expired token for as long
-            // as the service lives. Only JWT can re-mint: an API key is static
-            // and a server without auth never rejects.
-            refreshAuth: profile.authMode == AuthMode.jwt
-                ? () async => await auth.silentReLogin(profile.baseUrl) != null
-                : null,
-          );
-    _ws = ws;
-    void publishWidgets() {
-      // Frames still come while the service winds down, and the app has the
-      // widgets by then.
-      if (_ended) return;
-      // Also feed the native home screen widget — background isolate may be the only
-      // live source of status when the app is closed. Errors don't break the stream.
-      unawaited(
-        WidgetPublisher.publish(
-          Map.of(_statuses),
-          l10n,
-          server: profile.baseUrl,
-          describeHms: _hmsCatalog?.describe,
-          fetchCover: (picked) => _fetchCover(profile.baseUrl, picked),
-        ).catchError((_) {}).then((_) {
-          // A paused print sends no frame that would ask for its cover again.
-          _coverRetryTimer?.cancel();
-          if (WidgetPublisher.coverMissing && !_ended) {
-            _coverRetryTimer = Timer(
-              WidgetPublisher.coverRetryEvery,
-              publishWidgets,
-            );
-          }
-        }),
-      );
-    }
-
-    void feed() {
-      // Guard against a throw inside update (l10n / plugin call) escaping the
-      // stream callback as an uncaught zone error, which would otherwise drop
-      // processing of this frame's downstream effects (widget publish below).
-      try {
-        _monitor?.update(Map.of(_statuses));
-      } on Object catch (error) {
-        // Swallow-and-continue, consistent with the publish guard below — but no
-        // longer in silence: this frame produced no alerts at all, and from the
-        // outside that is indistinguishable from a frame that warranted none.
-        _recording?.store.add(
-          LogSource.fgs,
-          'frame_dropped',
-          lvl: LogLevel.error,
-          fields: {'type': error.runtimeType.toString()},
-        );
-      }
-      publishWidgets();
-    }
-
-    _publishWidgets = publishWidgets;
-    _sub = ws.statusFrames.listen((frame) {
-      final status = frame.status;
-      _statuses[status.id] = status;
-      _rawStatuses[status.id] = frame.raw;
-      feed();
-    });
-    // "Plate not empty" event arrives as a separate frame (not in status) —
-    // a real trigger distinct from `awaiting_plate_clear` in status.
-    _plateSub = ws.plateAlerts.listen((e) {
-      _monitor?.onPlateNotEmpty(e.printerId, e.printerName);
-    });
-    _plateFailedSub = ws.plateCheckFailures.listen((e) {
-      _monitor?.onPlateCheckFailed(e.printerId, e.printerName, e.reason);
-    });
-    _outcomeSub = listenForOutcomeRequests(
-      ws.confirmRequests,
+    _ongoing = OngoingPrints(notify, l10n: () => l10n);
+    _wearRelay = _relay(prefs);
+    _drawWidgets = () => _publishWidgets(l10n, catalog);
+    _watchFor = (server) => ServerWatch(
+      profile: server,
+      prefs: prefs,
       notifications: notify,
-      prefs: notifPrefs,
-      serverUrl: profile.baseUrl,
-      // Late-bound: the photo notifier is built below, and only with a client.
-      addToFinished:
-          ({
-            required archiveId,
-            required printerId,
-            required payload,
-            required actions,
-          }) =>
-              _finishPhoto?.addOutcome(
-                archiveId: archiveId,
-                printerId: printerId,
-                payload: payload,
-                actions: actions,
-              ) ??
-              Future.value(false),
-      l10n: () => l10n,
+      l10n: l10n,
+      catalog: catalog,
+      homeNetworks: homeNetworks,
+      network: network,
+      serverRefreshEvery: serverRefreshEvery,
+      lowStockRefreshEvery: lowStockRefreshEvery,
+      ongoing: _ongoing,
+      several: () => _watches.length > 1,
+      onStatuses: (watch) {
+        if (identical(watch, _front)) _drawWidgets();
+      },
+      onRefresh: (watch) {
+        // The phone's own, so once for all of them.
+        if (!identical(watch, _watches.values.first)) return;
+        unawaited(_publishWidgetPalette());
+        if (_incomplete) unawaited(_syncServers());
+      },
     );
-    _billingSub = listenForBillingAlerts(
-      ws.billingAlerts,
-      notifications: notify,
-      prefs: notifPrefs,
-      l10n: () => l10n,
-    );
-    // The finish photo turns up long after the print-ended alert went out, and
-    // the server only announces some of them — hence both the socket and the
-    // notifier's own poll. Needs the authenticated client either way: without it
-    // there is no archive to read the photo from.
-    if (api != null) {
-      final archives = ArchiveRepository(api.dio);
-      _finishPhoto = FinishPhotoNotifier(
-        updates: ws.archiveUpdates,
-        fetchArchive: archives.byId,
-        recentArchives: (printerId) => archives.list(
-          limit: FinishPhotoNotifier.archiveLookback,
-          printerId: printerId,
-        ),
-        fetchPicture: (archiveId, filename) =>
-            _fetchFinishPhoto(profile.baseUrl, archiveId, filename),
-        notifications: notify,
-        memory: FinishAlertMemory(prefs),
-        isEnabled: () => notifPrefs.finishPhoto,
-      )..start();
-    }
-    ws.start();
-    // After `ws.start()` on purpose: two platform reads must never sit between
+    final followed = _changes.run(() => _follow(settings));
+    _ready.complete();
+    await followed;
+    // After the socket dials on purpose: two platform reads must never sit between
     // this isolate waking up and its socket dialling. It is a state snapshot, so
     // where it lands on the timeline does not matter — and it answers the whole
     // "I got no notification" class from configuration alone, which no per-event
     // record can do for a print that started before the recording did.
     unawaited(
       NotifProbe.openSession(
-        notifPrefs,
+        SettingsRepository(prefs).loadNotificationPrefs(),
         permission: alerts.notificationsEnabled,
         channelImportance: alerts.alertsChannelImportance,
       ),
     );
-
-    // Watch relay: this isolate answers the watch while the app UI is gone
-    // (backgrounded/swiped). The UI-engine handler is stopped on pause, so at
-    // most one responder listens at a time (a command answered twice would
-    // execute twice — e.g. a double startNext). Live frames are served only
-    // while the socket is up; after a disconnect the cache may be stale, so
-    // getFleet falls back to REST statuses.
-    _connSub = ws.connectionStates.listen((s) {
-      _wsUp = s == WsConnectionState.connected;
-    });
-    _setUpLowStock(api, ws);
-    _wearRelay = WearRelayHandler(
-      watch: WatchConnectivity(),
-      authMode: () => profile.authMode,
-      dio: () => api?.dio,
-      liveStatus: (id) => _wsUp ? _rawStatuses[id] : null,
-      claim: WearRelayClaim(SettingsRepository(prefs)),
-      plateGateAcknowledged: (id) =>
-          _rawStatuses[id]?['awaiting_plate_clear'] = false,
-    );
-    unawaited(_wearRelay!.start());
-
-    // Foreground service may live longer than JWT validity (e.g., multi-hour print) —
-    // proactively refresh the token so WS handshake doesn't fail with 401.
-    _setUpTokenRefresh(profile, creds, auth);
   }
 
-  /// Low filament from the spool inventory, the server's rule. The monitor stays
-  /// silent about it until the first answer, and keeps the phone's own rule when
-  /// there is no client or the answer is a refusal.
-  void _setUpLowStock(ApiClient? api, WsClient ws) {
-    final monitor = _monitor;
-    if (api == null || monitor == null) return;
-    monitor.awaitLowStockInventory();
-    final feed = _lowStockFeed = LowStockFeed.overDio(
-      api.dio,
-      onSlots: monitor.updateLowStock,
-      onUnavailable: monitor.lowStockUnavailable,
-    );
-    void look() => unawaited(
-      feed.refresh().catchError((Object error) {
-        // Like a dropped frame: no alert came of this look, and from outside that
-        // reads the same as a look that found nothing.
-        _recording?.store.add(
-          LogSource.fgs,
-          'low_stock_failed',
-          lvl: LogLevel.error,
-          fields: {'type': error.runtimeType.toString()},
-        );
+  /// Watch relay: this isolate answers the watch while the app UI is gone
+  /// (backgrounded/swiped), for the selected server. The UI-engine handler is
+  /// stopped on pause, so at most one responder listens at a time (a command
+  /// answered twice would execute twice — e.g. a double startNext). Live frames are
+  /// served only while the socket is up; after a disconnect the cache may be stale,
+  /// so getFleet falls back to REST statuses.
+  WearRelayHandler _relay(SharedPreferences prefs) => WearRelayHandler(
+    watch: WatchConnectivity(),
+    authMode: () => _front?.profile.authMode,
+    serverId: () => _front?.profile.id,
+    dio: () => _front?.dio,
+    liveStatus: (id) => _front?.liveStatus(id),
+    claim: WearRelayClaim(SettingsRepository(prefs)),
+    plateGateAcknowledged: (id) => _front?.plateGateAcknowledged(id),
+  );
+
+  /// The saved servers, the selection or what each is reached with changed.
+  Future<void> _syncServers() async {
+    await _ready.future;
+    await _changes.run(() async {
+      if (_ended) return;
+      try {
+        final settings = await SettingsRepository.opened();
+        if (_recording?.store.redactor case final redactor?) {
+          // One saved since the recording began, or one that moved.
+          (await sessionSecrets(
+            servers: settings.loadServers(),
+            credentials: settings.credentials,
+          )).forEach(redactor.remember);
+        }
+        await _follow(settings);
+      } on Object catch (error) {
+        _startFailed(error);
+        if (_watches.isEmpty) await FlutterForegroundTask.stopService();
+      }
+    });
+  }
+
+  /// Watches what [settings] say, and leaves alone what has not changed. Throws when
+  /// nothing could be watched at all.
+  Future<void> _follow(SettingsRepository settings) async {
+    final before = _front;
+    final wanted = settings.loadServiceServers();
+    final selected = settings.loadProfile()?.id;
+    for (final watch in [..._watches.values]) {
+      final saved = wanted.where((s) => s.id == watch.profile.id).firstOrNull;
+      if (saved != null && !watch.isStale(settings, saved)) continue;
+      _watches.remove(watch.profile.id);
+      await watch.stop();
+      _ongoing.update(watch.profile.id, const []);
+    }
+    if (_ended) return;
+    if (wanted.isEmpty) {
+      _recording?.store.add(LogSource.fgs, 'all_muted');
+      await FlutterForegroundTask.stopService();
+      return;
+    }
+
+    _selected = selected;
+    Object? failed;
+    // The one selected until now first: its addresses need an entry of their own
+    // before another server's certificate is the one for everything else.
+    for (final server in [
+      for (final s in wanted)
+        if (s.id != selected && _watches.containsKey(s.id)) s,
+      for (final s in wanted)
+        if (s.id == selected) s,
+      for (final s in wanted)
+        if (s.id != selected && !_watches.containsKey(s.id)) s,
+    ]) {
+      if (_ended) return;
+      final watch = _watches[server.id];
+      if (watch != null) {
+        await watch.sync(settings, server, selected: server.id == selected);
+        continue;
+      }
+      final begun = _watches[server.id] = _watchFor(server);
+      try {
+        await begun.start();
+      } on Object catch (error) {
+        // Its own trouble: the others go on.
+        _startFailed(error);
+        failed = error;
+        _watches.remove(server.id);
+        await begun.stop();
+      }
+    }
+    _incomplete = failed != null;
+    if (_watches.isEmpty && failed != null) throw failed;
+    if (_front == null) useServerIdentity(noTlsIdentity);
+
+    if (_ended) return;
+    if (_watches.values.every((watch) => watch.profile.isDemo)) {
+      _news?.stop();
+      _news = null;
+    } else if (_news == null) {
+      _setUpNews();
+    }
+    if (identical(before, _front)) return;
+    if (before != null) {
+      // What is on the widgets is the last server's.
+      WidgetPublisher.forget();
+      if (_front case final front? when front.statuses.isNotEmpty) {
+        _drawWidgets();
+      }
+    }
+    unawaited(_front == null ? _wearRelay?.stop() : _wearRelay?.start());
+  }
+
+  void _startFailed(Object error) => _recording?.store.add(
+    LogSource.fgs,
+    'start_failed',
+    lvl: LogLevel.error,
+    fields: {'type': error.runtimeType.toString()},
+  );
+
+  void _publishWidgets(AppLocalizations l10n, HmsCatalog catalog) {
+    final watch = _front;
+    // Frames still come while the service winds down, and the app has the
+    // widgets by then.
+    if (_ended || watch == null) return;
+    // Also feed the native home screen widget — background isolate may be the only
+    // live source of status when the app is closed. Errors don't break the stream.
+    unawaited(
+      WidgetPublisher.publish(
+        Map.of(watch.statuses),
+        l10n,
+        server: watch.profile.id,
+        describeHms: catalog.describe,
+        fetchCover: watch.fetchCover,
+      ).catchError((_) {}).then((_) {
+        // A paused print sends no frame that would ask for its cover again.
+        _coverRetryTimer?.cancel();
+        if (WidgetPublisher.coverMissing && !_ended) {
+          _coverRetryTimer = Timer(
+            WidgetPublisher.coverRetryEvery,
+            _drawWidgets,
+          );
+        }
       }),
     );
-    _inventorySub = ws.inventoryChanges.listen((_) => look());
-    // Whatever changed while the socket was down was not announced.
-    _lowStockConnSub = ws.connectionStates
-        .where((s) => s == WsConnectionState.connected)
-        .listen((_) => look());
-    _lowStockTimer = Timer.periodic(lowStockRefreshEvery, (_) {
-      if (_statuses.values.any((s) => s.isPrinting)) look();
-    });
-    look();
   }
 
   /// The hourly look at the DoYouHost news feed; the switch is read again on every
@@ -599,7 +452,7 @@ class PrintMonitorTaskHandler extends TaskHandler {
       enabled: () async => (await SettingsRepository(
         await SharedPreferences.getInstance(),
       ).reloaded()).loadNewsEnabled(),
-      openClient: openNewsClient,
+      openClient: () => openNewsClient(newsAppId),
       onFailure: (error) => _recording?.store.add(
         LogSource.fgs,
         'news_refresh_failed',
@@ -607,83 +460,6 @@ class PrintMonitorTaskHandler extends TaskHandler {
         fields: {'type': error.runtimeType.toString()},
       ),
     )..start();
-  }
-
-  /// Starts proactive JWT refresh in the background isolate (JWT mode only).
-  void _setUpTokenRefresh(
-    ServerProfile profile,
-    CredentialsStore creds,
-    AuthService auth,
-  ) {
-    if (profile.authMode != AuthMode.jwt) return;
-    final refresher = jwtTokenRefresher(
-      credentials: creds,
-      auth: auth,
-      baseUrl: profile.baseUrl,
-    );
-    _tokenRefresher = refresher;
-    refresher.start();
-  }
-
-  /// Builds [MaintenanceMonitor] on the shared authenticated client (if
-  /// `maintenanceDue` event is enabled) and starts periodic REST polling.
-  /// Dedup set stored in SharedPreferences (re-armed after perform).
-  /// Reads the server's pause warning lead time now and then. Best-effort like
-  /// every read of `GET /settings`: a failed one keeps the last value, and a
-  /// server that does not send the key keeps the default it would use itself.
-  void _setUpPauseLead(ApiClient? api) {
-    if (api == null) return;
-    final settings = ServerSettingsRepository(api.dio);
-    Future<void> refresh() async {
-      final minutes = toIntOrNull(
-        (await settings.fetch())['pause_warning_minutes'],
-      );
-      if (minutes != null) {
-        _pauseLeadMinutes = minutes.clamp(
-          QueueSetting.pauseWarningMinutes.min!,
-          QueueSetting.pauseWarningMinutes.max!,
-        );
-      }
-    }
-
-    // The same tick drops printers deleted on the server: this timer exists
-    // whenever there is a client, which the maintenance one does not.
-    final printers = PrintersRepository(api.dio);
-    Future<void> dropRemovedPrinters() async {
-      // Taken before the request: a printer added on the server while it is in
-      // flight sends its first frame into [_statuses], and the list the server
-      // answered with may not have had it yet.
-      final known = _statuses.keys.toSet();
-      final Set<int> roster;
-      try {
-        final listed = await printers.fetchPrinters();
-        _rememberProviders(listed);
-        roster = {for (final p in listed) p.id};
-      } on Object {
-        // Unreachable or refused says nothing about the printers. Whatever it
-        // wrongly dropped would return with its next frame anyway.
-        return;
-      }
-      // The service ended while the server was answering.
-      if (_publishWidgets == null) return;
-      final gone = printersGone(known, roster);
-      if (gone.isEmpty) return;
-      _statuses.removeWhere((id, _) => gone.contains(id));
-      _rawStatuses.removeWhere((id, _) => gone.contains(id));
-      _monitor?.forget(gone);
-      _publishWidgets?.call();
-    }
-
-    unawaited(refresh());
-    unawaited(_loadProviders(printers));
-    _pauseLeadTimer = Timer.periodic(serverRefreshEvery, (_) {
-      unawaited(refresh());
-      // Says that the server is still there, and draws what failed to land. The
-      // statuses are current only while the socket that brings them is up.
-      if (_wsUp && _statuses.isNotEmpty) _publishWidgets?.call();
-      unawaited(dropRemovedPrinters());
-      unawaited(_publishWidgetPalette());
-    });
   }
 
   /// The accent for the widgets, for a phone whose wallpaper changed while the
@@ -699,137 +475,6 @@ class PrintMonitorTaskHandler extends TaskHandler {
     } on Object {
       // Colours are not worth the monitoring.
     }
-  }
-
-  void _rememberProviders(List<Printer> printers) {
-    _providers
-      ..clear()
-      ..addAll({for (final p in printers) p.id: p.provider});
-  }
-
-  Future<void> _loadProviders(PrintersRepository repo) async {
-    try {
-      _rememberProviders(await repo.fetchPrinters());
-    } on AppApiException {
-      // Unknown reads as a Bambu until the next roster tick.
-    }
-  }
-
-  void _setUpMaintenance(
-    ApiClient? api,
-    NotificationService notify,
-    SharedPreferences prefs,
-    NotificationPrefs notifPrefs,
-    String serverUrl,
-  ) {
-    // The one place `maintenanceDue` being off is decided: the monitor is never
-    // built, so its own gates can never report it. The session snapshot in
-    // [NotifProbe.openSession] is what answers "why no maintenance alert".
-    if (!notifPrefs.isOn(NotifEvent.maintenanceDue) || api == null) return;
-
-    final settings = SettingsRepository(prefs);
-    final maintenance = MaintenanceMonitor(
-      notify,
-      repo: MaintenanceRepository(api.dio),
-      prefs: notifPrefs,
-      serverUrl: serverUrl,
-      initialNotified: settings.loadNotifiedMaintenanceDueIds(),
-      persist: (ids) =>
-          settings.saveNotifiedMaintenanceDueIds(ids, serverUrl: serverUrl),
-      // The point of this callback: "Mark Done" runs in another isolate, so its
-      // removal only exists on disk, and this handle would keep serving the set
-      // this isolate started with — the re-arm would be invisible here.
-      reload: () async =>
-          (await settings.reloaded()).loadNotifiedMaintenanceDueIds(),
-    );
-    _maintenance = maintenance;
-    // `check()` guards its own fetch, but the dedup-set persistence and the alert
-    // it posts can still throw — and with nothing awaiting the future that lands
-    // as an uncaught error in this isolate, which used to leave no trace.
-    Future<void> checkQuietly() =>
-        maintenance.check().catchError((Object error) {
-          NotifProbe.suppressed(
-            NotifSkip.fetchFailed,
-            event: NotifEvent.maintenanceDue,
-            fields: {'cause': error.runtimeType.toString()},
-          );
-        });
-    unawaited(checkQuietly()); // First check immediately after startup
-    _maintenanceTimer = Timer.periodic(
-      _maintenanceCheckInterval,
-      (_) => unawaited(checkQuietly()),
-    );
-  }
-
-  void _setUpFilamentWait(
-    ApiClient? api,
-    NotificationService notify,
-    SharedPreferences prefs,
-    NotificationPrefs notifPrefs,
-    String serverUrl,
-  ) {
-    if (!notifPrefs.isOn(NotifEvent.filamentWait) || api == null) return;
-
-    final settings = SettingsRepository(prefs);
-    final monitor = _filamentWait = FilamentWaitMonitor(
-      notify,
-      repo: QueueRepository(api.dio),
-      prefs: notifPrefs,
-      initialNotified: settings.loadNotifiedFilamentWaits(),
-      // Reloaded first: the app may have changed server in its own isolate.
-      persist: (keys) async => (await settings.reloaded())
-          .saveNotifiedFilamentWaits(keys, serverUrl: serverUrl),
-    );
-    Future<void> checkQuietly() => monitor.check().catchError((Object error) {
-      NotifProbe.suppressed(
-        NotifSkip.fetchFailed,
-        event: NotifEvent.filamentWait,
-        fields: {'cause': error.runtimeType.toString()},
-      );
-    });
-    unawaited(checkQuietly());
-    _filamentWaitTimer = Timer.periodic(
-      _filamentWaitCheckInterval,
-      (_) => unawaited(checkQuietly()),
-    );
-  }
-
-  /// Fetches the current print cover image to a file for the widget
-  /// (authenticated with the media credential, cached by its address in
-  /// [WidgetCoverCache]). Returns null if unavailable.
-  Future<String?> _fetchCover(String baseUrl, PrinterStatus picked) {
-    final cover = picked.coverPath();
-    final media = _mediaAuth;
-    final dio = _coverDio;
-    if (cover == null || media == null || dio == null) {
-      return Future.value(null);
-    }
-    return WidgetCoverCache.fetch(
-      printerId: picked.id,
-      baseUrl: baseUrl,
-      coverPath: cover,
-      dio: dio,
-      auth: media.auth,
-    );
-  }
-
-  /// Downloads a finished print's photo to files the notification can carry.
-  /// Same auth shape as the cover above: media credential, bare Dio.
-  Future<AlertPicture?> _fetchFinishPhoto(
-    String baseUrl,
-    int archiveId,
-    String filename,
-  ) {
-    final media = _mediaAuth;
-    final dio = _coverDio;
-    if (media == null || dio == null) return Future.value(null);
-    return FinishPhotoImage.store(
-      baseUrl: baseUrl,
-      archiveId: archiveId,
-      filename: filename,
-      dio: dio,
-      auth: media.auth,
-    );
   }
 
   // Events are driven by the WS stream, not by periodic ticking — but
@@ -854,6 +499,16 @@ class PrintMonitorTaskHandler extends TaskHandler {
         unawaited(_syncClockFormat());
       case BackgroundSync.demoPrinters:
         unawaited(_syncDemoPrinters());
+      case BackgroundSync.servers:
+        unawaited(
+          _syncServers().then((_) {
+            if (data case {BackgroundSync.ackKey: final Object asked}) {
+              FlutterForegroundTask.sendDataToMain({
+                BackgroundSync.ackKey: asked,
+              });
+            }
+          }),
+        );
       case null:
         break;
     }
@@ -909,8 +564,8 @@ class PrintMonitorTaskHandler extends TaskHandler {
         stream: LogStream.fgs,
         listeners: const [WsSessionListener()],
         loadSecrets: () => sessionSecrets(
-          profile: settings.loadProfile(),
-          credentials: SecureCredentialsStore(),
+          servers: settings.loadServers(),
+          credentials: settings.credentials,
         ),
       );
       // `attach`, not `start`: this service was already up, so it did not prime
@@ -936,36 +591,17 @@ class PrintMonitorTaskHandler extends TaskHandler {
   @override
   Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {
     _ended = true;
-    _publishWidgets = null;
     _coverRetryTimer?.cancel();
     // What is still being written must not land over the app's.
     WidgetPublisher.forget();
-    _maintenanceTimer?.cancel();
-    _filamentWaitTimer?.cancel();
-    _filamentWait?.stop();
-    _pauseLeadTimer?.cancel();
-    _lowStockTimer?.cancel();
     _news?.stop();
-    _lowStockFeed?.stop();
-    _tokenRefresher?.stop();
-    _monitor?.dispose();
+    final stopped = [for (final watch in _watches.values) watch.stop()];
     // Awaited like the rest: the claim release is a prefs write, and this
     // isolate is about to be torn down — an unawaited one may never land, and
     // a claim left behind is a request nobody answers.
     await _wearRelay?.stop();
-    await _connSub?.cancel();
-    await _inventorySub?.cancel();
-    await _lowStockConnSub?.cancel();
-    await _sub?.cancel();
-    await _plateSub?.cancel();
-    await _plateFailedSub?.cancel();
-    await _outcomeSub?.cancel();
-    await _billingSub?.cancel();
-    // Before the socket goes: a photo update already in flight still gets to
-    // finish, and what it was doing is on the record below rather than cut off.
-    await _finishPhoto?.stop();
-    await _ws?.dispose();
-    // Last, and after `_ws.dispose()` on purpose: that call writes the socket's
+    await Future.wait(stopped);
+    // Last, and after the socket's dispose on purpose: that call writes the socket's
     // final records (why it disconnected, and any frames still being counted)
     // through the same static this stream owns. `isTimeout` says whether Android
     // took the service away rather than the app releasing it.
